@@ -102,6 +102,26 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
         try { request("DELETE", "/api/session") } finally { clearSession() }
     }
     suspend fun igdbCredentials(): JSONObject = JSONObject(request("POST", "/api/igdb-token", JSONObject()))
+    internal suspend fun steamStatus(): SteamStatus {
+        val result = JSONObject(request("GET", "/api/steam"))
+        val path = result.text("browser_path")
+        val url = if (path.startsWith("/steam?ticket=")) base.resolve(path) else null
+        val browserUrl = url?.takeIf { ServerAddress.sameOrigin(server, it.toString()) }?.toString()
+        return SteamStatus(result.getBoolean("enabled"), result.optJSONObject("account")?.getString("display_name"), browserUrl)
+    }
+
+    internal suspend fun unlinkSteam() { request("DELETE", "/api/steam") }
+
+    internal suspend fun steamPreview(): SteamPreview {
+        val result = JSONObject(request("POST", "/api/steam/preview"))
+        return SteamPreview(result.getString("preview_id"), result.getString("account_name"),
+            result.getJSONArray("games").objects().map(SteamImportGame::parse))
+    }
+
+    internal suspend fun importSteam(preview: SteamPreview, selected: Set<Long>): Int =
+        JSONObject(request("POST", "/api/steam/import", JSONObject().put("preview_id", preview.id)
+            .put("app_ids", JSONArray(selected.sorted())))).getInt("imported")
+
     suspend fun wishes() = JSONObject(request("GET", "/api/wishlist?client=android"))
         .getJSONArray("items").objects().map { item -> WishEntry(Game.fromIgdb(item.getJSONObject("game")),
             WishRelease.parse(item.getJSONObject("release")), item.getBoolean("notify"), item.getBoolean("stale"),

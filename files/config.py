@@ -32,4 +32,6 @@ def configure_app(app):
         SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '').lower() in {'1', 'true', 'yes'},
         TWITCH_CLIENT_ID=os.environ.get('TWITCH_CLIENT_ID', ''),
         TWITCH_CLIENT_SECRET=os.environ.get('TWITCH_CLIENT_SECRET', ''),
+        STEAM_WEB_API_KEY=os.environ.get('STEAM_WEB_API_KEY', '').strip(),
+        STEAM_PUBLIC_URL=os.environ.get('STEAM_PUBLIC_URL', '').strip(),
     )

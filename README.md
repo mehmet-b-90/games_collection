@@ -14,6 +14,8 @@ Der lokale Web-Stand ist **0.12**. Unter **Einstellungen → Info** steht die Ve
 
 Im lokalen Stand zeigen Web und Android für IGDB-Titel verfügbare Richtwerte für Hauptgeschichte, Spielen mit Nebeninhalten und 100 % Abschluss. Mit dem Status **Gespielt** kannst du deine eigene Spielzeit im Spieleditor in Stunden und Minuten erfassen. Die Angabe wird zwischen Web und Android synchronisiert und ist nur in deinem Konto sichtbar.
 
+Der lokale Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
+
 Im aktualisierten Serverstand **0.12** können Administratoren unter **Serververwaltung → IGDB-Spielzeiten nachtragen → Spielzeiten abrufen** die Werte für vorhandene Sammlungen einmalig ergänzen. Die gespeicherten Richtwerte bleiben auch nach dem nächsten Versionssprung verfügbar.
 
 Die eigene Sammlung zeigt auf Desktop und Mobil Besitzplattformen und Exemplarzahl unter dem Cover. Unter **Einstellungen → Darstellung → Spieltitel in der Sammlung** wählst du zwischen **Unter dem Cover** (Standard) und **Im Cover**. Die Auswahl gilt in diesem Browser für beide Designs.
@@ -38,7 +40,9 @@ mkdir -p data
 openssl rand -hex 32
 ```
 
-Öffne `.env` und trage die erzeugte Zeichenfolge als `SECRET_KEY` ein. Sie dient der Anwendung zum Signieren von Sitzungen und CSRF-Tokens. Übernimm die Twitch-Werte in die beiden übrigen Zugangsfelder. Halte `.env` privat.
+Öffne `.env` und trage die erzeugte Zeichenfolge als `SECRET_KEY` ein. Sie dient der Anwendung zum Signieren von Sitzungen und CSRF-Tokens. Trage die Twitch-Zugangsdaten in `TWITCH_CLIENT_ID` und `TWITCH_CLIENT_SECRET` ein. Halte `.env` privat.
+
+Optional kannst du den [Steam-Web-API-Schlüssel für deine Server-Domain](https://steamcommunity.com/dev/apikey) als `STEAM_WEB_API_KEY` hinterlegen. Hinter einem HTTPS-Reverse-Proxy setze `STEAM_PUBLIC_URL` auf die externe Adresse, zum Beispiel `https://spiele.example.org`. Rufe die Weboberfläche und die Browser-Anmeldung von Android über dieselbe Adresse auf. Nach einer Änderung der Umgebung muss der Container mit der aktualisierten Konfiguration neu erstellt werden. Die App übernimmt nur die Bibliotheksdaten, die Steam für den Abruf sichtbar macht. Der Betreiber informiert im Datenschutzhinweis über gespeicherte Steam-Daten und den Speicherort. [Steam-Datenschutzeinstellungen](https://help.steampowered.com/de/faqs/view/588C-C67D-0251-C276) · [Steam-Web-API-Nutzungsbedingungen](https://steamcommunity.com/dev/apiterms)
 
 ```dotenv
 SECRET_KEY=hier-den-zufallswert-eintragen

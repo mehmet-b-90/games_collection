@@ -1,5 +1,17 @@
 # Serverprüfung vom 19.10.2026
 
+## Steam-Verknüpfung und Bibliotheksimport – 05.12.2026
+
+Der Server prüft Steam OpenID am festgelegten HTTPS-Endpunkt. Ein serverseitig gespeicherter Einmalwert bindet die Rückkehr an die angemeldete Sitzung, den Benutzer und die signierte Rückkehradresse. Die Android-Browser-Übergabe verlangt zusätzlich dieselbe Anmeldung in Games Collection. Der Gunicorn-Zugriffslog des Docker-Images protokolliert Pfade ohne Query-Parameter. Der Steam-Schlüssel wird nur als Header an Steam gesendet.
+
+`GetOwnedGames` liefert die sichtbare Bibliothek. IGDB gleicht die Steam-App-ID über `external_games` ab. Pro Benutzer ist eine Vorschau für 30 Minuten gültig. Eine neuere Vorschau ersetzt die vorherige. Beim Anlegen werden auch abgelaufene Vorschauen bereinigt, beim Trennen die Vorschau des Kontos. Nach erfolgreicher Übernahme bleiben für die Wiederholungsfrist nur die ausgewählten App-IDs im Beleg. Exemplar, bestehendes Spielzeitfeld, Steam-Zuordnung und Beleg werden gemeinsam gespeichert. Eine seit der Vorschau geänderte Spielversion führt zu HTTP 409 und lässt die gesamte Auswahl unverändert.
+
+Die neuen Backend-Prüfungen decken OpenID-Bindung und Wiederholung, Konto- und CSRF-Trennung, additive SQLite-Tabellen, exakte Wiederholung des Imports, Rollback bei Änderung, fehlende Steam-Spielzeit sowie erneutes Verbinden ab. Live geprüft sind die Schlüsselakzeptanz mit einem synthetischen Profilnamen und die Zuordnung für zwei Steam-App-IDs. Ein authentifizierter Bibliotheksabruf mit einem persönlichen Konto steht aus.
+
+76 Backendtests bestanden. Der lokale Podman-Start bestätigte Gunicorn, Healthcheck, API-Capability, SQLite-Integrität und den Zugriffspfad ohne Query-Parameter im Log. Firefox prüfte Cinematic Dark und Editorial Shelf bei 320, 390 und 1.366 px mit temporärer Datenbank und simulierten Bibliotheksdaten. Geprüft wurden Einzelauswahl, Sammelaktionen, Abbruch, Übernahme von Exemplaren und Spielzeit sowie Trennen der Verbindung. JavaScript-Syntax geprüft. Produktivbereitstellung steht aus.
+
+Beim Folgeauftrag zur Statusregel bestanden 77 Backendtests, darunter neue und bestehende Titel mit positiven, null und fehlenden Minuten. Der Prüffall enthält einen vorhandenen Titel, bei dem sich allein der Status ändert und damit die Spielversion erhöht. Firefox bestätigte bei simulierten Steam-Daten die neue Statusanzeige und Speicherung für beide Designs bei 320, 390 und 1.366 px. JavaScript-Syntax und `git diff --check` erfolgreich.
+
 ## Anordnung der IGDB-Spielzeiten im Web – 21.11.2026
 
 Die IGDB-Spielzeitbox folgt im Template und im CSS-Raster direkt auf die Metadatenbox. Chromium bestätigte die Reihenfolge in beiden Designs bei 320, 390 und 1366 px. Bei gespeicherten Werten und beim Hinweis auf fehlende IGDB-Zeiten stehen beide Boxen sauber untereinander. Der Einstieg über die IGDB-Suche funktioniert weiterhin. PWA-Cache v27. 69 Backendtests, Syntaxprüfung des Service Workers und `git diff --check` erfolgreich.

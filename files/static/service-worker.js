@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'games-collection-';
-const CACHE_NAME = `${CACHE_PREFIX}v27`;
+const CACHE_NAME = `${CACHE_PREFIX}v32`;
 const STATIC_ASSETS = [
     '/static/offline.html',
     '/static/style.css',
@@ -10,6 +10,7 @@ const STATIC_ASSETS = [
     '/static/js/friends.js',
     '/static/js/api.js',
     '/static/js/account.js',
+    '/static/js/steam-import.js',
     '/static/js/admin.js',
     '/static/js/charts.js',
     '/static/js/games.js',

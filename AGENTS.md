@@ -39,6 +39,12 @@ Gilt für das gesamte Repository. Stand: 20.10.2026. Technische Bestandsaufnahme
 - Web-Spieleeditor: Suchvorschläge enthalten nur auswählbare Treffer. Auf Desktop die Liste höher ausklappen. Nach Titelauswahl unten rechts „Abbrechen“, „Auf die Wunschliste“, „Zur Sammlung hinzufügen“ anbieten. Bestehende Einträge weiterhin über „Speichern“ bearbeiten.
 - Erscheinungsmeldungen beim nächsten Online-Aufruf auf Grundlage eines taggenauen IGDB-Termins für Plattform und Region. Android zusätzlich mit Systemmeldung bei erteilter Berechtigung.
 
+## Steam-Import seit Freigabe am 05.12.2026
+
+- Web unter Einstellungen → Konto → Steam, Android unter Profil → Einstellungen → Steam. Steam OpenID verknüpft das eigene Steam-Konto. Die Android-Anmeldung verwendet im Systembrowser dasselbe Games-Collection-Konto. Nur der Server verwendet `STEAM_WEB_API_KEY`.
+- Die Vorschau startet ohne Auswahl und bietet einzelne Checkboxen sowie „Alle auswählen“ und „Alle abwählen“. Der Benutzer bestätigt die Übernahme. Steam-App-IDs über eine eindeutige IGDB-Zuordnung oder ihre bereits gespeicherte Zuordnung vorhandenen Titeln zuordnen. Bei Bedarf ein digitales Steam-Exemplar ergänzen. Unklare IGDB-Zuordnungen als solche kennzeichnen.
+- Steam-Minuten in `game.playtime_minutes` übernehmen. Vorhandene und neue Zeit in der Vorschau zeigen, wenn sich beide unterscheiden. Seit dem Folgeauftrag vom 05.12.2026 gilt auch für vorhandene Titel: Positive Steam-Zeit setzt „Gespielt“, 0 Minuten setzen „Nicht gespielt“. Die Vorschau zeigt den neuen Status bei einer Änderung. Fehlt die Steam-Zeit, bleiben Status und Zeit eines vorhandenen Titels erhalten. Eine Steam-Verbindung trennen zu können, gehört zur Funktion. Importierte Sammlungstitel und Exemplare bleiben dabei erhalten.
+
 ## UI-Konventionen aus bisherigen Aufträgen
 
 - Spielzeit seit Auftrag vom 21.11.2026: Web und Android zeigen beim Öffnen eines IGDB-Titels vorhandene Durchschnittswerte für Hauptgeschichte, Nebeninhalte und 100 % Abschluss. Die eigene Spielzeit pro Titel ist bei „Gespielt“ optional in Stunden und Minuten editierbar, bleibt bei Statuswechsel erhalten und erscheint nur im eigenen Konto. Android speichert Änderungen über die Offline-Warteschlange.

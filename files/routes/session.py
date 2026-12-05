@@ -1,5 +1,5 @@
 """JSON session API for native clients; shares Flask-Login and CSRF with the web UI."""
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, session
 from flask_login import current_user, login_user, logout_user, login_required
 from flask_wtf.csrf import generate_csrf
 from werkzeug.security import check_password_hash
@@ -19,7 +19,8 @@ def session_response():
     response = jsonify({
         'api_version': 1,
         'capabilities': {'idempotent_game_writes': True, 'friendships': True, 'custom_covers': True,
-                         'game_defaults': True, 'game_copies': True, 'wishlist': True, 'game_playtime': True},
+                         'game_defaults': True, 'game_copies': True, 'wishlist': True, 'game_playtime': True,
+                         'steam_import': bool(current_app.config['STEAM_WEB_API_KEY'])},
         'authenticated': user is not None,
         'user': user,
         'csrf_token': generate_csrf(),

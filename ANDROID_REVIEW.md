@@ -1,5 +1,13 @@
 # Android-Codeprüfung vom 17.10.2026
 
+## Steam-Import – 05.12.2026
+
+Unter Profil → Einstellungen ist „Steam“ verfügbar, wenn `/api/session` die Capability `steam_import` meldet. Bei der Verknüpfung öffnet die App den Systembrowser auf ihrem Server. Der Benutzer meldet sich dort mit demselben Games-Collection-Konto an und bestätigt die Verbindung bei Steam. Zurück in der App wird der Verbindungsstatus neu geladen. Die Bibliotheksvorschau und die Auswahl sind nativ. Vor der Vorschau werden ausstehende lokale Änderungen synchronisiert. Die App lädt nach bestätigtem Import die Sammlung und den bestehenden Offline-Bestand neu.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` erfolgreich. 50 JVM-Tests bestanden. Release-Lint ohne Befunde, APK-v2-Signatur verifiziert. Lokale APK 0.12 / Code 11 unter `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk` im Steam-Arbeitsbaum. Die Geräteprüfung einschließlich Browser-Wechsel, Layout und Live-Steam-Anmeldung steht aus.
+
+Beim Folgeauftrag zur Statusregel zeigt die native Vorschau den vom Server berechneten neuen Status. Die App übernimmt den bestätigten Status über den regulären Sammlungsabruf. Erneut 50 JVM-Tests, Release-Lint und Release-Build erfolgreich. Die lokale APK 0.12 / Code 11 wurde im Steam-Arbeitsbaum aktualisiert und ihre v2-Signatur verifiziert.
+
 ## Gespeicherte IGDB-Spielzeiten – 21.11.2026
 
 Die Sammlung und ihre lokale Offline-Kopie übernehmen die IGDB-Spielzeiten aus der API. Die Detailkarte stellt die drei möglichen Zeiten mit getrennten Beschriftungen und Werten dar. Für bereits geprüfte Titel bleibt die Karte auf Basis der gespeicherten Daten sichtbar. Für ungeprüfte Titel ist der Abruf beim Öffnen weiterhin möglich. Der neue JVM-Test prüft Werte und bestätigte leere Antworten nach dem Offline-Neustart sowie unveränderte Schreib-Payloads.

@@ -1,5 +1,21 @@
 # Games Collection – Projektkontext
 
+## Steam-Kontoverknüpfung und Import – 05.12.2026
+
+Der Betreiber hat den klickbaren Entwurf für Web und Android freigegeben und ausdrücklich die Übernahme in die vorhandene eigene Spielzeit festgelegt. `feature/steam-import` basiert auf dem eingecheckten Stand von `main` und liegt in einem eigenen Arbeitsbaum. Der bereits vorhandene lokale Arbeitsstand auf `main` ist davon unabhängig.
+
+Web startet in Einstellungen → Konto → Steam, Android in Profil → Einstellungen → Steam. Steam OpenID bindet die bestätigte SteamID64 an das eigene Konto. Android verwendet für die Verknüpfung den Systembrowser mit demselben Games-Collection-Konto und danach die native Vorschau. Der gemeinsame Serverschnittstellen-Schlüssel bleibt in der Serverumgebung. Die Vorschau startet ohne Auswahl und zeigt ersetzte Zeiten vor der Übernahme. Der bestätigte Import ergänzt bei Bedarf ein digitales Steam-Exemplar und speichert verfügbare Zeiten in `game.playtime_minutes`. Ein eindeutiger IGDB-Treffer liefert Metadaten und verbindet vorhandene IGDB-Titel. Ein Titel ohne eindeutigen Treffer kann mit seinen Steam-Daten übernommen werden.
+
+SQLite ergänzt `steam_account`, `steam_link_attempt`, `steam_import_preview` und `steam_game` beim Start additiv. Import und Wiederholungsbeleg sind atomar, Spielversionen schützen vor Änderungen seit der Vorschau. Trennen entfernt die Verknüpfung und ihre Vorschau. Importierte Spiele bleiben in der Sammlung. Oberfläche und API sind online verfügbar. Projektversion 0.12 / Android-Code 11.
+
+Valve hat den bereitgestellten Schlüssel bei einer synthetischen Namensabfrage akzeptiert. Zwei öffentliche App-IDs wurden live via IGDB zugeordnet. 76 Backendtests mit temporären Datenbanken, lokaler Gunicorn-Containerstart, beide Webdesigns in Firefox bei 320, 390 und 1.366 px, 50 Android-JVM-Tests, Release-Lint und lokale APK-Signatur erfolgreich geprüft. OpenID-Rückkehr und Bibliotheksdaten wurden mit simulierten Antworten geprüft. Eine Live-Verknüpfung mit einem persönlichen Steam-Konto, eine Android-Sichtprüfung auf dem Gerät und die Bereitstellung stehen aus. Details in [Serverprüfung](SERVER_REVIEW.md) und [Android-Prüfung](ANDROID_REVIEW.md).
+
+### Statusregel nach Folgeauftrag vom 05.12.2026
+
+Bei ausgewählten neuen und vorhandenen Titeln setzt der Server den Status bei positiver Steam-Zeit auf „Gespielt“ und bei 0 Minuten auf „Nicht gespielt“. Damit gilt die Statusregel jetzt auch für vorhandene Titel. Fehlt die Steam-Zeit, bleiben die Werte eines vorhandenen Titels erhalten. Neue Titel ohne Zeit beginnen als „Nicht gespielt“. Die Vorschau zeigt den neuen Status, Web verwendet PWA-Cache v32. Auch wenn sich nur der Status ändert, steigt die Spielversion.
+
+77 Backendtests bestanden. Firefox prüfte die Vorschau und Übernahme in beiden Designs bei 320, 390 und 1.366 px mit simulierten Steam-Daten. 50 Android-JVM-Tests, Release-Lint und der erneute, v2-signierte lokale APK-Build waren erfolgreich. Die Prüfung am Android-Gerät und die Live-Steam-Anmeldung stehen aus.
+
 ## Reihenfolge der Spielinformationen im Web – 21.11.2026
 
 Nach Screenshot-Korrektur steht „Spielzeit laut IGDB“ im Web-Spieleditor direkt unter der Box mit Release, Entwickler und den übrigen Metadaten. Die visuelle Reihenfolge und die Reihenfolge im HTML stimmen auf Desktop und Mobil überein. PWA-Cache v27.

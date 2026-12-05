@@ -158,3 +158,30 @@ class Wish(db.Model):
     created = db.Column(db.Date, nullable=False)
     web_seen = db.Column(db.Boolean, nullable=False)
     android_seen = db.Column(db.Boolean, nullable=False)
+
+
+class SteamAccount(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)
+    steam_id = db.Column(db.String(20), unique=True, nullable=False)
+    display_name = db.Column(db.String(150), nullable=False)
+
+
+class SteamLinkAttempt(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)
+    token = db.Column(db.String(43), unique=True, nullable=False)
+    expires = db.Column(db.Integer, nullable=False)
+
+
+class SteamImportPreview(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey('steam_account.user_id', ondelete='CASCADE'), primary_key=True)
+    token = db.Column(db.String(43), unique=True, nullable=False)
+    expires = db.Column(db.Integer, nullable=False)
+    entries = db.Column(db.JSON, nullable=False)
+    applied_ids = db.Column(db.JSON)
+
+
+class SteamGame(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)
+    app_id = db.Column(db.Integer, primary_key=True)
+    game_id = db.Column(db.Integer, db.ForeignKey('game.id', ondelete='CASCADE'), index=True, nullable=False)
+    game = db.relationship(Game)

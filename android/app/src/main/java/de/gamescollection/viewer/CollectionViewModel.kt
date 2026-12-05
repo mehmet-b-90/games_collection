@@ -33,7 +33,7 @@ data class ViewerState(
     val igdbStatus: String = "IGDB-Zugang noch nicht eingerichtet. Einmal mit dem Server verbinden.",
     val queue: List<QueuedWrite> = emptyList(),
     val gameDefaults: GameDefaults = GameDefaults(), val supportsGameDefaults: Boolean = false,
-    val supportsWishlist: Boolean = false, val defaultsMessage: String? = null,
+    val supportsWishlist: Boolean = false, val supportsSteamImport: Boolean = false, val defaultsMessage: String? = null,
     val summary: CollectionSummary = CollectionSummary()
 )
 
@@ -51,6 +51,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
     private var sessionVerified = false
     private var friendsJob: Job? = null
     var friends by mutableStateOf(FriendsState())
+        private set
+    internal var steam by mutableStateOf(SteamImportState())
         private set
 
     private var discoveryJob: Job? = null
@@ -153,6 +155,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         val user = session.optJSONObject("user")
         val nextOwner = user?.let { "${state.server}|${it.getInt("id")}" }
         if (owner != nextOwner) {
+            steam = SteamImportState()
             closeFriends()
             resetDiscovery()
             val nextOffline = if (nextOwner == null) null else withContext(Dispatchers.IO) { offlineStore.read(nextOwner) }
@@ -173,6 +176,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         val defaults = GameDefaults.fromJson(user?.optJSONObject("game_defaults"))
         state = state.copy(connected = true, username = user?.text("username"), gameDefaults = defaults,
             supportsWishlist = session.optJSONObject("capabilities")?.optBoolean("wishlist") == true,
+            supportsSteamImport = session.optJSONObject("capabilities")?.optBoolean("steam_import") == true,
             supportsGameDefaults = session.optJSONObject("capabilities")?.optBoolean("game_defaults") == true,
             defaultsMessage = null)
         if (nextOwner != null) preferences.edit { putString("game_defaults:$nextOwner", defaults.json().toString()) }
@@ -184,6 +188,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     }
 
     private suspend fun resetAccount(preserveDraft: Boolean = false) {
+        steam = SteamImportState()
         closeFriends()
         resetDiscovery()
         withContext(Dispatchers.IO) { igdbStore.write(emptyList()) }
@@ -191,7 +196,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
         offline = null
         sessionVerified = false
         preferences.edit { remove("offline_owner") }
-        state = state.copy(queue = emptyList(), gameDefaults = GameDefaults(), supportsGameDefaults = false, defaultsMessage = null)
+        state = state.copy(queue = emptyList(), gameDefaults = GameDefaults(), supportsGameDefaults = false,
+            supportsSteamImport = false, defaultsMessage = null)
         filterJob?.cancel(); owner = null; editor = EditorState(); searchResults = emptyList()
         filter = CollectionFilter(); sort = GameSort.NEWEST; visibleGames = emptyList()
         if (!preserveDraft) { savedState.remove<String>("editor"); savedState.remove<String>("editor_owner") }
@@ -352,6 +358,81 @@ class CollectionViewModel(application: Application, private val savedState: Save
         synchronize()
     }
     fun refresh() = action { synchronize() }
+
+    private fun steamAction(importing: Boolean = false, block: suspend (ApiClient) -> Unit) = action {
+        steam = steam.copy(error = null)
+        try {
+            block(checkNotNull(coverClient) { "Verbinde dich mit dem Server, um Steam zu nutzen." })
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: ApiException) {
+            if (error.status == 401) throw error
+            steam = steam.copy(error = error.message, reloadRequired = importing && error.status == 409,
+                retryOnly = importing && error.status >= 500)
+        } catch (_: IOException) {
+            steam = steam.copy(error = if (importing) "Der Import konnte nicht bestätigt werden. Wiederhole ihn mit derselben Auswahl."
+                else "Der Server ist gerade nicht erreichbar.", retryOnly = importing)
+        } catch (error: IllegalStateException) {
+            steam = steam.copy(error = error.message)
+        }
+    }
+
+    internal fun loadSteam() {
+        if (steam.preview == null) steamAction { steam = steam.copy(status = it.steamStatus()) }
+    }
+
+    internal fun connectSteam(open: (String) -> Unit) = steamAction {
+        val status = it.steamStatus()
+        steam = steam.copy(status = status)
+        if (status.name == null) open(checkNotNull(status.browserUrl) { "Die Steam-Anmeldung ist auf diesem Server nicht verfügbar." })
+    }
+
+    internal fun unlinkSteam() = steamAction {
+        it.unlinkSteam()
+        steam = SteamImportState(status = it.steamStatus(), message = "Steam-Verbindung getrennt.")
+    }
+
+    internal fun loadSteamPreview() = steamAction {
+        if (state.queue.isNotEmpty()) synchronize()
+        check(state.queue.isEmpty()) { "Synchronisiere zuerst die ausstehenden Änderungen deiner Sammlung." }
+        val preview = it.steamPreview()
+        steam = steam.copy(preview = preview, selected = emptySet(), reloadRequired = false, retryOnly = false, message = null)
+    }
+
+    internal fun selectSteam(appId: Long, checked: Boolean) {
+        if (!state.busy && !steam.retryOnly && !steam.reloadRequired) {
+            steam = steam.copy(selected = if (checked) steam.selected + appId else steam.selected - appId)
+        }
+    }
+
+    internal fun selectAllSteam(checked: Boolean) {
+        if (!state.busy && !steam.retryOnly && !steam.reloadRequired) {
+            steam = steam.copy(selected = if (checked) steam.preview?.eligible.orEmpty() else emptySet())
+        }
+    }
+
+    internal fun cancelSteamPreview() {
+        if (state.busy) return
+        val refreshAfterUnknownResult = steam.retryOnly
+        steam = SteamImportState(status = steam.status)
+        if (refreshAfterUnknownResult) refresh()
+    }
+
+    internal fun finishSteamImport() = steamAction(importing = true) {
+        val preview = steam.preview ?: return@steamAction
+        if (steam.selected.isEmpty() || steam.reloadRequired) return@steamAction
+        check(state.queue.isEmpty()) { "Synchronisiere zuerst die ausstehenden Änderungen deiner Sammlung." }
+        val count = it.importSteam(preview, steam.selected)
+        val message = if (count == 1) "1 Spiel importiert." else "$count Spiele importiert."
+        steam = SteamImportState(status = steam.status, message = message)
+        try {
+            loadCollection()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            steam = steam.copy(error = "Der Import war erfolgreich. Synchronisiere die Sammlung erneut, um die Titel zu sehen.")
+        }
+    }
     fun logout() = action {
         try { withContext(Dispatchers.IO) { api?.logout() } }
         finally { resetAccount(); state = state.copy(username = null, games = emptyList(), summary = CollectionSummary()) }

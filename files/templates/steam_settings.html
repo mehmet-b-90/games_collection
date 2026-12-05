@@ -1,0 +1,20 @@
+<section class="steam-settings" id="steamSettings" aria-labelledby="steamSettingsTitle" data-open="{{ 'true' if open_steam_settings else 'false' }}">
+    <div>
+        <h3 id="steamSettingsTitle">Steam</h3>
+        <p data-steam-account>{{ steam_account.display_name ~ ' · Steam verbunden' if steam_account else 'Steam-Konto verbinden, um die Bibliothek zu importieren.' }}</p>
+        {% for category, message in get_flashed_messages(with_categories=true, category_filter=['steam-status', 'steam-error']) %}
+            <p class="steam-message{% if category == 'steam-error' %} is-error{% endif %}" role="status">{{ message }}</p>
+        {% endfor %}
+        <p class="steam-message" data-steam-status role="status" hidden></p>
+    </div>
+    <div class="steam-actions">
+        {% if config.STEAM_WEB_API_KEY %}
+        <form method="post" action="{{ url_for('steam.connect') }}" data-steam-connect{% if steam_account %} hidden{% endif %}>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="primary-action">Mit Steam anmelden</button>
+        </form>
+        <button type="button" class="primary-action" data-steam-preview{% if not steam_account %} hidden{% endif %}>Bibliothek importieren</button>
+        {% endif %}
+        <button type="button" class="secondary-action" data-steam-unlink{% if not steam_account %} hidden{% endif %}>Verbindung trennen</button>
+    </div>
+</section>

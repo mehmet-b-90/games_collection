@@ -18,6 +18,8 @@ def create_app():
     def allow_cover_payload():
         if request.endpoint in {'games.add_game', 'games.manage_game'} and request.method in {'POST', 'PUT'}:
             request.max_content_length = MAX_GAME_REQUEST_KIB * 1024
+        if request.endpoint == 'steam.apply_import':
+            request.max_content_length = 256 * 1024
 
     csrf.init_app(application)
     login_manager.init_app(application)
@@ -41,7 +43,9 @@ def create_app():
     @application.after_request
     def response_headers(response):
         response.headers['X-Request-ID'] = request_id()
-        if request.path.startswith('/api/') or response.status_code >= 400 or request.endpoint in {'main.index', 'auth.login', 'auth.register'}:
+        if request.blueprint == 'steam':
+            response.headers['Referrer-Policy'] = 'no-referrer'
+        if request.path.startswith('/api/') or response.status_code >= 400 or request.blueprint == 'steam' or request.endpoint in {'main.index', 'auth.login', 'auth.register'}:
             response.headers['Cache-Control'] = 'no-store'
         return response
 

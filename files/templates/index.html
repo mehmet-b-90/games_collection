@@ -160,7 +160,11 @@
                     onclick='openGameDetails({{ game|tojson }})'
                     onkeydown='if(event.target === this && (event.key === "Enter" || event.key === " ")){event.preventDefault();openGameDetails({{ game|tojson }})}'>
                     <div class="cover-frame">
+                        {% if game.custom_cover_url or game.cover_url %}
                         <img src="{{ game.custom_cover_url or game.cover_url }}" class="game-cover" alt="Cover von {{ game.title }}" onerror="this.src='https://via.placeholder.com/300x400?text=Kein+Cover'">
+                        {% else %}
+                        <div class="game-cover game-cover-empty">Kein Cover</div>
+                        {% endif %}
                         <div class="cover-status" data-game-id="{{ game.id }}" data-version="{{ game.version }}">
                             <span class="cover-status-icon" aria-hidden="true"></span>
                             <select aria-label="Status von {{ game.title }} ändern">
@@ -380,6 +384,7 @@
                 <label><span>Neues Passwort <small>optional</small></span><input type="password" id="accountNewPassword" minlength="8" autocomplete="new-password"></label>
                 <label>Neues Passwort bestätigen<input type="password" id="accountNewPasswordConfirm" minlength="8" autocomplete="new-password"></label>
 </div>
+                {% if config.STEAM_WEB_API_KEY or steam_account %}{% include 'steam_settings.html' %}{% endif %}
                 <button type="button" class="secondary-action account-logout-action" onclick="document.getElementById('logoutForm').requestSubmit()">↪ Abmelden</button>
                 <div class="danger-zone"><div><strong>Konto löschen</strong><small>Löscht dein Konto und deine gesamte Sammlung dauerhaft.</small></div><button type="button" class="danger-action" onclick="deleteOwnAccount()">Konto löschen</button></div>
 </section>
@@ -413,6 +418,7 @@
         </div></div>
     </div>
 
+    {% if config.STEAM_WEB_API_KEY %}{% include 'steam_preview.html' %}{% endif %}
     {% if current_user.is_admin %}
     <div class="modal fade" id="adminModal" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content app-modal">
