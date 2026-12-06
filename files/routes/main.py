@@ -1,4 +1,4 @@
-from flask import Blueprint, current_app, jsonify, render_template, send_from_directory
+from flask import Blueprint, current_app, jsonify, render_template, request, send_from_directory
 from flask_login import current_user, login_required
 from flask_wtf.csrf import generate_csrf
 from sqlalchemy import text
@@ -7,7 +7,8 @@ from ..config import PLATFORMS
 from ..extensions import db
 from ..igdb import IGDB_GAME_TYPES
 from ..game_defaults import get_defaults
-from ..models import Game
+from ..models import Game, SteamAccount
+from ..playstation import enabled as playstation_enabled, secure_connection
 from ..database import log_exception
 from .admin import playtime_import_available
 
@@ -54,4 +55,7 @@ def index():
         platforms=sorted(PLATFORMS), summary=summary, igdb_game_types=IGDB_GAME_TYPES,
         game_defaults=get_defaults(current_user.id),
         offer_playtime_import=current_user.is_admin and playtime_import_available(),
+        steam_account=db.session.get(SteamAccount, current_user.id),
+        open_steam_settings=request.args.get('steam') == '1',
+        offer_playstation=playstation_enabled() and secure_connection(),
     )

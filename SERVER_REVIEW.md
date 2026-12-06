@@ -1,5 +1,55 @@
 # Serverprüfung vom 19.10.2026
 
+## PlayStation-Abschnitt im Web-Spieleditor – 05.12.2026
+
+Freigegebene Gestaltung mit einem Pokal in der Akzentfarbe und zwei horizontalen Linien, die nur mit dem sichtbaren Abschnitt gerendert werden. Firefox prüfte beide Designs mit temporärer SQLite-Datenbank bei 320, 390 und 1.366 px. Die 88 Backendtests im Image, die JavaScript-Syntaxprüfung des Service Workers und `git diff --check` bestanden. Der lokale Compose-Dienst liefert mit Image `a9c222e1fddb` die aktualisierte Gestaltung und Cache v35 aus. Healthcheck erfolgreich.
+
+## Trophäen getrennt vom Bibliotheksimport aktualisieren – 05.12.2026
+
+`POST /api/playstation/trophies/refresh` ruft nur die PSN-Trophäen ab und aktualisiert passende Spiele mit vorhandenen PS4-/PS5-Exemplaren im eigenen Konto. Der Abgleich verwendet zunächst bereits zugeordnete PSN-Trophäenkennungen. Für neue Zuordnungen verlangt er eine eindeutige Titel- und Plattformübereinstimmung. Dubletten oder Zuordnungen zu einem anderen PSN-Konto bekommen keine neuen Trophäendaten. Fehlende oder später bearbeitete Titel werden übersprungen. Die Spielversion bleibt unverändert. Importvorschauen prüfen den Trophäenstand zusätzlich zur Version, damit sie neuere Trophäen nicht überschreiben.
+
+Der Endpoint verwendet den noch gültigen PSN-Zugang einer Vorschau oder einer vorherigen Trophäenaktualisierung. HTTP 428 signalisiert, dass ein Sitzungscode benötigt wird. Die additive Tabelle `play_station_trophy_access` speichert nur den verschlüsselten kurzlebigen Zugriffstoken und seine Gültigkeit. Einzeltrophäen werden bei Änderung des zugehörigen Satzes neu geladen. NPSSO-Codes, Refresh-Tokens und unverschlüsselte Zugriffstoken werden nicht gespeichert.
+
+88 Backendtests im Image `2943038f4719` bestanden. Im Browser wurden Sitzungscode-Anforderung, erneuter Abgleich ohne neuen Code, unveränderte Spieldaten und ausbleibende Importanfragen in beiden Designs bei drei Bildschirmbreiten geprüft. Lokalen Compose-Dienst nach überprüftem SQLite-Snapshot aktualisiert. Der tatsächliche Aufruf für das persönliche PSN-Konto steht aus.
+
+## PSN-Kaufbibliothek und HTTP-400-Fehler – 05.12.2026
+
+Sonys Apollo-GraphQL-Endpunkt verlangt bei der Kaufbibliothek den Header `Apollo-Require-Preflight` für GET-Anfragen ohne Body. Ein funktionaler Vergleich mit einem ungültigen Test-Token reproduzierte HTTP 400 mit einem CSRF-Fehler ohne Header. Mit dem Header antwortete Sonys Authentifizierung erwartungsgemäß mit HTTP 403. Der optionale Profilabruf verwendet nun die im Trophäenprofil bestätigte Konto-ID statt `me`. Logs zeigen den fehlgeschlagenen Abrufschritt ohne Sitzungsdaten. [Community-Implementierung der Kaufbibliothek](https://github.com/tmrp/psn-mcp/blob/main/src/psn/api.ts).
+
+86 Backendtests bestanden, darunter ein Test für Header und Profilpfad. Image `3a61d1683c4d` im lokalen Compose-Dienst gestartet, Healthcheck erfolgreich, die korrigierte Anfrage mit dem ungültigen Test-Token direkt aus dem neuen Container bestätigt. Der anschließende persönliche PSN-Abruf lieferte HTTP 200 und 57 Vorschau-Einträge. Die Anzahl wurde ohne Abruf von Titeln, Kontodaten oder Zugangsdaten in der lokalen Datenbank bestätigt.
+
+## Lokaler PlayStation-Zugang hinter Podman – 05.12.2026
+
+Bei HTTP-Portweiterleitung erschien der Hostzugriff bei Gunicorn mit der Bridge-Adresse. Der ursprüngliche Port bleibt erreichbar und der PlayStation-Import ist über einen zusätzlichen, am Rechner ausschließlich auf Loopback veröffentlichten Listener verfügbar. Die Prüfung verwendet den echten WSGI-Listener-Port. Ein frei gesetzter Host-Header am normalen Port schaltet die Funktion nicht frei. HTTPS bleibt der Zugangsweg für andere Geräte. Im isolierten Podman-Container verifiziert wurden die beiden Ports, der manipulierte Host-Header, der authentifizierte Menüpunkt und der Healthcheck. Die PSN-Clientwerte sind ausschließlich in der privaten lokalen Serverumgebung gesetzt.
+
+## Lokaler Containerstart nach dem PlayStation-Import – 05.12.2026
+
+Der Container `games_collection` im lokalen Podman-Compose-Projekt startete mit Image `fe96fcc452a4` wiederholt neu. Der Absturz war mit einer separaten Container-Datenbank reproduzierbar. Die Anwendung importierte `cryptography.fernet`, während im Image sowohl der Eintrag in `/app/requirements.txt` als auch das installierte Python-Paket fehlten. Im Compose-Buildordner war die Abhängigkeitsliste älter als der auf denselben Inhalt wie im Feature-Worktree aktualisierte Ordner `files/`.
+
+Der Dockerfile importiert die Server-Blueprints jetzt beim Build unter dem späteren Containerbenutzer. Das korrigierte Image `e3dbf415cff9` auf AMD64 enthält `cryptography 51.0.1` und bestand 84 Backendtests im Container. Der separate Gunicorn-Test bestätigte den Healthcheck, die PlayStation-Capability mit Testkonfiguration und SQLite-Integrität. Der lokale Compose-Buildordner erhält dieselben Build-Dateien und einen auf die Anwendung begrenzten Buildkontext über `.dockerignore`.
+
+Vor der Wiederherstellung wurde ein konsistenter SQLite-Snapshot im lokalen Compose-Ordner unter `backups/` angelegt und per Integritätsprüfung bestätigt. Der vorherige lokale Image-Stand bleibt unter `localhost/mehmet-b-90/games_collection:before-ps-import-fix` verfügbar. Der Dienst am Port 7000 wurde mit dem korrigierten lokalen `latest`-Tag wiederhergestellt. Die bestehende Datenbank blieb erhalten und erhielt die additiven PSN-Tabellen. Healthcheck und Anmeldeseite lieferten HTTP 200. Der Container meldete null Neustarts. Diese Compose-Umgebung enthält keine PSN-Clientwerte, daher bleibt der PlayStation-Import dort deaktiviert. Ein Live-Import mit persönlichem PSN-Konto steht aus.
+
+## PlayStation-Import – 05.12.2026
+
+Der Server fragt Kaufbibliothek, Spielhistorie und Trophäen über feste Sony-Endpunkte ab. Nur aktive Kaufberechtigungen ohne Plus-Mitgliedschaft gelten beim Import als digitale Exemplare. IGDB-Abgleich über eindeutige Titel und Plattformen. Vorhandene Zuordnungen zu PSN-Titel-IDs haben Vorrang. Trophäen und gemeldete PSN-Zeit erscheinen ausschließlich in der eigenen Sammlung bei passendem Exemplar. HTTPS ist außerhalb des Loopback-Testbetriebs Voraussetzung. Der NPSSO-Code und der Refresh-Token werden nicht gespeichert. Der kurzfristige Zugriffstoken für einzelne Trophäen liegt verschlüsselt in der kontogebundenen Vorschau und verfällt spätestens nach 30 Minuten.
+
+Die Tabellen `play_station_game` und `play_station_import_preview` werden additiv beim Start angelegt. Übernahme, Spielversion und der Wiederholungsbeleg werden atomar gespeichert. Versionskonflikte machen die gesamte Auswahl rückgängig. Wiederholungen mit identischer Auswahl und denselben Überschreibentscheidungen liefern das frühere Ergebnis innerhalb der Vorschaufrist. Trophäen benötigen eine passende Plattform auch beim späteren Detailabruf.
+
+84 Backendtests mit temporären Datenbanken einschließlich Steam-Regressionstests bestanden. PlayStation-Tests prüften den Tokenfluss mit simulierten Antworten, Ausschluss von Plus-Zugängen, einmalige Übernahme, Zeitkonflikte, CSRF, Benutzertrennung und Trophäenschutz. Firefox prüfte den Web-Import in beiden Designs bei 320, 390 und 1.366 px. IGDB ordnete Horizon Forbidden West (PS5), Ghost of Tsushima (PS4) und Ratchet & Clank: Rift Apart (PS5) live zu. Lokaler Gunicorn-Start, Healthcheck und SQLite-Integrität erfolgreich. Podman konnte auf diesem Host den für den rootless Build nötigen Benutzernamensraum nicht einrichten. Ein Live-Import mit persönlichem PSN-Konto und die Bereitstellung stehen aus.
+
+## Steam-Verknüpfung und Bibliotheksimport – 05.12.2026
+
+Der Server prüft Steam OpenID am festgelegten HTTPS-Endpunkt. Ein serverseitig gespeicherter Einmalwert bindet die Rückkehr an die angemeldete Sitzung, den Benutzer und die signierte Rückkehradresse. Die Android-Browser-Übergabe verlangt zusätzlich dieselbe Anmeldung in Games Collection. Der Gunicorn-Zugriffslog des Docker-Images protokolliert Pfade ohne Query-Parameter. Der Steam-Schlüssel wird nur als Header an Steam gesendet.
+
+`GetOwnedGames` liefert die sichtbare Bibliothek. IGDB gleicht die Steam-App-ID über `external_games` ab. Pro Benutzer ist eine Vorschau für 30 Minuten gültig. Eine neuere Vorschau ersetzt die vorherige. Beim Anlegen werden auch abgelaufene Vorschauen bereinigt, beim Trennen die Vorschau des Kontos. Nach erfolgreicher Übernahme bleiben für die Wiederholungsfrist nur die ausgewählten App-IDs im Beleg. Exemplar, bestehendes Spielzeitfeld, Steam-Zuordnung und Beleg werden gemeinsam gespeichert. Eine seit der Vorschau geänderte Spielversion führt zu HTTP 409 und lässt die gesamte Auswahl unverändert.
+
+Die neuen Backend-Prüfungen decken OpenID-Bindung und Wiederholung, Konto- und CSRF-Trennung, additive SQLite-Tabellen, exakte Wiederholung des Imports, Rollback bei Änderung, fehlende Steam-Spielzeit sowie erneutes Verbinden ab. Live geprüft sind die Schlüsselakzeptanz mit einem synthetischen Profilnamen und die Zuordnung für zwei Steam-App-IDs. Ein authentifizierter Bibliotheksabruf mit einem persönlichen Konto steht aus.
+
+76 Backendtests bestanden. Der lokale Podman-Start bestätigte Gunicorn, Healthcheck, API-Capability, SQLite-Integrität und den Zugriffspfad ohne Query-Parameter im Log. Firefox prüfte Cinematic Dark und Editorial Shelf bei 320, 390 und 1.366 px mit temporärer Datenbank und simulierten Bibliotheksdaten. Geprüft wurden Einzelauswahl, Sammelaktionen, Abbruch, Übernahme von Exemplaren und Spielzeit sowie Trennen der Verbindung. JavaScript-Syntax geprüft. Produktivbereitstellung steht aus.
+
+Beim Folgeauftrag zur Statusregel bestanden 77 Backendtests, darunter neue und bestehende Titel mit positiven, null und fehlenden Minuten. Der Prüffall enthält einen vorhandenen Titel, bei dem sich allein der Status ändert und damit die Spielversion erhöht. Firefox bestätigte bei simulierten Steam-Daten die neue Statusanzeige und Speicherung für beide Designs bei 320, 390 und 1.366 px. JavaScript-Syntax und `git diff --check` erfolgreich.
+
 ## Anordnung der IGDB-Spielzeiten im Web – 21.11.2026
 
 Die IGDB-Spielzeitbox folgt im Template und im CSS-Raster direkt auf die Metadatenbox. Chromium bestätigte die Reihenfolge in beiden Designs bei 320, 390 und 1366 px. Bei gespeicherten Werten und beim Hinweis auf fehlende IGDB-Zeiten stehen beide Boxen sauber untereinander. Der Einstieg über die IGDB-Suche funktioniert weiterhin. PWA-Cache v27. 69 Backendtests, Syntaxprüfung des Service Workers und `git diff --check` erfolgreich.

@@ -1,0 +1,39 @@
+<div class="modal" id="playstationImportModal" tabindex="-1" aria-labelledby="playstationImportTitle">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable library-dialog">
+        <div class="modal-content app-modal">
+            <div class="modal-header">
+                <div><p class="steam-path">Einstellungen › Konto › PlayStation</p><h2 class="modal-title" id="playstationImportTitle">PlayStation-Bibliothek</h2></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+            </div>
+            <div class="modal-body library-preview-body">
+                <form data-ps-auth class="ps-login" autocomplete="off">
+                    <p>Melde dich bei <a href="https://www.playstation.com/de-de/" target="_blank" rel="noopener noreferrer">PlayStation</a> an. Öffne im selben Browser den <a href="https://ca.account.sony.com/api/v1/ssocookie" target="_blank" rel="noopener noreferrer">Sitzungscode bei Sony</a> und füge den Wert aus <code>npsso</code> hier ein.</p>
+                    <label>PlayStation-Sitzungscode<input data-ps-code type="password" maxlength="64" minlength="64" required autocomplete="off" spellcheck="false"></label>
+                    <div class="library-actions"><button type="submit" class="primary-action" data-ps-auth-action>Bibliothek laden</button></div>
+                </form>
+                <p class="ps-message" role="status" data-ps-message hidden></p>
+                <div class="library-actions" data-ps-refresh-actions hidden>
+                    <button type="button" class="secondary-action" data-ps-retry-refresh>Erneut versuchen</button>
+                </div>
+                <section data-ps-results hidden aria-label="Importvorschau">
+                    <p><strong data-ps-name></strong></p>
+                    <p data-ps-notices></p>
+                    <div class="library-bulk">
+                        <span data-ps-count role="status"></span>
+                        <div class="library-actions">
+                            <button type="button" class="secondary-action" data-ps-all>Alle auswählen</button>
+                            <button type="button" class="secondary-action" data-ps-none>Alle abwählen</button>
+                        </div>
+                    </div>
+                    <ul class="ps-import-list" data-ps-games></ul>
+                </section>
+            </div>
+            <div class="modal-footer library-footer">
+                <div class="library-actions">
+                    <button type="button" class="secondary-action" data-bs-dismiss="modal" data-ps-close>Abbrechen</button>
+                    <button type="button" class="primary-action" data-ps-apply hidden disabled>Auswahl übernehmen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -101,6 +101,20 @@ class OfflineCollectionTest {
         assertTrue(restored.visible().last().id < 0)
     }
 
+    @Test fun playStationProgressSurvivesRestartWithoutChangingAnOfflineWrite() {
+        val original = game.copy(igdbId = 441, platforms = listOf("PlayStation 5"))
+        val queued = collection.copy(games = listOf(original)).enqueue(original.copy(title = "Geändert"), false)
+        val trophy = PlayStationTrophyProgress("NPWR12345_00", 43,
+            mapOf("platinum" to 0, "gold" to 0, "silver" to 3, "bronze" to 21), 59)
+        val platform = PlayStationPlatform("PlayStation 5", 120, listOf(trophy))
+        val refreshed = queued.copy(games = listOf(original.copy(playStation = listOf(platform))))
+        val restored = OfflineCollection.decode(refreshed.encode())
+        assertEquals(listOf(platform), restored.visible().single().playStation)
+        assertFalse(restored.queue.single().write.game.payload().has("playstation"))
+        val reassigned = refreshed.enqueue(original.copy(igdbId = 442), false)
+        assertTrue(reassigned.visible().single().playStation.isEmpty())
+    }
+
     @Test fun unsentCreationCanBeEditedAndDeletedWithoutServerOperation() {
         val created = collection.enqueue(Game(title = "Neu"), false)
         val local = created.visible().last()

@@ -1,4 +1,4 @@
-from flask import Blueprint, redirect, render_template, request, url_for
+from flask import Blueprint, redirect, render_template, request, session, url_for
 from flask_login import login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -51,6 +51,9 @@ def login():
         user = User.query.filter_by(username_key=username).first()
         if user and check_password_hash(user.password, password):
             login_user(user, remember=bool(request.form.get('remember')))
+            steam_browser_ticket = session.pop('steam_browser_ticket', None)
+            if steam_browser_ticket:
+                return redirect(url_for('steam.account', ticket=steam_browser_ticket))
             return redirect(url_for('main.index'))
         return render_template('auth.html', action='login', error='Falscher Benutzername oder Passwort.')
     return render_template('auth.html', action='login')

@@ -2,6 +2,8 @@ from urllib.parse import urlparse
 from .config import MAX_PLAYTIME_MINUTES, PLATFORMS
 from .covers import decode_cover
 
+MAX_COPIES = 100
+
 GAME_TEXT_FIELDS = {
     'title': 200, 'cover_url': 500, 'release_date': 50, 'developer': 1000,
     'publisher': 1000, 'game_engine': 1000, 'available_platforms': 2000,
@@ -71,8 +73,8 @@ def validate_game_payload(data, creating=False):
         if 'format' in data or 'owned_platform' in data:
             raise ValueError('Exemplare und alte Besitzfelder dürfen nicht gemeinsam übermittelt werden.')
         copies = data['copies']
-        if not isinstance(copies, list) or len(copies) > 100:
-            raise ValueError('"copies" muss eine Liste mit höchstens 100 Exemplaren sein.')
+        if not isinstance(copies, list) or len(copies) > MAX_COPIES:
+            raise ValueError(f'"copies" muss eine Liste mit höchstens {MAX_COPIES} Exemplaren sein.')
         cleaned['copies'] = []
         for copy in copies:
             if not isinstance(copy, dict) or set(copy) != {'platform', 'format', 'edition'}:

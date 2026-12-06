@@ -1,5 +1,27 @@
 # Android-Codeprüfung vom 17.10.2026
 
+## Separate Trophäenaktualisierung – 05.12.2026
+
+Unter Profil → Einstellungen → PlayStation erscheint „Trophäen aktualisieren“, wenn der Server `playstation_trophy_refresh` meldet. Bei abgelaufenem PSN-Zugang erscheint das maskierte Sitzungscodefeld. Nach erfolgreicher Übernahme liest Android den neuen Sammlungsstand ein. Die Offline-Warteschlange wird für diese Aktion nicht gesendet, ihre Nutzdaten und Spielversionen bleiben erhalten.
+
+51 JVM-Tests, Release-Lint und `assembleRelease` erfolgreich. Die lokale APK 0.12 / Code 11 wurde v2-signiert und die Signatur verifiziert. Sichtprüfung auf einem Android-Gerät und ein Live-Abgleich dort stehen aus.
+
+## PlayStation-Import – 05.12.2026
+
+Die Capability `playstation_import` schaltet Profil → Einstellungen → PlayStation frei. Die App öffnet die Sony-Seiten im Systembrowser und nimmt den Sitzungscode in einem maskierten Feld entgegen. Der Code bleibt beim Start des Abrufs nur für den laufenden Aufruf im Speicher und wird weder in Entwürfe noch in die Offline-Sammlung geschrieben. Ausstehende lokale Änderungen werden vor der Vorschau synchronisiert. Die native Vorschau beginnt ohne Vorauswahl und verlangt bei abweichender persönlicher Spielzeit eine Auswahl zum Überschreiben. Imports mit unklarem Ausgang sind mit denselben Entscheidungen wiederholbar.
+
+Die eigene Offline-Sammlung enthält PSN-Zeit und Trophäenfortschritt. Die Anzeige prüft die passenden Exemplare. Der zusätzliche JVM-Test bestätigt, dass ein übernommener Trophäensatz einen Neustart übersteht, beim Titelwechsel ausgeblendet wird und den Schreib-Payload der Offline-Warteschlange unverändert lässt. Einzelne Trophäen werden online geladen.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` erfolgreich. 51 JVM-Tests bestanden und Release-Lint ohne Befunde. Die lokale APK 0.12 / Code 11 liegt im PS-Worktree unter `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk`. Die Android-Sichtprüfung auf dem Gerät und die Live-PSN-Anmeldung stehen aus.
+
+## Steam-Import – 05.12.2026
+
+Unter Profil → Einstellungen ist „Steam“ verfügbar, wenn `/api/session` die Capability `steam_import` meldet. Bei der Verknüpfung öffnet die App den Systembrowser auf ihrem Server. Der Benutzer meldet sich dort mit demselben Games-Collection-Konto an und bestätigt die Verbindung bei Steam. Zurück in der App wird der Verbindungsstatus neu geladen. Die Bibliotheksvorschau und die Auswahl sind nativ. Vor der Vorschau werden ausstehende lokale Änderungen synchronisiert. Die App lädt nach bestätigtem Import die Sammlung und den bestehenden Offline-Bestand neu.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` erfolgreich. 50 JVM-Tests bestanden. Release-Lint ohne Befunde, APK-v2-Signatur verifiziert. Lokale APK 0.12 / Code 11 unter `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk` im Steam-Arbeitsbaum. Die Geräteprüfung einschließlich Browser-Wechsel, Layout und Live-Steam-Anmeldung steht aus.
+
+Beim Folgeauftrag zur Statusregel zeigt die native Vorschau den vom Server berechneten neuen Status. Die App übernimmt den bestätigten Status über den regulären Sammlungsabruf. Erneut 50 JVM-Tests, Release-Lint und Release-Build erfolgreich. Die lokale APK 0.12 / Code 11 wurde im Steam-Arbeitsbaum aktualisiert und ihre v2-Signatur verifiziert.
+
 ## Gespeicherte IGDB-Spielzeiten – 21.11.2026
 
 Die Sammlung und ihre lokale Offline-Kopie übernehmen die IGDB-Spielzeiten aus der API. Die Detailkarte stellt die drei möglichen Zeiten mit getrennten Beschriftungen und Werten dar. Für bereits geprüfte Titel bleibt die Karte auf Basis der gespeicherten Daten sichtbar. Für ungeprüfte Titel ist der Abruf beim Öffnen weiterhin möglich. Der neue JVM-Test prüft Werte und bestätigte leere Antworten nach dem Offline-Neustart sowie unveränderte Schreib-Payloads.

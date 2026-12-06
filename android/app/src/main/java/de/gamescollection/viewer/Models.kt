@@ -28,7 +28,8 @@ data class Game(
     val copies: List<GameCopy>? = null,
     val playtimeMinutes: Int? = null,
     val playtimeEdited: Boolean = false,
-    val igdbPlaytime: IgdbDurations? = null
+    val igdbPlaytime: IgdbDurations? = null,
+    val playStation: List<PlayStationPlatform> = emptyList(),
 ) {
     val ownedCopies: List<GameCopy> get() = copies ?: platforms.map { GameCopy(it, format) }
     val ownedPlatforms: List<String> get() = ownedCopies.map { it.platform }.distinct()
@@ -67,7 +68,8 @@ data class Game(
             copies = if (json.has("copies")) json.getJSONArray("copies").objects().map(GameCopy::fromJson) else null,
             playtimeMinutes = if (json.isNull("playtime_minutes")) null else json.getInt("playtime_minutes"),
             playtimeEdited = json.optBoolean("playtime_edited"),
-            igdbPlaytime = json.optJSONObject("igdb_playtime")?.let(IgdbDurations::fromJson)
+            igdbPlaytime = json.optJSONObject("igdb_playtime")?.let(IgdbDurations::fromJson),
+            playStation = json.optJSONArray("playstation").objects().map(PlayStationPlatform::parse)
         )
 
         fun fromIgdb(json: JSONObject): Game {

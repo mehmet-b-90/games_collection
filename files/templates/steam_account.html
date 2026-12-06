@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de" data-ui-theme="{{ current_user.ui_theme if current_user.is_authenticated else 'cinematic' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steam – Games Collection</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/app-icon-32.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="steam-browser">
+    <main class="steam-browser-panel">
+        <div class="steam-browser-brand">
+            <img class="brand-mark" src="{{ url_for('static', filename='icons/app-icon-192.png') }}" width="36" height="36" alt="">
+            <strong>Games Collection</strong>
+        </div>
+        <h1>Steam-Konto verknüpfen</h1>
+        {% if current_user.is_authenticated %}<p>Games-Collection-Konto: <strong>{{ current_user.username }}</strong></p>{% endif %}
+        {% if error %}<p class="steam-message is-error" role="alert">{{ error }}</p>{% endif %}
+        {% for category, message in get_flashed_messages(with_categories=true, category_filter=['steam-status', 'steam-error']) %}
+            <p class="steam-message{% if category == 'steam-error' %} is-error{% endif %}" role="status">{{ message }}</p>
+        {% endfor %}
+        {% if wrong_account %}
+            <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="secondary-action">Im Browser abmelden</button>
+            </form>
+        {% elif steam_account %}
+            <p><strong>{{ steam_account.display_name }}</strong> ist verbunden. Kehre zu Games Collection zurück, um die Bibliothek zu importieren.</p>
+        {% elif current_user.is_authenticated and config.STEAM_WEB_API_KEY and not error %}
+            <p>Du meldest dich auf der offiziellen Steam-Seite an und erlaubst Games Collection, deine sichtbaren Spiele und Spielzeiten auf Abruf zu importieren.</p>
+            <form method="post" action="{{ url_for('steam.connect') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="view" value="browser">
+                {% if ticket %}<input type="hidden" name="ticket" value="{{ ticket }}">{% endif %}
+                <button type="submit" class="primary-action">Mit Steam anmelden</button>
+            </form>
+        {% elif not error %}
+            <p>Der Steam-Import ist auf diesem Server noch nicht eingerichtet.</p>
+        {% endif %}
+        {% if current_user.is_authenticated %}<a href="{{ url_for('main.index', steam=1) }}">Zur Sammlung im Browser</a>{% endif %}
+    </main>
+</body>
+</html>

@@ -12,7 +12,7 @@ Für eine feste veröffentlichte Version im Compose-Eintrag `image:` einen vorha
 
 ## Lokal aus dem Quellcode bauen
 
-Für eigene Änderungen zuerst den Eintrag `image:` in `docker-compose.yaml` auf `games-collection:local` setzen und anschließend das lokale Image bauen und starten:
+Für eigene Änderungen zuerst den Eintrag `image:` in `compose.yaml` auf `games-collection:local` setzen und anschließend das lokale Image bauen und starten:
 
 ```bash
 docker build -t games-collection:local .
@@ -29,6 +29,8 @@ podman compose up -d --pull never --force-recreate games_collection
 ```
 
 Bei `ModuleNotFoundError: No module named 'PIL'` enthält der gestartete Container die neue Cover-Abhängigkeit nicht. Pillow steht in `requirements.txt` und wird beim Image-Build installiert. Wenn der lokale Quellcode in ein vorhandenes Image eingebunden wird, den Mount für `/app/files` beim Test mit dem frisch gebauten Image weglassen. Ein Neustart des alten Containers übernimmt die neue Abhängigkeit nicht.
+
+Bei `ModuleNotFoundError: No module named 'cryptography'` die Build-Dateien prüfen. Der PlayStation-Code benötigt den Eintrag in `requirements.txt`. Bei einem separaten Compose-Ordner `files/`, `requirements.txt`, `Dockerfile` und `.dockerignore` aus demselben Quellstand verwenden. Der Build-Import der Server-Blueprints prüft, ob der Python-Code seine Laufzeitabhängigkeiten findet. Nach dem Build den Dienst mit dem neuen Image neu erstellen.
 
 ## Fehlerdiagnose im Serverbetrieb
 

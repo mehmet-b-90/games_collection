@@ -1,5 +1,11 @@
 # Games Collection für Android
 
+### PlayStation-Import im lokalen Feature-Branch
+
+Wenn der Server den PlayStation-Import freischaltet, führt **Profil → Einstellungen → PlayStation** zur Vorschau. Die Sony-Anmeldung und die Seite mit dem Sitzungscode öffnen sich im Systembrowser. Der Import übernimmt bestätigte PS4-/PS5-Exemplare und zuordenbare Aktivitäten. Wähle je Titel, ob eine abweichende eigene Spielzeit übernommen werden soll. Die App synchronisiert zuerst wartende Sammlungsänderungen und lädt anschließend die bestätigte Sammlung erneut. Trophäenfortschritt und gemeldete PSN-Zeit funktionieren aus dem Offline-Bestand. Einzelne Trophäen werden beim Öffnen online geladen. [Server-Konfiguration](../README.md#2-konfiguration-anlegen).
+
+**Trophäen aktualisieren** gleicht dort den Trophäenstand für vorhandene PlayStation-Exemplare ab. Falls der PSN-Zugang abgelaufen ist, fragt der Dialog nach einem neuen Sitzungscode.
+
 ### Wunschliste (lokaler Stand vom 21.11.2026)
 
 In der IGDB-Suche oder unter **Entdecken** auf **Auf die Wunschliste** tippen und den Termin für die gewünschte Plattform und Region wählen. **Entdecken → Wunschliste** zeigt die kontoweite Liste. Änderungen benötigen eine Serververbindung. Beim Öffnen prüft die App auf neu erschienene Titel. Für zusätzliche Systemmeldungen die Android-Benachrichtigungsberechtigung erteilen.

@@ -25,7 +25,8 @@ data class OfflineCollection(val owner: String, val username: String,
                 val game = entry.write.game
                 val confirmed = result[entry.localId]?.takeIf { it.igdbId == game.igdbId }
                 result[entry.localId] = game.copy(id = entry.localId,
-                    igdbPlaytime = confirmed?.igdbPlaytime ?: game.igdbPlaytime)
+                    igdbPlaytime = confirmed?.igdbPlaytime ?: game.igdbPlaytime,
+                    playStation = confirmed?.playStation.orEmpty())
             }
         }
         return result.values.toList()

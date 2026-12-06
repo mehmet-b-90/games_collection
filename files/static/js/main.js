@@ -5,6 +5,8 @@ import {deleteGame, initializeGameModal, openGameDetails, resetForm, saveGame} f
 import {deleteOwnAccount, initializeCoverTitlePosition, initializeSettingsTabs, initializeThemePicker, openAccountModal, saveAccount} from './account.js';
 import {openAdminModal} from './admin.js';
 import {initializePwa} from './pwa.js';
+import {initializeSteamImport} from './steam-import.js';
+import {initializePlayStationImport} from './playstation.js';
 
 Object.assign(window, {
     resetFilters, setQuickFilter, resetForm, openGameDetails, saveGame, deleteGame,
@@ -19,6 +21,8 @@ initializeGameModal();
 initializeThemePicker();
 initializeSettingsTabs();
 initializePwa();
+initializeSteamImport();
+initializePlayStationImport();
 
 import {initializeDiscovery} from './discover.js';
 initializeDiscovery();
