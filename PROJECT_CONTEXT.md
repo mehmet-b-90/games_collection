@@ -1,5 +1,21 @@
 # Games Collection – Projektkontext
 
+## Vollständigen Arbeitsstand lokal sichern – 06.12.2026
+
+Auf Betreiberauftrag werden nach dem Import-Merge auch die übrigen Änderungen auf `main` committet. Dazu gehören die DLC-Funktion, die zusammengeführten Web- und Android-Ansichten und die bereits im Arbeitsbaum gelöschten Release-Notes-Dateien. Die Android-Anleitung verlinkt auf die vorhandenen GitHub-Release-Notes von 0.9. Die Vorgabe für künftige Server-Release-Notes steht in `AGENTS.md`.
+
+Die Produktprüfungen stehen im unmittelbar folgenden Merge-Protokoll. Für diese Übergabe wurden die vorgemerkten Dateien und `git diff --cached --check` geprüft. Der Commit ist lokal.
+
+## Steam- und PlayStation-Import in main – 06.12.2026
+
+Im kombinierten Arbeitsbaum mit den lokalen DLC-Änderungen waren Release-Build und Lint erfolgreich. 53 JVM-Tests bestanden. Die v2-Signatur der lokalen APK `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk` wurde verifiziert. Sichtprüfung auf einem Android-Gerät steht aus.
+
+Der Betreiber bestätigt, dass die Importfunktionen funktionieren. Der noch offene PlayStation-Stand wurde auf `feature/ps-import` als `0622d9b` committet und zusammen mit dem Steam-Import lokal in `main` gemergt (`e4f07f8`). Die älteren Machbarkeitsnotizen darunter beschreiben den Stand vor der Implementierung. GitHub und der Produktionsbetrieb sind in diesem Auftrag nicht Teil des Merges.
+
+Die offenen Änderungen aus `main` wurden vorab per Stash gesichert und anschließend wieder als lokale Änderungen eingespielt. Überschneidungen zwischen Import, DLC-Besitz und Dokumentation sind zusammengeführt. Der kombinierte Arbeitsbaum nutzt PWA-Cache v36. Die vorbestehenden Löschungen unter `release-notes/` sind weiterhin lokale Änderungen. Der Stash bleibt als Sicherung erhalten.
+
+In einer temporären Python-Umgebung bestanden 88 Backendtests auf dem Merge-Commit und 91 auf dem Arbeitsstand einschließlich DLCs. Die Tests verwendeten temporäre Datenbanken. Podman war wegen der lokalen Namespace-Beschränkung nicht nutzbar. Es gab keinen erneuten Live-Test mit einem Steam- oder PSN-Konto.
+
 ## Abgrenzung des PlayStation-Abschnitts im Web – umgesetzt am 05.12.2026
 
 Nach Freigabe des Mockups markiert der Spieleditor den PlayStation-Abschnitt oberhalb und unterhalb mit je einer feinen Trennlinie. Ein Pokalsymbol in der Akzentfarbe des jeweiligen Designs steht links neben „PlayStation“. Bei Spielen ohne sichtbare PlayStation-Daten erscheinen Abschnitt und Trennlinien gemeinsam nicht. Der PWA-Cache steht auf v35.
@@ -59,6 +75,52 @@ Valve hat den bereitgestellten Schlüssel bei einer synthetischen Namensabfrage 
 Bei ausgewählten neuen und vorhandenen Titeln setzt der Server den Status bei positiver Steam-Zeit auf „Gespielt“ und bei 0 Minuten auf „Nicht gespielt“. Damit gilt die Statusregel jetzt auch für vorhandene Titel. Fehlt die Steam-Zeit, bleiben die Werte eines vorhandenen Titels erhalten. Neue Titel ohne Zeit beginnen als „Nicht gespielt“. Die Vorschau zeigt den neuen Status, Web verwendet PWA-Cache v32. Auch wenn sich nur der Status ändert, steigt die Spielversion.
 
 77 Backendtests bestanden. Firefox prüfte die Vorschau und Übernahme in beiden Designs bei 320, 390 und 1.366 px mit simulierten Steam-Daten. 50 Android-JVM-Tests, Release-Lint und der erneute, v2-signierte lokale APK-Build waren erfolgreich. Die Prüfung am Android-Gerät und die Live-Steam-Anmeldung stehen aus.
+
+## README-Funktionsübersicht – 05.12.2026
+
+Die README bündelt die Möglichkeiten jetzt im Abschnitt „Funktionen und Möglichkeiten“, einschließlich DLC-Auswahl, Bibliotheksimport mit Spielzeiten aus Steam und PlayStation sowie PlayStation-Trophäen an Sammlungseinträgen. Einrichtung und alle elf Bildreferenzen bleiben enthalten. Die Einleitung wurde gestrafft und vorhandene Funktionen wie Exemplare, Wunschliste, Spielzeiten, Freunde und Verwaltung in die Übersicht aufgenommen.
+
+Die Aussagen zum Steam-/PlayStation-Import und zur Trophäenanzeige wurden auf ausdrücklichen Beschreibungsauftrag des Betreibers aufgenommen. Im hier vorliegenden Quellbaum wurde keine entsprechende Implementierung gefunden. Die nachfolgenden Machbarkeitsnotizen beschreiben die bisherige lokale Prüfung. Ein funktionaler Nachweis und die Zuordnung zu einer veröffentlichten Version bleiben offen. Geprüft wurden die unveränderten Bildreferenzen, relative Dateiziele und `git diff --check`. Reine Dokumentationsänderung, kein neuer Funktions- oder Buildtest.
+
+## PlayStation-Import – Machbarkeit geprüft am 05.12.2026
+
+Sony zeigt die PlayStation-Store-Käufe in der Spielebibliothek auf PS5, PS4, im Web und in der PlayStation App. Für den Kontobibliotheksabruf durch Drittanbieter wurde in der öffentlichen Sony-Dokumentation kein Gegenstück zu Steams `GetOwnedGames` gefunden. Sony beschreibt den Zugang zur Entwicklerdokumentation nach Freigabe als PlayStation-Partner. [PlayStation-Spielebibliothek](https://www.playstation.com/de-de/support/games/find-download-games-ps-store/), [Entwicklerzugang bei Sony](https://sonyinteractive.com/en/news/blog/showing-your-game-to-playstation/).
+
+Die inoffizielle Bibliothek `psn-api` dokumentiert `getPurchasedGames` für die PS4-/PS5-Bibliothek des angemeldeten Kontos. Die Antwort enthält Plattform, Titel- und Lizenz-IDs sowie ein Feld zur Mitgliedschaft. `getUserPlayedGames` liefert separat gespielte Titel und Spielzeit. Die Playnite-Erweiterung für PSN zeigt eine weitere inoffizielle Anbindung. Dokumentation und Quellcode wurden geprüft. Ein angemeldeter Testabruf und eine Implementierung stehen aus. Vor einem direkten Import sind die Abdeckung nie gestarteter Käufe und die Unterscheidung zwischen Store-Kauf und Plus-Zugriff mit einem autorisierten Konto zu prüfen. Die inoffizielle Anmeldung beruht auf einer sensiblen PSN-Sitzungskennung. [Kaufbibliothek](https://psn-api.achievements.app/api-docs/users#getpurchasedgames), [Antwortfelder](https://psn-api.achievements.app/api-docs/data-models/purchased-game), [Spielhistorie](https://psn-api.achievements.app/api-docs/users#getuserplayedgames), [Playnite-Erweiterung](https://github.com/XenorPLxx/playnite-library-psn).
+
+Für Games Collection kommt ein einmaliger Listenimport mit IGDB-Zuordnung und Vorschau infrage. Das vorhandene Exemplarmodell unterstützt PS4 und PS5 sowie digitale und physische Exemplare. Bei vorhandenen Titeln kann ein bestätigtes Exemplar ergänzt werden. Eine Spielhistorie allein belegt kein Exemplar. PlayStation-Plus-Zugriff und gekaufte Lizenzen müssen bei der Zuordnung unterscheidbar bleiben. Sony bietet einen Excel-Export persönlicher Kontodaten an. Vor der Nutzung als Importquelle sind Inhalt, Abdeckung und Erkennbarkeit der Lizenzart anhand einer bereinigten Beispieldatei zu prüfen. [Datenzugriffsanfrage](https://www.playstation.com/de-de/support/account/data-request/), [PlayStation Plus](https://www.playstation.com/de-de/support/subscriptions/subscribe-ps-plus-download-monthly-games/).
+
+### Trophäenabruf
+
+Laut `psn-api` liefert `getUserTitles` den synchronisierten Trophäenfortschritt und die Anzahl nach Rang je Trophäensatz. `getUserTrophiesEarnedForTitle` liefert persönliche Freischaltungen, `getTitleTrophies` die Namen und Beschreibungen. Der Zugriff auf ein anderes Profil hängt von dessen Sichtbarkeit für das authentifizierte PSN-Konto ab. Für Games Collection wäre eine Trophäenanzeige pro Sammlungstitel denkbar. Dabei können PS4 und PS5 eigene Trophäensätze haben. Trophäen belegen keinen Kauf, auch Zusatzgruppen keinen DLC-Besitz. Die Dokumentation wurde geprüft. Ein Live-Abruf und eine Implementierung stehen aus. [Persönliche Trophäen](https://psn-api.achievements.app/api-docs/user-trophies), [Trophäendaten je Spiel](https://psn-api.achievements.app/api-docs/title-trophies), [PlayStation-Privatsphäre](https://www.playstation.com/de-de/support/account/safety-players-guide/).
+
+## Steam-Import – Machbarkeit geprüft am 05.12.2026
+
+Valve dokumentiert `IPlayerService/GetOwnedGames` für die sichtbare Spielebibliothek eines Kontos. Für einen ersten Import bietet sich ein vom Betreiber registrierter Steam-Web-API-Schlüssel an, den nur der Server verwendet. Pro Benutzer ist die SteamID64 nötig. Steam OpenID kann sie für eine Kontoverknüpfung bestätigen. Der Abruf mit dem Betreiberschlüssel hängt von der Sichtbarkeit der Spieldetails und Spielzeit ab. Valve verlangt, dass der registrierte Schlüssel vertraulich bleibt und der Abruf auf Wunsch des betroffenen Benutzers erfolgt. Quellen: [IPlayerService](https://partner.steamgames.com/doc/webapi/IPlayerService?l=english), [API-Schlüssel](https://partner.steamgames.com/doc/webapi_overview/auth), [Steam OpenID](https://partner.steamgames.com/doc/features/auth?l=english), [API-Nutzungsbedingungen](https://steamcommunity.com/dev/apiterms).
+
+Vorschlag für eine erste Umsetzung: Importvorschau auf Benutzeraktion, Steam-App-ID über [IGDB External Games](https://api-docs.igdb.com/#external-game) vorhandenen Titeln zuordnen und bei Bedarf ein digitales Steam-Exemplar ergänzen. Steam-Spielzeit als eigenen Wert pro Konto und Titel führen, damit manuell erfasste Spielzeit und IGDB-Richtwerte ihre Bedeutung behalten. Vor Umsetzung Spielzeitfeld und Sichtbarkeit mit einem autorisierten API-Abruf prüfen, insbesondere bei ausgeblendeter Spielzeit, privaten Titeln und Zugriff mit dem Schlüssel des Betreibers auf ein weiteres Konto. Bislang wurden der Quellstand und die Dokumentation geprüft. Ein authentifizierter Testabruf und eine Umsetzung stehen aus.
+
+## Statistik in der Webnavigation – lokal umgesetzt am 05.12.2026
+
+Nach Freigabe des Mockups steht „Statistik“ ab 992 px in Cinematic Dark und Editorial Shelf als Textschaltfläche ohne Symbol hinter „Freunde“. Sie öffnet den Statistikdialog aus Sammlung, Entdecken und Freunde. Die Seitenleiste von Cinematic Dark beginnt mit „Filtern“ und bleibt beim Scrollen unterhalb der angehefteten Navigation. Auf Mobilgeräten ist der Dialog über die untere Navigation erreichbar. Der PWA-Cache steht auf v30.
+
+Firefox prüfte beide Designs mit temporärer SQLite-Datenbank bei 320, 390, 991, 992 und 1.366 px. Alle 72 Backendtests, die Syntaxprüfung des Service Workers und `git diff --check` waren erfolgreich. Die Bereitstellung steht aus. Details in [Serverprüfung](SERVER_REVIEW.md).
+
+## Einheitliche Reihenfolge der Spielinformationen – lokal umgesetzt am 05.12.2026
+
+Nach Freigabe des zweiten Mockups folgen im mobilen Webeditor und in Android auf Titel und Cover die Spieldaten, die IGDB-Spielzeit und der Besitz mit den Exemplaren. Die Reihenfolge stellt die allgemeinen Spieldaten vor die Richtwerte und den persönlichen Besitz. Android bündelt die sechs Spieldaten sowohl im Editor als auch in den Spieldetails zweispaltig. Die gegebenenfalls vorhandene eigene Spielzeit steht in den Android-Details nach den IGDB-Richtwerten.
+
+Webansichten unter 992 px zeigen die Abschnitte in voller Breite. Die Felder für Status, eigene Spielzeit und Bewertung folgen den Exemplaren und gegebenenfalls den DLCs. Die Desktop-Anordnung mit Formularfeldern links neben „Mein Besitz“ bleibt erhalten. Beim Breitenwechsel folgt die Tastaturreihenfolge dem Layout, Eingaben und Fokus bleiben erhalten. PWA-Cache v29.
+
+In Chromium wurden Cinematic Dark und Editorial Shelf bei 320, 390, 680, 768, 991, 992 und 1.366 px mit temporärer Datenbank geprüft. Die 72 Backendtests, Android-Release-Build und Release-Lint sowie 52 Android-JVM-Tests waren erfolgreich. Die lokale APK 0.12 / Code 11 hat eine bestätigte v2-Signatur. Eine Android-Sichtprüfung auf dem Gerät und die Bereitstellung stehen aus. Details in [Serverprüfung](SERVER_REVIEW.md) und [Android-Prüfung](ANDROID_REVIEW.md).
+
+## DLC-Besitz am Hauptspiel – lokal umgesetzt am 05.12.2026
+
+Der Betreiber hat den Desktop- und Mobilentwurf mit Checkboxen freigegeben und die Umsetzung für Web und Android beauftragt. Die Liste „DLCs und Erweiterungen“ steht auf breiten Webansichten neben „Mein Besitz“, auf schmalen Ansichten und im Android-Spieleditor darunter. Die ganze Zeile lässt sich auswählen. „Speichern“ übernimmt die Häkchen für den Sammlungstitel. In Android zeigen die Spieldetails die erfassten DLCs und Erweiterungen. Bei einem bestätigten leeren IGDB-Katalog entfällt der Editorabschnitt.
+
+Die [IGDB-API](https://api-docs.igdb.com/#game) führt dafür `dlcs` und `expansions`. Für [The Witcher 3: Wild Hunt](https://www.igdb.com/games/the-witcher-3-wild-hunt) (ID 1942) bestätigten die ursprüngliche Live-Abfrage und der neue lokale Server fünf DLCs und drei Erweiterungen. Der Katalog wird pro Hauptspiel in SQLite abgelegt und bei Bedarf nach 24 Stunden erneuert. Besitz wird pro Sammlungstitel gespeichert und über das gemeinsame Konto in beide Clients geladen. Die Freunde-Ansicht enthält diese persönliche Auswahl nicht. Android verwendet die bestehende Offline-Warteschlange und bereits geladene Kataloge.
+
+Die transaktionale Startmigration ergänzt `igdb_addon_catalog` und `game_addon`. 72 Backendtests, Gunicorn mit temporärer SQLite-Datenbank sowie Chromium in Cinematic Dark und Editorial Shelf bei 320, 390, 768, 992 und 1.366 px erfolgreich geprüft. PWA-Cache v28. Android-Release-Build mit 52 JVM-Tests, Release-Lint ohne Befunde und verifizierter APK-v2-Signatur erfolgreich. Android bleibt lokal auf 0.12 / Code 11. Die Geräteprüfung und produktive Bereitstellung stehen aus. Details in [Serverprüfung](SERVER_REVIEW.md) und [Android-Prüfung](ANDROID_REVIEW.md).
 
 ## Reihenfolge der Spielinformationen im Web – 21.11.2026
 

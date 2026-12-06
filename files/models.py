@@ -29,6 +29,17 @@ class IgdbPlaytime(db.Model):
     durations = db.Column(db.JSON, nullable=False)
 
 
+class IgdbAddonCatalog(db.Model):
+    igdb_id = db.Column(db.Integer, primary_key=True)
+    checked_at = db.Column(db.Integer, nullable=False)
+    active_ids = db.Column(db.JSON, nullable=False)
+    entries = db.Column(db.JSON, nullable=False)
+
+    def options(self, owned_ids=()):
+        ids = dict.fromkeys((*self.active_ids, *owned_ids))
+        return [self.entries[str(addon_id)] for addon_id in ids]
+
+
 class Game(db.Model):
     __table_args__ = (
         db.CheckConstraint('rating IS NULL OR (rating >= 0 AND rating <= 10)', name='rating_range'),
@@ -69,6 +80,8 @@ class Game(db.Model):
     owned_platforms = db.relationship('GamePlatformOwnership', backref='game', lazy='selectin', cascade='all, delete-orphan', passive_deletes=True)
     copies = db.relationship('GameCopy', lazy='selectin', order_by='GameCopy.id',
                              cascade='all, delete-orphan', passive_deletes=True)
+    owned_addons = db.relationship('GameAddon', lazy='selectin', order_by='GameAddon.addon_id',
+                                  cascade='all, delete-orphan', passive_deletes=True)
 
     custom_cover = db.relationship('GameCover', lazy='selectin', uselist=False,
                                    cascade='all, delete-orphan', passive_deletes=True)
@@ -78,8 +91,12 @@ class Game(db.Model):
     )
     playstation = db.relationship('PlayStationGame', lazy='selectin', uselist=False,
                                   cascade='all, delete-orphan', passive_deletes=True)
+    addon_catalog = db.relationship(
+        IgdbAddonCatalog, primaryjoin='foreign(Game.igdb_id) == IgdbAddonCatalog.igdb_id',
+        viewonly=True, lazy='selectin',
+    )
 
-    def to_dict(self, *, include_playtime=True):
+    def to_dict(self, *, include_playtime=True, include_addons=True):
         data = {column.name: getattr(self, column.name) for column in self.__table__.columns}
         if not include_playtime:
             data.pop('playtime_minutes')
@@ -92,9 +109,18 @@ class Game(db.Model):
         data['copies'] = [item.to_dict() for item in self.copies]
         if self.igdb_playtime is not None:
             data['igdb_playtime'] = self.igdb_playtime.durations
+        if include_addons:
+            data['owned_addon_ids'] = [item.addon_id for item in self.owned_addons]
+            if self.addon_catalog is not None:
+                data['igdb_addons'] = self.addon_catalog.options(data['owned_addon_ids'])
         if self.custom_cover:
             data['custom_cover_url'] = f'/api/games/{self.id}/cover/{self.custom_cover.digest}'
         return data
+
+
+class GameAddon(db.Model):
+    game_id = db.Column(db.Integer, db.ForeignKey('game.id', ondelete='CASCADE'), primary_key=True)
+    addon_id = db.Column(db.Integer, primary_key=True)
 
 
 class GameCopy(db.Model):

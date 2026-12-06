@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'games-collection-';
-const CACHE_NAME = `${CACHE_PREFIX}v35`;
+const CACHE_NAME = `${CACHE_PREFIX}v36`;
 const STATIC_ASSETS = [
     '/static/offline.html',
     '/static/style.css',
@@ -15,6 +15,7 @@ const STATIC_ASSETS = [
     '/static/js/admin.js',
     '/static/js/charts.js',
     '/static/js/games.js',
+    '/static/js/game-addons.js',
     '/static/js/copies.js',
     '/static/js/game-defaults.js',
     '/static/js/igdb-search.js',

@@ -1,5 +1,9 @@
 # Serverprüfung vom 19.10.2026
 
+## Merge der Importfunktionen – 06.12.2026
+
+88 Backendtests auf dem Merge-Commit und 91 im kombinierten Arbeitsbaum mit den lokalen DLC-Änderungen bestanden. Ausgeführt in einer temporären Python-Umgebung mit Projektabhängigkeiten und temporären Testdatenbanken. Podman war wegen einer lokalen Namespace-Beschränkung nicht nutzbar.
+
 ## PlayStation-Abschnitt im Web-Spieleditor – 05.12.2026
 
 Freigegebene Gestaltung mit einem Pokal in der Akzentfarbe und zwei horizontalen Linien, die nur mit dem sichtbaren Abschnitt gerendert werden. Firefox prüfte beide Designs mit temporärer SQLite-Datenbank bei 320, 390 und 1.366 px. Die 88 Backendtests im Image, die JavaScript-Syntaxprüfung des Service Workers und `git diff --check` bestanden. Der lokale Compose-Dienst liefert mit Image `a9c222e1fddb` die aktualisierte Gestaltung und Cache v35 aus. Healthcheck erfolgreich.
@@ -49,6 +53,26 @@ Die neuen Backend-Prüfungen decken OpenID-Bindung und Wiederholung, Konto- und 
 76 Backendtests bestanden. Der lokale Podman-Start bestätigte Gunicorn, Healthcheck, API-Capability, SQLite-Integrität und den Zugriffspfad ohne Query-Parameter im Log. Firefox prüfte Cinematic Dark und Editorial Shelf bei 320, 390 und 1.366 px mit temporärer Datenbank und simulierten Bibliotheksdaten. Geprüft wurden Einzelauswahl, Sammelaktionen, Abbruch, Übernahme von Exemplaren und Spielzeit sowie Trennen der Verbindung. JavaScript-Syntax geprüft. Produktivbereitstellung steht aus.
 
 Beim Folgeauftrag zur Statusregel bestanden 77 Backendtests, darunter neue und bestehende Titel mit positiven, null und fehlenden Minuten. Der Prüffall enthält einen vorhandenen Titel, bei dem sich allein der Status ändert und damit die Spielversion erhöht. Firefox bestätigte bei simulierten Steam-Daten die neue Statusanzeige und Speicherung für beide Designs bei 320, 390 und 1.366 px. JavaScript-Syntax und `git diff --check` erfolgreich.
+
+## Statistik in der Webnavigation – 05.12.2026
+
+Die Textschaltfläche „Statistik“ steht ab 992 px in der horizontalen Leiste beider Designs. Die frühere Aktion in der Cinematic-Seitenleiste entfällt. Der obere Abstand der angehefteten Filterspalte bezieht die Höhe der Navigationsleiste ein. Der vorhandene Bootstrap-Dialog ist auf Mobilgeräten über die untere Navigation erreichbar. PWA-Cache v30.
+
+Firefox mit Gunicorn und temporärer SQLite-Datenbank prüfte beide Designs bei 320, 390, 991, 992 und 1.366 px. Geprüft wurden genau eine sichtbare Statistikaktion, Reihenfolge und Ausrichtung in der Desktop-Leiste, Klick auf die Aktion, Laden der Kennzahlen und des Plattformdiagramms, Tab-Reihenfolge, Schließen per Escape, Fokusrückgabe und Aufruf aus Entdecken und Freunde. In Cinematic Dark blieb die Filterspalte beim Scrollen unter der Navigation. Screenshots der Desktop- und Mobilansicht wurden gesichtet. Die Tastaturaktivierung per Enter blieb im Headless-Test offen. Dieselbe Eingabesimulation löste auch bei einer separaten nativen Testschaltfläche keinen Klick aus. Der Service Worker legte v30 an. Alle 72 Backendtests, `node --check files/static/service-worker.js` und `git diff --check` waren erfolgreich.
+
+## Einheitliche Spielinformationen im mobilen Web – 05.12.2026
+
+Unter 992 px stehen Spieldaten, IGDB-Spielzeit und „Mein Besitz“ direkt untereinander. Status, eigene Spielzeit und Bewertung kommen nach Besitz und gegebenenfalls DLCs. Im Desktoplayout stehen diese Formularfelder weiterhin links. Die Formularabschnitte wechseln gemeinsam mit dem Layout ihre Reihenfolge im Dokument, damit die Tab-Reihenfolge der Ansicht folgt. PWA-Cache v29.
+
+Chromium prüfte beide Designs bei 320, 390, 680, 768, 991, 992 und 1.366 px mit einer temporären SQLite-Datenbank. Geprüft wurden Abschnittsposition und Tab-Reihenfolge, der Erhalt von Wert und Fokus beim Wechsel der Fensterbreite, gespeicherte und bestätigte leere IGDB-Richtwerte, ein Titel ohne IGDB-Zuordnung und der Einstieg über einen simulierten IGDB-Suchtreffer. Desktop- und Mobilansicht in beiden Designs gesichtet. Alle 72 Backendtests, JavaScript-Syntaxprüfung und `git diff --check` erfolgreich.
+
+## DLC-Katalog und Besitz im Web – 05.12.2026
+
+`GET /api/igdb/addons/<igdb_id>` lädt nach Anmeldung die verknüpften DLCs und Erweiterungen. Der Server speichert bestätigte Listen einschließlich leerer Listen und erneuert sie bei Bedarf nach 24 Stunden. Bei vorübergehender IGDB-Störung verwendet er einen vorhandenen Katalog. Frühere bestätigte Verknüpfungen bleiben gespeichert, damit bereits ausgewählte DLCs bearbeitbar bleiben und wartende Offline-Änderungen anwendbar sind.
+
+Die transaktionale SQLite-Startmigration legt zwei zusätzliche Tabellen an. `owned_addon_ids` nimmt nur eindeutige positive IGDB-IDs an, die der Server für das Hauptspiel kennt. Ein fehlendes Feld behält den Bestand, eine leere Liste entfernt die Häkchen. Titelwechsel mit gespeichertem Besitz erfordert eine explizite neue Auswahl. Versionsprüfung, Idempotenz, Kontentrennung und Löschkaskade gelten auch für DLC-Änderungen. Die Freunde-API gibt den DLC-Besitz nicht aus.
+
+72 Backendtests bestanden. Geprüft wurden additive und wiederholte Migration, SQLite-Integrität, IGDB-Katalog mit Ausfall und bestätigter Leermeldung, verzögerte Änderungen, Validierung, Versionskonflikt, erfolgreiche Wiederholung, Rollback und Kontentrennung. Gunicorn mit einer temporären Datenbank lieferte einen erfolgreichen Healthcheck und für „The Witcher 3: Wild Hunt“ alle acht live gelieferten IGDB-Einträge. Chromium prüfte beide Designs bei 320, 390, 768, 992 und 1.366 px einschließlich Zeilenklick, Tastatur, Speichern, Abbrechen, Wiederöffnen, Entfernen, leerer Liste und Fehlerwiederholung. Mobiles Hinzufügen über die Live-IGDB-Suche und bestätigter Wechsel des IGDB-Titels funktionierten. Nach einem HTTP-409-Konflikt blieb der Editor mit Auswahl offen. Im Browser ersetzte PWA-Cache v28 seinen Vorgänger und speicherte das DLC-Modul. Die produktive Bereitstellung steht aus.
 
 ## Anordnung der IGDB-Spielzeiten im Web – 21.11.2026
 

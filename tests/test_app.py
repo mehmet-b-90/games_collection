@@ -72,6 +72,112 @@ class GamesCollectionTestCase(unittest.TestCase):
             clients.append(client)
         return clients
 
+    @patch('files.igdb_addons.get_igdb_credentials', return_value={'client_id': 'test', 'access_token': 'token'})
+    @patch('files.igdb_addons.requests.post')
+    def test_dlc_catalog_type_deduplication_confirmed_empty_and_cached_fallback(self, post, _credentials):
+        from requests import Timeout
+        from files.igdb_addons import CATALOG_TTL
+
+        self.assertEqual(self.client.get('/api/igdb/addons/1942').status_code, 401)
+        self.register()
+        post.return_value.json.side_effect = [
+            [{'name': 'Hauptspiel', 'dlcs': [12, 12, 13], 'expansions': [13]}],
+            [{'id': 12, 'name': 'Hauptspiel: Zusatz'}, {'id': 13, 'name': 'Hauptspiel - Erweiterung',
+                                                      'first_release_date': 1451606400}],
+            [{}],
+        ]
+        path = '/api/igdb/addons/1942'
+        expected = {'addons': [
+            {'id': 13, 'title': 'Erweiterung', 'kind': 'expansion', 'year': 2016},
+            {'id': 12, 'title': 'Zusatz', 'kind': 'dlc', 'year': None},
+        ]}
+        with patch('files.igdb_addons.time', return_value=2_000_000_000) as now:
+            response = self.client.get(path)
+            self.assertEqual(response.headers['Cache-Control'], 'no-store')
+            self.assertEqual(response.json, expected)
+            self.assertEqual(self.client.get(path).json, expected)
+            for _ in range(2):
+                self.assertEqual(self.client.get('/api/igdb/addons/321').json, {'addons': []})
+            self.assertEqual(post.call_count, 3)
+            self.assertIn('where id = 1942;', post.call_args_list[0].kwargs['data'])
+            self.assertIn('where id = (12,13);', post.call_args_list[1].kwargs['data'])
+            now.return_value += CATALOG_TTL
+            post.side_effect = Timeout('upstream')
+            with self.assertLogs(app.logger, level='WARNING'):
+                self.assertEqual(self.client.get(path).json, expected)
+                self.assertEqual(self.client.get('/api/igdb/addons/456').status_code, 502)
+        self.assertEqual(self.client.get('/api/igdb/addons/0').status_code, 400)
+        self.assertEqual(self.client.get(path + '?unexpected=1').status_code, 400)
+
+    @patch('files.igdb_addons.fetch_addons')
+    def test_dlc_ownership_validation_retries_retirement_and_isolation(self, fetch):
+        from files.igdb_addons import CATALOG_TTL
+        from files.models import GameAddon
+
+        alice, bob, _ = self.friend_accounts()
+        dlc = {'id': 12, 'title': 'Zusatz', 'kind': 'dlc', 'year': None}
+        fetch.side_effect = [[dlc], []]
+        with patch('files.igdb_addons.time', return_value=2_000_000_000) as now:
+            self.assertEqual(alice.get('/api/igdb/addons/1942').json, {'addons': [dlc]})
+            now.return_value += CATALOG_TTL
+            self.assertEqual(alice.get('/api/igdb/addons/1942').json, {'addons': []})
+        self.assertTrue(alice.get('/api/session').json['capabilities']['game_addons'])
+        self.assertEqual(alice.post('/api/games', json={'title': 'Witcher', 'igdb_id': 1942, 'copies': [],
+                                                      'owned_addon_ids': [12]}).status_code, 201)
+        game, = alice.get('/api/games').json['games']
+        self.assertEqual(game['igdb_addons'], [dlc])
+        self.assertEqual(game['owned_addon_ids'], [12])
+        path = f"/api/games/{game['id']}"
+        for invalid in (None, '12', [True], [0], [1.5], ['12'], [12, 12], [13]):
+            self.assertEqual(alice.put(path, json={'version': 1, 'owned_addon_ids': invalid}).status_code, 400)
+        self.assertEqual(alice.put(path, json={'version': 1, 'igdb_id': 321, 'owned_addon_ids': [12]}).status_code, 400)
+        self.assertEqual(bob.put(path, json={'version': 1, 'owned_addon_ids': []}).status_code, 403)
+        self.assertEqual(bob.post('/api/games', json={'title': 'Witcher', 'igdb_id': 1942, 'copies': []}).status_code, 201)
+        self.assertEqual(bob.get('/api/games').json['games'][0]['owned_addon_ids'], [])
+        self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
+        self.assertEqual(bob.put('/api/friends/1', json={}).status_code, 200)
+        self.assertNotIn('owned_addon_ids', bob.get('/api/friends/1/games').json['games'][0])
+        self.assertEqual(alice.put(path, json={'version': 1, 'status': 'Gespielt'}).status_code, 200)
+        self.assertEqual(alice.get('/api/games').json['games'][0]['owned_addon_ids'], [12])
+        headers = {'Idempotency-Key': str(uuid4())}
+        clear = {'version': 2, 'owned_addon_ids': []}
+        with patch.object(db.session, 'commit', side_effect=SQLAlchemyError('test')):
+            self.assertEqual(alice.put(path, json=clear, headers=headers).status_code, 503)
+        self.assertEqual(alice.get('/api/games').json['games'][0]['owned_addon_ids'], [12])
+        self.assertEqual(alice.put(path, json=clear, headers=headers).status_code, 200)
+        self.assertEqual(alice.put(path, json=clear, headers=headers).headers['Idempotency-Replayed'], '1')
+        self.assertEqual(alice.put(path, json=clear).status_code, 409)
+        self.assertEqual(alice.get('/api/games').json['games'][0]['igdb_addons'], [])
+        self.assertEqual(alice.put(path, json={'version': 3, 'owned_addon_ids': [12]}).status_code, 200)
+        self.assertEqual(alice.put(path, json={'version': 4, 'igdb_id': 321}).status_code, 409)
+        self.assertEqual(alice.put(path, json={'version': 4, 'igdb_id': 321, 'owned_addon_ids': []}).status_code, 200)
+        self.assertEqual(alice.get('/api/games').json['games'][0]['owned_addon_ids'], [])
+        self.assertEqual(alice.put(path, json={'version': 5, 'igdb_id': 1942, 'owned_addon_ids': [12]}).status_code, 200)
+        self.assertEqual(alice.delete(path).status_code, 200)
+        with app.app_context():
+            self.assertEqual(GameAddon.query.count(), 0)
+
+    def test_dlc_tables_are_added_to_existing_database(self):
+        from files.migrations import migrate_game_copies
+        from files.models import GameAddon, IgdbAddonCatalog
+
+        with app.app_context():
+            migrate_game_copies()
+        self.register()
+        self.assertEqual(self.add_game().status_code, 201)
+        before = self.client.get('/api/games').json
+        with app.app_context():
+            GameAddon.__table__.drop(db.engine)
+            IgdbAddonCatalog.__table__.drop(db.engine)
+            migrate_game_copies()
+            migrate_game_copies()
+            self.assertEqual(GameAddon.query.count(), 0)
+            self.assertEqual(IgdbAddonCatalog.query.count(), 0)
+            with db.engine.connect() as connection:
+                self.assertEqual(connection.exec_driver_sql('PRAGMA foreign_key_check').fetchall(), [])
+                self.assertEqual(connection.exec_driver_sql('PRAGMA integrity_check').scalar(), 'ok')
+        self.assertEqual(self.client.get('/api/games').json, before)
+
     def test_personal_playtime_validation_status_changes_and_privacy(self):
         alice, bob, _ = self.friend_accounts()
         data = {'title': 'Spielzeit', 'copies': [], 'playtime_minutes': 125}

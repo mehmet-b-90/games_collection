@@ -9,6 +9,7 @@ from ..config import PLATFORMS
 from ..extensions import db
 from ..idempotency import idempotent_game_write
 from ..igdb import IGDB_GAME_TYPES, get_igdb_token, get_preferred_age_rating, log_upstream_failure
+from ..igdb_addons import game_addons, set_owned_addons, validate_owned_addons
 from ..igdb_playtime import game_time_to_beat
 from ..models import Game, GameCover
 from ..ownership import legacy_copies, set_copies
@@ -148,6 +149,21 @@ def igdb_playtime(igdb_id):
     return jsonify(times)
 
 
+@games_bp.get('/igdb/addons/<int:igdb_id>')
+@login_required
+def igdb_addons(igdb_id):
+    if not 0 < igdb_id <= 2**63 - 1 or request.args:
+        return api_error('Ungültige IGDB-DLC-Abfrage.')
+    try:
+        options = game_addons(igdb_id)
+    except (requests.RequestException, ValueError, OverflowError, OSError) as error:
+        log_upstream_failure('IGDB-DLC-Abruf fehlgeschlagen', error)
+        return api_error('DLCs und Erweiterungen sind derzeit nicht verfügbar.', 502)
+    response = jsonify({'addons': options})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @games_bp.route('/games', methods=['POST'])
 @login_required
 @idempotent_game_write
@@ -158,6 +174,8 @@ def add_game():
     try:
         game_data = validate_game_payload(data, creating=True)
         validate_playtime_status(game_data)
+        addon_ids = game_data.pop('owned_addon_ids', set())
+        validate_owned_addons(game_data.get('igdb_id'), addon_ids)
     except ValueError as error:
         return api_error(str(error))
     copies = game_data.pop('copies', None)
@@ -169,6 +187,7 @@ def add_game():
     if cover is not None:
         set_custom_cover(game, cover)
     set_copies(game, copies)
+    set_owned_addons(game, addon_ids)
     db.session.add(game)
     error = commit_changes('Dieses IGDB-Spiel ist bereits in deiner Sammlung.')
     return error or ({'status': 'success'}, 201)
@@ -199,10 +218,17 @@ def manage_game(game_id):
         return api_error('Das Spiel wurde zwischenzeitlich geändert. Bitte lade die Seite neu.', 409)
     try:
         validate_playtime_status(game_data, game.status)
+        addon_ids = game_data.get('owned_addon_ids')
+        new_igdb_id = game_data.get('igdb_id', game.igdb_id)
+        if addon_ids is not None:
+            validate_owned_addons(new_igdb_id, addon_ids)
     except ValueError as error:
         return api_error(str(error))
     if not game_data:
         return api_error('Keine Änderungen übermittelt.')
+    game_data.pop('owned_addon_ids', None)
+    if addon_ids is None and new_igdb_id != game.igdb_id and game.owned_addons:
+        return api_error('Für diesen Titel sind DLCs gespeichert. Bitte lade die Seite neu und bestätige den Titelwechsel.', 409)
     copies = game_data.pop('copies', None)
     if copies is None and ('owned_platform' in game_data or 'format' in game_data):
         try:
@@ -218,6 +244,8 @@ def manage_game(game_id):
         setattr(game, key, value)
     if copies is not None:
         set_copies(game, copies)
+    if addon_ids is not None:
+        set_owned_addons(game, addon_ids)
     # Relationship-only changes must also participate in optimistic locking.
     game.version = expected_version + 1
     return commit_changes('Dieses IGDB-Spiel ist bereits in deiner Sammlung.') or {'status': 'updated'}

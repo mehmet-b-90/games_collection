@@ -2,6 +2,7 @@ import {gameCopies, setCopies, getCopies, hasCopyDraft, initializeCopies} from '
 import {applyGameDefaults} from './game-defaults.js';
 import {apiFetch, responseJson} from './api.js';
 import {renderPlayStation} from './playstation.js';
+import {addonChanges, initializeAddons, setGameAddons} from './game-addons.js';
 
 const set = (id, value = '') => { document.getElementById(id).value = value; };
 
@@ -161,6 +162,7 @@ export function resetForm() {
     resetPlaytime();
     refreshIgdbPlaytime();
     renderPlayStation();
+    setGameAddons();
     resetCover();
     ['gameId', 'gameVersion', 'igdbIdInput', 'igdbUrlInput', 'releaseInput', 'devInput', 'pubInput', 'engineInput', 'platformsInput', 'ageRatingInput']
         .forEach(id => set(id));
@@ -180,6 +182,7 @@ export function openGameDetails(game) {
     resetPlaytime(game.playtime_minutes ?? null);
     renderPlayStation(game);
     refreshIgdbPlaytime(game.igdb_id, game.igdb_playtime);
+    setGameAddons(game.igdb_id, game.igdb_addons, game.owned_addon_ids);
     resetCover(game);
     set('releaseInput', game.release_date || ''); set('devInput', game.developer || '');
     set('pubInput', game.publisher || ''); set('engineInput', game.game_engine || '');
@@ -221,6 +224,8 @@ export async function saveGame() {
         if (total !== storedPlaytime) data.playtime_minutes = total;
     }
     if (customCover !== undefined) data.custom_cover = customCover && customCover.split(',')[1];
+    const addons = addonChanges();
+    if (addons !== undefined) data.owned_addon_ids = addons;
     if (id) data.version = document.getElementById('gameVersion').value;
     saving = true;
     updateSaveButton();
@@ -248,7 +253,22 @@ export async function deleteGame() {
 }
 
 export function initializeGameModal() {
+    const mobileLayout = window.matchMedia('(max-width: 991.98px)');
+    const editorGrid = document.querySelector('#gameForm .editor-grid');
+    const primaryFields = editorGrid.querySelector('.editor-primary-fields');
+    const copiesSection = editorGrid.querySelector('.copies-section');
+    function updateSectionOrder() {
+        const nextSection = mobileLayout.matches ? null : copiesSection;
+        if (primaryFields.nextElementSibling === nextSection) return;
+
+        const focusedField = document.activeElement;
+        editorGrid.insertBefore(primaryFields, nextSection);
+        if (primaryFields.contains(focusedField)) focusedField.focus({preventScroll: true});
+    }
+    updateSectionOrder();
+    mobileLayout.addEventListener('change', updateSectionOrder);
     initializeCopies();
+    initializeAddons();
     document.getElementById('statusSelect').addEventListener('change', updatePlaytimeVisibility);
     const input = document.getElementById('coverFileInput');
     document.getElementById('chooseCoverBtn').addEventListener('click', () => {
@@ -289,6 +309,7 @@ export function initializeGameModal() {
     document.getElementById('gameModal').addEventListener('hidden.bs.modal', () => {
         resetCover();
         refreshIgdbPlaytime();
+        setGameAddons();
     });
     document.getElementById('titleInput').addEventListener('input', event => {
         clearWishAction();

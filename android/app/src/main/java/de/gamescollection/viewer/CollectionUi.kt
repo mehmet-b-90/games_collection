@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -247,7 +248,7 @@ private val EditorialColors = lightColorScheme(
                 GameDialog(game, state, edit, model.editor.pending != null, model::startEditing,
                     model::dismissEditor, model::changeDraft, model::pickCover, model::save, { model.delete(game) }, model::retryWrite,
                     collectionPage = collectionPage, browse = model::browseCollection, saveCopies = model::saveCopies,
-                    playtimeClient = model.coverClient)
+                    metadataClient = model.coverClient, cacheAddons = model::cacheGameAddons)
             }
             state.error?.let { message ->
                 AlertDialog(onDismissRequest = model::clearError, title = { Text("Hinweis") },
@@ -769,7 +770,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
 @Composable private fun GameDialog(game: Game, state: ViewerState, edit: Boolean, pending: Boolean, startEditing: () -> Unit,
     close: () -> Unit, changeDraft: (Game) -> Unit, pickCover: (Uri) -> Unit, save: (Game) -> Unit, delete: () -> Unit,
     retry: () -> Unit, collectionPage: CollectionDetailPage?, browse: (Int) -> Unit, saveCopies: (Game) -> Unit,
-    playtimeClient: ApiClient?) {
+    metadataClient: ApiClient?, cacheAddons: (Int, Int, ApiClient, List<GameAddon>) -> Unit) {
     val context = LocalContext.current
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(pickCover)
@@ -798,18 +799,33 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     val invalidMinutes = (minutes.toIntOrNull() ?: 0) > 59
     val enteredPlaytime = if (hours.isEmpty() && minutes.isEmpty()) null
         else (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0)
-    val playtimeId = game.igdbId?.takeIf { it > 0 }
-    val igdbPlaytime = key(playtimeId, playtimeClient, game.igdbPlaytime) {
+    val igdbId = game.igdbId?.takeIf { it > 0 }
+    val igdbPlaytime = key(igdbId, metadataClient, game.igdbPlaytime) {
         produceState<Result<IgdbDurations>?>(null) {
-            if (game.igdbPlaytime == null && playtimeId != null && playtimeClient != null) {
-                value = loadIgdbPlaytime(playtimeClient, playtimeId)
+            if (game.igdbPlaytime == null && igdbId != null && metadataClient != null) {
+                value = loadIgdbPlaytime(metadataClient, igdbId)
             }
         }.value
     }
+    val addonClient = metadataClient?.takeIf { it.supportsGameAddons }
+    val initialAddonIds = rememberSaveable(state.server, state.username, game.id, game.igdbId, edit) {
+        game.ownedAddonIds.toLongArray()
+    }
+    var addonRetry by remember(game.id, game.igdbId) { mutableIntStateOf(0) }
+    val addonResult = key(game.id, game.igdbId, edit, addonClient, addonRetry) {
+        produceState<Result<List<GameAddon>>?>(null) {
+            if (edit && igdbId != null && addonClient != null) {
+                val result = loadGameAddons(addonClient, igdbId)
+                result.getOrNull()?.let { cacheAddons(game.id, igdbId, addonClient, it) }
+                value = result
+            }
+        }.value
+    }
+    val editorEnabled = !state.busy && !pending && !copyWriteBlocked
+    val valid = game.title.isNotBlank() && game.title.length <= 200 && game.ownedCopies.size <= 100
+            && (game.release.isEmpty() || (game.release.length == 4 && game.release.toIntOrNull() in 1900..2100))
     val content: @Composable (Game, Boolean) -> Unit = { draft, active ->
-        val editable = active && !state.busy && !pending && !copyWriteBlocked
-        val valid = draft.title.isNotBlank() && draft.title.length <= 200 && draft.ownedCopies.size <= 100
-                && (draft.release.isEmpty() || (draft.release.length == 4 && draft.release.toIntOrNull() in 1900..2100))
+        val editable = active && editorEnabled
         val scroll = key(draft.id) { rememberLazyListState() }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), state = scroll,
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -841,20 +857,39 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                 Text("Der Ausgang der Änderung ist unklar. Prüfe denselben Vorgang erneut, bevor du den Entwurf änderst.")
                 Button(onClick = retry, modifier = Modifier.fillMaxWidth()) { Text("Vorgang erneut prüfen") }
             }
-            if (!edit && draft.status == PLAYED_STATUS && draft.playtimeMinutes != null) item {
-                Metadata("Eigene Spielzeit", formatPlaytime(draft.playtimeMinutes.toLong()))
-            }
+            item { GameMetadata(draft) }
             val currentGame = draft.id == game.id
             val estimates = draft.igdbPlaytime ?: igdbPlaytime?.getOrNull().takeIf { currentGame }
-            if (estimates != null || (currentGame && playtimeId != null && playtimeClient != null)) item {
+            if (estimates != null || (currentGame && igdbId != null && metadataClient != null)) item {
                 IgdbPlaytime(estimates, loading = estimates == null && igdbPlaytime == null)
+            }
+            if (!edit && draft.status == PLAYED_STATUS && draft.playtimeMinutes != null) item {
+                Metadata("Eigene Spielzeit", formatPlaytime(draft.playtimeMinutes.toLong()))
             }
             item {
                 GameCopiesList(draft.ownedCopies, editable,
                     add = { copyIndex = -1 }, edit = { copyIndex = it }, remove = { removingCopy = it })
             }
+            val storedAddons = state.games.firstOrNull { it.id == draft.id }?.igdbAddons
+            val cachedAddons = if (draft.addonsEdited) draft.igdbAddons else storedAddons ?: draft.igdbAddons
+            val addons = if (edit) {
+                addonResult?.getOrNull()?.let {
+                    addonOptions(it, cachedAddons, initialAddonIds.toSet() + draft.ownedAddonIds)
+                } ?: cachedAddons.orEmpty()
+            } else cachedAddons.orEmpty().filter { it.id in draft.ownedAddonIds }
+            val addonMessage = when {
+                edit && addonResult?.isFailure == true -> "DLCs und Erweiterungen konnten nicht aktualisiert werden."
+                edit && addonClient != null && igdbId != null && addonResult == null && cachedAddons == null ->
+                    "DLCs und Erweiterungen werden geladen …"
+                else -> null
+            }
+            gameAddons(addons, draft.ownedAddonIds, edit, editable, addonMessage,
+                retry = if (addonResult?.isFailure == true) ({ addonRetry += 1 }) else null) { id, checked ->
+                val selection = if (checked) draft.ownedAddonIds + id else draft.ownedAddonIds - id
+                changeDraft(draft.copy(ownedAddonIds = selection, addonsEdited = true, igdbAddons = addons))
+            }
             if (!edit && draft.playStation.any { it.platform in draft.ownedPlatforms }) item {
-                PlayStationGameDetails(draft, playtimeClient)
+                PlayStationGameDetails(draft, metadataClient)
             }
             if (edit) {
                 item { FormTextField(draft.title, { changeDraft(draft.copy(title = it)) }, label = "Spieletitel", singleLine = false,
@@ -866,28 +901,15 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                 if (draft.status == PLAYED_STATUS) item {
                     PersonalPlaytimeFields(hours, minutes, { hours = it }, { minutes = it }, invalidMinutes, editable)
                 }
-                item {
-                    Button(onClick = {
-                        val updated = if (draft.status == PLAYED_STATUS && enteredPlaytime != draft.playtimeMinutes) {
-                            draft.copy(playtimeMinutes = enteredPlaytime, playtimeEdited = true)
-                        } else draft
-                        save(updated.copy(title = updated.title.trim()))
-                    }, enabled = valid && editable && (draft.status != PLAYED_STATUS || !invalidMinutes),
-                        modifier = Modifier.fillMaxWidth()) { Text(if (state.connected) "Speichern" else "Lokal speichern") }
-                }
             } else {
                 item { Button(onClick = startEditing, enabled = editable, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(8.dp)); Text("Bearbeiten") } }
             }
-            item { Metadata("Entwickler", draft.developer) }
-            item { Metadata("Publisher", draft.publisher) }
-            item { Metadata("Engine", draft.engine) }
-            item { Metadata("Verfügbare Plattformen", draft.available) }
             if (draft.igdbUrl.isNotEmpty()) item { OutlinedButton(enabled = active, onClick = { openBrowser(context, draft.igdbUrl) }, modifier = Modifier.fillMaxWidth()) { Text("Zu IGDB") } }
             if (draft.title.isNotBlank()) item {
                 OutlinedButton(enabled = active, onClick = { openBrowser(context, "https://www.dekudeals.com/search?q=${Uri.encode(draft.title)}") }, modifier = Modifier.fillMaxWidth()) { Text("Zu Deku Deals") }
             }
             if (draft.id != 0) item { TextButton(onClick = { confirmDelete = true }, enabled = editable) { Text("Spiel löschen", color = MaterialTheme.colorScheme.error) } }
-            if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (state.busy && !edit) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         }
     }
     FullScreenDialog(if (edit) if (game.id == 0) "Neues Spiel" else "Spiel bearbeiten" else "Spieldetails", !state.busy, close) {
@@ -895,9 +917,29 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             key(collectionPage.previous?.id, game.id, collectionPage.next?.id) {
                 CollectionDetailsPager(collectionPage, game, !state.busy && !confirmDelete && copyIndex == null && removingCopy == null, browse, content)
             }
+        } else if (edit) {
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) { content(game, true) }
+                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth()) else HorizontalDivider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = close, enabled = !state.busy, modifier = Modifier.weight(1f)) {
+                        Text("Abbrechen")
+                    }
+                    Button(onClick = {
+                        val updated = if (game.status == PLAYED_STATUS && enteredPlaytime != game.playtimeMinutes) {
+                            game.copy(playtimeMinutes = enteredPlaytime, playtimeEdited = true)
+                        } else game
+                        save(updated.copy(title = updated.title.trim()))
+                    }, enabled = valid && editorEnabled && (game.status != PLAYED_STATUS || !invalidMinutes),
+                        modifier = Modifier.weight(1f)) {
+                        Text(if (state.connected) "Speichern" else "Lokal speichern")
+                    }
+                }
+            }
         } else content(game, true)
     }
-    val editable = !state.busy && !pending && !copyWriteBlocked
+    val editable = editorEnabled
     copyIndex?.let { index ->
         key(game.id, index) {
             GameCopyEditor(game.title, game.ownedCopies.getOrNull(index), state.platforms,
@@ -975,8 +1017,32 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     }
 }
 
-@Composable private fun Metadata(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+@Composable private fun GameMetadata(game: Game) {
+    val fields = listOf(
+        "Release" to game.release,
+        "Entwickler" to game.developer,
+        "Publisher" to game.publisher,
+        "Engine" to game.engine,
+        "Plattformen" to game.available,
+        "Altersfreigabe" to game.ageRating,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Spieldaten", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceVariant) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                fields.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { (label, value) -> Metadata(label, value, Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun Metadata(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value.ifEmpty { "–" }, style = MaterialTheme.typography.bodyMedium)
     }

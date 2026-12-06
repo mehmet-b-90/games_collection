@@ -22,7 +22,7 @@ Unter **Profil → Einstellungen** Titeltyp der Suche, Format, Status und mehrer
 
 Der lokale Entwicklungsstand ist **Android 0.12 / VersionCode 11**. Unter **Profil → Einstellungen → Info** steht die Versionsnummer des installierten Builds.
 
-**Android 0.9 / VersionCode 8 (02.11.2026) veröffentlicht.** [Release Notes](../release-notes/android-v0.9.md). Die signierte GitHub-APK ist veröffentlicht; den verifizierten Abschluss dokumentiert `../PROJECT_CONTEXT.md`. Der Play-Test bleibt bei 0.7 / Code 4.
+**Android 0.9 / VersionCode 8 (02.11.2026) veröffentlicht.** [Release Notes](https://github.com/mehmet-b-90/games_collection/releases/tag/android-v0.9). Die signierte GitHub-APK ist veröffentlicht; den verifizierten Abschluss dokumentiert `../PROJECT_CONTEXT.md`. Der Play-Test bleibt bei 0.7 / Code 4.
 
 
 ### Entdecken (seit Version 0.8)

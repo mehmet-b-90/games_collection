@@ -1,5 +1,9 @@
 # Android-Codeprüfung vom 17.10.2026
 
+## Merge der Importfunktionen – 06.12.2026
+
+Im kombinierten Arbeitsbaum mit den lokalen DLC-Änderungen waren Release-Build und Lint erfolgreich. 53 JVM-Tests bestanden. Die v2-Signatur der lokalen APK `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk` wurde verifiziert. Sichtprüfung auf einem Android-Gerät steht aus.
+
 ## Separate Trophäenaktualisierung – 05.12.2026
 
 Unter Profil → Einstellungen → PlayStation erscheint „Trophäen aktualisieren“, wenn der Server `playstation_trophy_refresh` meldet. Bei abgelaufenem PSN-Zugang erscheint das maskierte Sitzungscodefeld. Nach erfolgreicher Übernahme liest Android den neuen Sammlungsstand ein. Die Offline-Warteschlange wird für diese Aktion nicht gesendet, ihre Nutzdaten und Spielversionen bleiben erhalten.
@@ -21,6 +25,20 @@ Unter Profil → Einstellungen ist „Steam“ verfügbar, wenn `/api/session` d
 `testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` erfolgreich. 50 JVM-Tests bestanden. Release-Lint ohne Befunde, APK-v2-Signatur verifiziert. Lokale APK 0.12 / Code 11 unter `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk` im Steam-Arbeitsbaum. Die Geräteprüfung einschließlich Browser-Wechsel, Layout und Live-Steam-Anmeldung steht aus.
 
 Beim Folgeauftrag zur Statusregel zeigt die native Vorschau den vom Server berechneten neuen Status. Die App übernimmt den bestätigten Status über den regulären Sammlungsabruf. Erneut 50 JVM-Tests, Release-Lint und Release-Build erfolgreich. Die lokale APK 0.12 / Code 11 wurde im Steam-Arbeitsbaum aktualisiert und ihre v2-Signatur verifiziert.
+
+## Einheitliche Spielinformationen in Android – 05.12.2026
+
+Die eigenen Spieldetails und der Editor zeigen unter Titel und Cover die zweispaltigen Spieldaten, dann „Spielzeit laut IGDB“ und anschließend „Mein Besitz“. Vorhandene eigene Spielzeit folgt in den Details den IGDB-Richtwerten. Besitz und DLCs bleiben zusammen. Die Änderung nutzt die vorhandenen Metadaten, Richtwerte und Exemplare des jeweiligen Titels.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 52 JVM-Tests bestanden und Release-Lint meldete keine Befunde. Die v2-Signatur der lokalen `Games-Collection-0.12-release.apk` wurde verifiziert. `aapt` bestätigt 0.12 / Code 11. Die Android-Sichtprüfung auf einem Gerät steht aus.
+
+## DLC-Besitz im Editor und offline – 05.12.2026
+
+Der native Editor zeigt DLCs und Erweiterungen direkt unter „Mein Besitz“. Antippen der Zeile ändert die Checkbox im Entwurf. Die Fußzeile hält „Abbrechen“ und „Speichern“ beziehungsweise „Lokal speichern“ bei langen Listen sichtbar. Die Spieldetails zeigen die als Besitz markierten Einträge. Beide Android-Designs nutzen ihre vorhandenen Material-Farben.
+
+Bereits geladene Kataloge und Auswahl sind im kontogebundenen Offline-Bestand verfügbar. Der Speichervorgang nutzt die bestehende Spielwarteschlange und erfordert für DLC-Änderungen die Server-Capability `game_addons`. JVM-Tests prüfen Erhalt von Löschungen und ihren Vorgangskennungen nach Neustart sowie unveränderte ältere Payloads bei neu geladenem Besitz vom Server.
+
+Der signierte Release-Build `testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 52 JVM-Tests bestanden. Release-Lint meldete keine Befunde. APK-v2-Signatur und Metadaten 0.12 / Code 11 verifiziert. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk`. Für die Sichtprüfung und den Offline-Synchronisationstest auf einem Gerät stand kein angeschlossenes Android-Gerät zur Verfügung.
 
 ## Gespeicherte IGDB-Spielzeiten – 21.11.2026
 

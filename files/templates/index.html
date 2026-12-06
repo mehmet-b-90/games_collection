@@ -47,14 +47,11 @@
         <a href="#collectionTop" data-view="collection" aria-current="page">Sammlung</a>
         <a href="#discover" data-view="discover">Entdecken</a>
         <a href="#friends" data-view="friends">Freunde</a>
+        <button type="button" aria-haspopup="dialog" data-bs-toggle="modal" data-bs-target="#statsModal">Statistik</button>
     </nav>
     <div class="app-layout">
         <aside class="collapse filter-panel" id="filterPanel">
             <div class="filter-panel-content">
-            <nav class="sidebar-nav" aria-label="Hauptnavigation">
-                <button type="button" data-bs-toggle="modal" data-bs-target="#statsModal"><span>▥</span> Statistik</button>
-            </nav>
-
             <div class="filter-heading">
                 <div>
                     <span class="eyebrow">Sammlung</span>
@@ -267,7 +264,7 @@
     </div>
 
     <div class="modal fade" id="gameModal" tabindex="-1">
-        <div class="modal-dialog game-editor-dialog modal-dialog-centered"><div class="modal-content app-modal">
+        <div class="modal-dialog game-editor-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content app-modal">
             <div class="modal-header"><div><span class="eyebrow">Bibliothek</span><h2 class="modal-title" id="modalTitle">Spiel</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
             <div class="modal-body">
                 <form id="gameForm">
@@ -290,14 +287,17 @@
                             <button type="button" class="secondary-action d-none" id="resetCoverBtn">Standardcover</button>
                             <input type="file" id="coverFileInput" class="d-none" accept="image/jpeg,image/png,image/webp" aria-label="Coverdatei">
                         </div>
-                        <div class="metadata-panel">
-                            <div><strong>Release</strong><span id="releaseInput">–</span></div>
-                            <div><strong>Entwickler</strong><span id="devInput">–</span></div>
-                            <div><strong>Publisher</strong><span id="pubInput">–</span></div>
-                            <div><strong>Engine</strong><span id="engineInput">–</span></div>
-                            <div><strong>Plattformen</strong><span id="platformsInput">–</span></div>
-                            <div><strong>Altersfreigabe</strong><span id="ageRatingInput">–</span></div>
-                        </div>
+                        <section class="game-metadata" aria-labelledby="gameMetadataTitle">
+                            <h3 id="gameMetadataTitle">Spieldaten</h3>
+                            <div class="metadata-panel">
+                                <div><strong>Release</strong><span id="releaseInput">–</span></div>
+                                <div><strong>Entwickler</strong><span id="devInput">–</span></div>
+                                <div><strong>Publisher</strong><span id="pubInput">–</span></div>
+                                <div><strong>Engine</strong><span id="engineInput">–</span></div>
+                                <div><strong>Plattformen</strong><span id="platformsInput">–</span></div>
+                                <div><strong>Altersfreigabe</strong><span id="ageRatingInput">–</span></div>
+                            </div>
+                        </section>
                         <section class="igdb-playtime" id="igdbPlaytime" aria-labelledby="igdbPlaytimeTitle" aria-live="polite" hidden>
                             <h3 id="igdbPlaytimeTitle">Spielzeit laut IGDB</h3>
                             <dl id="igdbPlaytimeValues" hidden></dl>
@@ -338,6 +338,13 @@
                                 <div class="copy-actions"><button type="button" class="primary-action" id="applyCopyBtn">Übernehmen</button><button type="button" class="secondary-action" id="cancelCopyBtn">Abbrechen</button></div>
                             </fieldset>
                             <p class="setting-status">Exemplare werden zusammen mit dem Spiel gespeichert. Status, Bewertung und Spielzeit gelten gemeinsam für den Titel.</p>
+                        </section>
+                        <section class="addons-section" id="gameAddons" aria-labelledby="addonsTitle" hidden>
+                            <h3 id="addonsTitle">DLCs und Erweiterungen</h3>
+                            <p id="addonsCount" role="status" hidden></p>
+                            <div id="addonsList"></div>
+                            <p id="addonsMessage" role="status" hidden></p>
+                            <button type="button" class="secondary-action" id="retryAddons" hidden>Erneut versuchen</button>
                         </section>
                     </div>
                     <input type="hidden" id="igdbIdInput"><input type="hidden" id="igdbUrlInput">

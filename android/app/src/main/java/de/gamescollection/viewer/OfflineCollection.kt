@@ -24,9 +24,11 @@ data class OfflineCollection(val owner: String, val username: String,
             else {
                 val game = entry.write.game
                 val confirmed = result[entry.localId]?.takeIf { it.igdbId == game.igdbId }
+                val ownedAddons = if (game.addonsEdited) game.ownedAddonIds else confirmed?.ownedAddonIds ?: game.ownedAddonIds
                 result[entry.localId] = game.copy(id = entry.localId,
-                    igdbPlaytime = confirmed?.igdbPlaytime ?: game.igdbPlaytime,
-                    playStation = confirmed?.playStation.orEmpty())
+                    igdbPlaytime = confirmed?.igdbPlaytime ?: game.igdbPlaytime, ownedAddonIds = ownedAddons,
+                    igdbAddons = confirmed?.igdbAddons?.let { addonOptions(it, game.igdbAddons, ownedAddons) }
+                        ?: game.igdbAddons, playStation = confirmed?.playStation.orEmpty())
             }
         }
         return result.values.toList()

@@ -11,7 +11,9 @@ GAME_TEXT_FIELDS = {
 }
 GAME_ALLOWED_FIELDS = set(GAME_TEXT_FIELDS) | {
     'igdb_id', 'owned_platform', 'format', 'rating', 'status', 'version', 'custom_cover', 'copies', 'playtime_minutes',
+    'owned_addon_ids',
 }
+MAX_ADDON_ID = 2**53 - 1
 VALID_AGE_RATINGS = {
     'USK 0', 'USK 6', 'USK 12', 'USK 16', 'USK 18',
     'PEGI 3', 'PEGI 7', 'PEGI 12', 'PEGI 16', 'PEGI 18',
@@ -69,6 +71,13 @@ def validate_game_payload(data, creating=False):
     if creating and 'title' not in data:
         raise ValueError('"title" ist erforderlich.')
     cleaned = {}
+    if 'owned_addon_ids' in data:
+        ids = data['owned_addon_ids']
+        if not isinstance(ids, list) or any(type(value) is not int or not 0 < value <= MAX_ADDON_ID for value in ids):
+            raise ValueError('"owned_addon_ids" muss eine Liste positiver IGDB-IDs sein.')
+        if len(set(ids)) != len(ids):
+            raise ValueError('Ein DLC darf nur einmal ausgewählt werden.')
+        cleaned['owned_addon_ids'] = set(ids)
     if 'copies' in data:
         if 'format' in data or 'owned_platform' in data:
             raise ValueError('Exemplare und alte Besitzfelder dürfen nicht gemeinsam übermittelt werden.')

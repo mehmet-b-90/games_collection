@@ -66,6 +66,8 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
         private set
 
     private var supportsGamePlaytime = false
+    var supportsGameAddons = false
+        private set
 
     internal fun coverLoader(context: Context) = ImageLoader.Builder(context)
         .okHttpClient { client }
@@ -82,6 +84,7 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
         supportsCustomCovers = capabilities?.optBoolean("custom_covers") == true
         supportsGameCopies = capabilities?.optBoolean("game_copies") == true
         supportsGamePlaytime = capabilities?.optBoolean("game_playtime") == true
+        supportsGameAddons = capabilities?.optBoolean("game_addons") == true
     }
 
     suspend fun session(): JSONObject {
@@ -175,6 +178,8 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
     }
     suspend fun igdbPlaytime(id: Int): IgdbDurations =
         IgdbDurations.fromJson(JSONObject(request("GET", "/api/igdb/playtime/$id")))
+    suspend fun igdbAddons(id: Int): List<GameAddon> = JSONObject(request("GET", "/api/igdb/addons/$id"))
+        .getJSONArray("addons").objects().map(GameAddon::fromJson)
 
     suspend fun save(game: Game, operationKey: String) {
         requireIdempotency()
@@ -185,6 +190,7 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
     fun requireGameWriteSupport(game: Game) {
         if (game.copies != null && !supportsGameCopies) throw ApiException(426, "Bitte aktualisiere den Server für die Verwaltung einzelner Exemplare. Deine lokalen Änderungen bleiben erhalten.")
         if (game.writesPlaytime && !supportsGamePlaytime) throw ApiException(426, "Bitte aktualisiere den Server, damit eigene Spielzeiten gespeichert werden können.")
+        if (game.addonsEdited && !supportsGameAddons) throw ApiException(426, "Bitte aktualisiere den Server, damit DLC-Besitz gespeichert werden kann. Deine lokalen Änderungen bleiben erhalten.")
     }
     suspend fun delete(game: Game, operationKey: String) {
         requireIdempotency()

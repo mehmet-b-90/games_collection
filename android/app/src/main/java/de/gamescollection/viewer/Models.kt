@@ -30,6 +30,9 @@ data class Game(
     val playtimeEdited: Boolean = false,
     val igdbPlaytime: IgdbDurations? = null,
     val playStation: List<PlayStationPlatform> = emptyList(),
+    val ownedAddonIds: Set<Long> = emptySet(),
+    val addonsEdited: Boolean = false,
+    val igdbAddons: List<GameAddon>? = null
 ) {
     val ownedCopies: List<GameCopy> get() = copies ?: platforms.map { GameCopy(it, format) }
     val ownedPlatforms: List<String> get() = ownedCopies.map { it.platform }.distinct()
@@ -46,6 +49,7 @@ data class Game(
         } else put("copies", JSONArray(copies.map { it.json() }))
         put("status", status); put("rating", rating ?: JSONObject.NULL)
         if (writesPlaytime) put("playtime_minutes", playtimeMinutes ?: JSONObject.NULL)
+        if (addonsEdited) put("owned_addon_ids", JSONArray(ownedAddonIds.sorted()))
         put("igdb_id", igdbId ?: JSONObject.NULL); put("igdb_url", igdbUrl)
         customCoverEdit?.let { put("custom_cover", it.ifEmpty { null } ?: JSONObject.NULL) }
         if (id != 0) put("version", version)
@@ -69,7 +73,12 @@ data class Game(
             playtimeMinutes = if (json.isNull("playtime_minutes")) null else json.getInt("playtime_minutes"),
             playtimeEdited = json.optBoolean("playtime_edited"),
             igdbPlaytime = json.optJSONObject("igdb_playtime")?.let(IgdbDurations::fromJson),
-            playStation = json.optJSONArray("playstation").objects().map(PlayStationPlatform::parse)
+            playStation = json.optJSONArray("playstation").objects().map(PlayStationPlatform::parse),
+            ownedAddonIds = json.optJSONArray("owned_addon_ids")?.let { ids ->
+                (0 until ids.length()).mapTo(mutableSetOf(), ids::getLong)
+            }.orEmpty(),
+            addonsEdited = json.optBoolean("addons_edited"),
+            igdbAddons = json.optJSONArray("igdb_addons")?.objects()?.map(GameAddon::fromJson)
         )
 
         fun fromIgdb(json: JSONObject): Game {

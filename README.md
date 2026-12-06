@@ -4,15 +4,7 @@
 
 Games Collection verwaltet deine Videospielesammlung auf einem eigenen Server. Die Webanwendung und die native Android-App greifen auf dasselbe Konto und dieselbe Sammlung zu.
 
-- **Web** · Im Browser nutzbar und als Web-App installierbar. Spiele mit Besitzplattformen, Status und Bewertung verwalten, die Sammlung filtern und Statistiken ansehen.
-- **Android** · Native App mit Kotlin und Jetpack Compose. Die eigene Sammlung bleibt offline verfügbar. Änderungen werden lokal vorgemerkt und können später synchronisiert werden.
-- **In beiden Apps** · Die Designs **Cinematic Dark** und **Editorial Shelf**, Spielesuche mit Daten und Covern von IGDB, beliebte Spiele unter **Entdecken** und Lesefreigabe für bestätigte Freunde. Mit Web bzw. Android ab Version 0.10 kommen eigene Cover und kontoweite Vorgaben für neue Spiele hinzu.
-
-**Neue lokale Erweiterung:** Einzelne [Exemplare pro Spiel](docs/EXEMPLARE.md) mit Plattform, Format und optionaler Ausgabe in Web und Android. Noch nicht veröffentlicht; vor einem Update den dort beschriebenen datenerhaltenden Migrationsweg beachten.
-
-Der lokale Web-Stand ist **0.12**. Unter **Einstellungen → Info** steht die Version des verbundenen Webservers.
-
-Im lokalen Stand zeigen Web und Android für IGDB-Titel verfügbare Richtwerte für Hauptgeschichte, Spielen mit Nebeninhalten und 100 % Abschluss. Mit dem Status **Gespielt** kannst du deine eigene Spielzeit im Spieleditor in Stunden und Minuten erfassen. Die Angabe wird zwischen Web und Android synchronisiert und ist nur in deinem Konto sichtbar.
+Die Webanwendung ist im Browser nutzbar und als Web-App installierbar. Die native Android-App bietet zusätzlich eine Offline-Sammlung mit späterer Synchronisierung deiner Änderungen. Beide Oberflächen stehen in **Cinematic Dark** und **Editorial Shelf** zur Verfügung.
 
 Der lokale Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
 
@@ -20,11 +12,24 @@ Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStat
 
 **Trophäen aktualisieren** gleicht den PSN-Trophäenstand separat mit vorhandenen PS4-/PS5-Exemplaren ab. Die Aktion erhält deine Sammlung und Spielzeiten. Bei abgelaufenem PSN-Zugang fragt der Dialog erneut nach dem Sitzungscode. Verwende dieselbe Aktion, wenn einzelne Trophäen wegen einer abgelaufenen Sitzung noch nicht geladen wurden.
 
-Im aktualisierten Serverstand **0.12** können Administratoren unter **Serververwaltung → IGDB-Spielzeiten nachtragen → Spielzeiten abrufen** die Werte für vorhandene Sammlungen einmalig ergänzen. Die gespeicherten Richtwerte bleiben auch nach dem nächsten Versionssprung verfügbar.
-
-Die eigene Sammlung zeigt auf Desktop und Mobil Besitzplattformen und Exemplarzahl unter dem Cover. Unter **Einstellungen → Darstellung → Spieltitel in der Sammlung** wählst du zwischen **Unter dem Cover** (Standard) und **Im Cover**. Die Auswahl gilt in diesem Browser für beide Designs.
 
 Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
+
+## Funktionen und Möglichkeiten
+
+- **Sammlung verwalten** · Spiele mit Status, persönlicher Bewertung und eigenen Covern erfassen. Einzelne Exemplare mit Besitzplattform, Digital-/Physisch-Format und optionaler Ausgabe verwalten.
+- **Spiele suchen und entdecken** · Spieldaten und Cover über IGDB suchen, beliebte Titel unter **Entdecken** ansehen und Spiele auf der eigenen Wunschliste vormerken.
+- **DLCs und Erweiterungen auswählen** · Zugehörige DLCs und Erweiterungen im Spieleditor auswählen und den Besitz direkt beim Hauptspiel speichern.
+- **Bibliotheken importieren** · Spiele aus der Steam- und PlayStation-Bibliothek in Games Collection importieren. Dabei werden auch die Spielzeiten übernommen.
+- **PlayStation-Trophäen ansehen** · Trophäen aus deinem PlayStation-Profil in den Spieleinträgen deiner Games-Collection-Sammlung anzeigen.
+- **Spielzeiten im Blick behalten** · IGDB-Richtwerte für Hauptgeschichte, Nebeninhalte und 100 % Abschluss ansehen. Bei **Gespielt** kannst du deine eigene Spielzeit in Stunden und Minuten erfassen und zwischen Web und Android synchronisieren.
+- **Sammlung durchsuchen und auswerten** · Titel filtern und sortieren sowie Statistiken zu Spielen, Bewertungen, Plattformen und Formaten ansehen. Unter dem Cover stehen Besitzplattformen und Exemplarzahl. Die Position der Spieltitel lässt sich in den Darstellungseinstellungen wählen.
+- **Mit Freunden teilen** · Bestätigten Freunden Lesezugriff auf deine Sammlung geben und ihre Sammlungen ansehen.
+- **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Administratoren verwalten Benutzer und exportieren konsistente Datenbank-Backups über die Serververwaltung.
+
+Der lokale Web-Stand ist **0.12**. Unter **Einstellungen → Info** steht die Version des verbundenen Webservers. Vor einem Update auf die Exemplarverwaltung den [datenerhaltenden Migrationsweg](docs/EXEMPLARE.md) beachten.
+
+Im Serverstand **0.12** können Administratoren unter **Serververwaltung → IGDB-Spielzeiten nachtragen → Spielzeiten abrufen** die Richtwerte für vorhandene Sammlungen einmalig ergänzen. Die gespeicherten Werte bleiben auch nach dem nächsten Versionssprung verfügbar.
 
 ## Server mit Docker einrichten
 

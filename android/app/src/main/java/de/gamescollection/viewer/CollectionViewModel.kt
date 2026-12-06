@@ -337,6 +337,19 @@ class CollectionViewModel(application: Application, private val savedState: Save
         }
     }
     fun changeDraft(game: Game) { if (!state.busy && editor.pending == null) updateEditor(editor.copy(game = game)) }
+    internal fun cacheGameAddons(id: Int, igdbId: Int, client: ApiClient, options: List<GameAddon>) {
+        val value = offline ?: return
+        if (coverClient !== client || state.busy) return
+        val game = value.games.firstOrNull { it.id == id && it.igdbId == igdbId } ?: return
+        val catalog = addonOptions(options, game.igdbAddons, game.ownedAddonIds)
+        if (game.igdbAddons == catalog) return
+        action {
+            persist(value.copy(games = value.games.map {
+                if (it.id == id) it.copy(igdbAddons = catalog) else it
+            }))
+        }
+    }
+
     fun pickCover(uri: Uri) = action {
         val draft = editor.game?.takeIf { editor.open && editor.editing && editor.pending == null } ?: return@action
         val image = try {

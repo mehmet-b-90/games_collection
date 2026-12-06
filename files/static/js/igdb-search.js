@@ -1,12 +1,14 @@
 import {wishButton} from './wishlist.js';
 import {apiFetch, responseJson} from './api.js';
 import {refreshIgdbPlaytime, setCoverUrl, updateDekuDealsLink} from './games.js';
+import {selectAddonGame} from './game-addons.js';
 
 let timeout;
 let controller;
 let requestSequence = 0;
 
 export function selectGame(game, results = document.getElementById('searchResults')) {
+    if (!selectAddonGame(game.id)) return;
     clearTimeout(timeout);
     controller?.abort();
     controller = undefined;

@@ -90,6 +90,35 @@ class OfflineCollectionTest {
         }
     }
 
+    @Test fun explicitAddonClearSurvivesProcessRestartAndPreservesWirePayload() {
+        val addon = GameAddon(12, "Blood and Wine", "expansion", 2016)
+        val original = game.copy(igdbId = 1942, igdbAddons = listOf(addon), ownedAddonIds = setOf(addon.id))
+        val edited = original.copy(ownedAddonIds = emptySet(), addonsEdited = true)
+        val draft = EditorState(game = edited, editing = true, open = true)
+        assertEquals(draft, EditorState.restore(draft.encode()))
+        assertFalse(original.payload().has("owned_addon_ids"))
+        val queued = collection.copy(games = listOf(original)).enqueue(edited, false)
+        val attempted = queued.copy(queue = queued.queue.map { it.copy(attempted = true) })
+        val restored = OfflineCollection.decode(attempted.encode())
+        assertEquals(attempted, restored)
+        assertEquals(emptySet<Long>(), restored.visible().single().ownedAddonIds)
+        assertEquals(0, restored.queue.single().write.game.payload().getJSONArray("owned_addon_ids").length())
+        assertFalse(restored.queue.single().write.game.payload().has("igdb_addons"))
+    }
+
+    @Test fun legacyPendingEditKeepsServerDlcSelectionWithoutAddingItToTheRequest() {
+        val legacy = game.copy(igdbId = 1942)
+        val queued = collection.copy(games = listOf(legacy)).enqueue(legacy.copy(title = "Neuer Titel"), false)
+        val addon = GameAddon(12, "Zusatz", "dlc", null)
+        val updated = queued.copy(games = listOf(legacy.copy(igdbAddons = listOf(addon), ownedAddonIds = setOf(addon.id))))
+        val restored = OfflineCollection.decode(updated.encode())
+        assertEquals(setOf(addon.id), restored.visible().single().ownedAddonIds)
+        assertEquals(listOf(addon), restored.visible().single().igdbAddons)
+        assertEquals(queued.queue.single().write.game.payload().toString(),
+            restored.queue.single().write.game.payload().toString())
+        assertFalse(restored.queue.single().write.game.payload().has("owned_addon_ids"))
+    }
+
     @Test fun offlineChangesSurviveSerializationWithStableKeysAndVersion() {
         val queued = collection.enqueue(game.copy(title = "Geändert"), false)
             .enqueue(Game(title = "Neu", platforms = listOf("PC")), false)
