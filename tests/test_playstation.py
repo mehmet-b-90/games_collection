@@ -241,6 +241,9 @@ class PlayStationImportTest(unittest.TestCase):
         self.assertEqual(self.collection(), original)
 
     def test_no_csrf_no_credentials_and_no_cleartext_remote(self):
+        available = self.client.get('/').get_data(as_text=True)
+        self.assertIn('id="openPlayStationImport" class="secondary-action">', available)
+        self.assertIn('id="playstationImportModal"', available)
         self.assertEqual(self.client.post('/api/playstation/preview', json={'npsso': CODE}).status_code, 400)
         self.assertEqual(self.api('/api/playstation/preview', {'npsso': 'bad'}).status_code, 400)
         external = 'http://library.example.test'
@@ -248,10 +251,19 @@ class PlayStationImportTest(unittest.TestCase):
         token = other.get('/api/session', base_url=external).json['csrf_token']
         other.post('/register', base_url=external, data={'username': 'Bob', 'password': 'password1',
                    'password_confirm': 'password1', 'csrf_token': token})
+        insecure = other.get('/', base_url=external).get_data(as_text=True)
+        self.assertIn('id="openPlayStationImport" class="secondary-action" disabled', insecure)
+        self.assertIn('Öffne Games Collection über HTTPS', insecure)
+        self.assertNotIn('id="playstationImportModal"', insecure)
         with patch('files.playstation_import.authenticate') as authenticate:
             self.assertEqual(self.api('/api/playstation/preview', {'npsso': CODE}, client=other, base=external).status_code, 403)
             authenticate.assert_not_called()
         self.app.config['PLAYSTATION_CLIENT_SECRET'] = ''
+        unconfigured = self.client.get('/').get_data(as_text=True)
+        self.assertIn('id="openPlayStationImport" class="secondary-action" disabled', unconfigured)
+        self.assertIn('id="refreshPlayStationTrophies" class="secondary-action" disabled', unconfigured)
+        self.assertIn('Die PlayStation-Anbindung ist auf diesem Server noch nicht eingerichtet.', unconfigured)
+        self.assertNotIn('id="playstationImportModal"', unconfigured)
         self.assertFalse(self.client.get('/api/session').json['capabilities']['playstation_import'])
         self.assertEqual(self.api('/api/playstation/preview', {'npsso': CODE}).status_code, 503)
 

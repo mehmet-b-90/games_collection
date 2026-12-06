@@ -693,9 +693,18 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                     ProfileAction("Steam", NativeIcons.Library, !state.busy, onClick = steam)
                 }
             }
-            if (state.supportsPlayStation) {
-                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    ProfileAction("PlayStation", NativeIcons.Library, !state.busy, onClick = playStation)
+            OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                ProfileAction("PlayStation", NativeIcons.Library,
+                    state.connected && state.supportsPlayStation && !state.busy, onClick = playStation)
+                val playStationHint = when {
+                    !state.connected -> "Verbinde dich mit dem Server, um PlayStation zu nutzen."
+                    !state.supportsPlayStation ->
+                        "Auf diesem Server derzeit nicht verfügbar. PlayStation benötigt eine eingerichtete Anbindung und eine HTTPS-Verbindung."
+                    else -> null
+                }
+                if (playStationHint != null) {
+                    Text(playStationHint, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {

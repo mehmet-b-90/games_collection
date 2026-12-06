@@ -1,5 +1,13 @@
 # Android-Codeprüfung vom 17.10.2026
 
+## Lokaler Stand 0.50 – 06.12.2026
+
+Android 0.50 verwendet VersionCode 12. Release-Build und Lint erfolgreich, 53 JVM-Tests bestanden. Metadaten, Info-Text im APK-Code und v2-Signatur geprüft. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.50-release.apk`. Geräte-Sichtprüfung steht aus.
+
+## PlayStation-Eintrag dauerhaft sichtbar – 06.12.2026
+
+53 JVM-Tests bestanden. Release-Lint ohne Befunde und signierter Release-Build erfolgreich. Die APK-Signatur wurde erneut verifiziert. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk`. Geräte-Sichtprüfung steht aus.
+
 ## Admin-Anmeldung – 06.12.2026
 
 Wenn die Sitzung `is_admin` enthält und der Server `admin_control_panel` meldet, zeigt Android einen eigenen Einstieg in die Serververwaltung. **Verwaltung im Browser öffnen** verwendet den Systembrowser für `/admin`. App- und Browsersitzung bleiben getrennt. Für die Admin-Sitzung werden Sammlungsnavigation, Offline-Vorgänge und IGDB-Zugang in der App nicht geladen. Vorhandene lokale Sammlungsdateien werden beim Rollenwechsel nicht gelöscht. Server ohne die neue Capability und reguläre Konten nutzen den bisherigen Einstieg.

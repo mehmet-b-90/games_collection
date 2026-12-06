@@ -1,5 +1,19 @@
 # Games Collection – Projektkontext
 
+## Lokaler Stand 0.50 – 06.12.2026
+
+Server/Web und Android auf Betreiberauftrag auf 0.50 angehoben. Der lokale Abschlusscommit umfasst auch den dauerhaft sichtbaren PlayStation-Eintrag. Der auf 0.12 begrenzte IGDB-Nachimport wurde aus UI und API entfernt. Gespeicherte Spielzeiten und der Abruf je Titel sind weiterhin verfügbar. 96 Backendtests bestanden. Die Web-Version wurde im gerenderten Info-Reiter geprüft. PWA-Cache v40.
+
+Android 0.50 verwendet VersionCode 12. Release-Build und Lint erfolgreich, 53 JVM-Tests bestanden. Metadaten, Info-Text im APK-Code und v2-Signatur geprüft. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.50-release.apk`. Geräte-Sichtprüfung steht aus. Die Kate-Auslagerungsdatei bleibt außerhalb des Commits.
+
+## PlayStation-Eintrag dauerhaft sichtbar – 06.12.2026
+
+Auf Betreiberwunsch bleibt PlayStation für reguläre Konten in den Einstellungen sichtbar. Web nennt die fehlende Serverkonfiguration oder den erforderlichen HTTPS-Zugriff. Android erklärt die fehlende Verbindung oder Serverfreigabe. Die Aktionen sind nur bei erfüllten Voraussetzungen bedienbar.
+
+96 Backendtests bestanden. Renderprüfung für freigegebene, unkonfigurierte und per externem HTTP aufgerufene Ansicht. Die API weist fehlende Konfiguration und unzulässigen Klartextzugriff weiterhin ab. Service-Worker-Syntax und `git diff --check` geprüft. PWA-Cache v39. Eine Browser-Sichtprüfung steht aus.
+
+53 JVM-Tests bestanden. Release-Lint ohne Befunde und signierter Release-Build erfolgreich. Die APK-Signatur wurde erneut verifiziert. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk`. Geräte-Sichtprüfung steht aus.
+
 ## PlayStation-Import und aktueller Projektstand – 06.12.2026
 
 Der PlayStation-Import ist seit Merge `e4f07f8` in lokalem `main` enthalten. Die lesende Abfrage von GitHub meldete für `main` noch `a6df819`, vor dem Merge. Der Versionsstand im lokalen Quellcode ist weiterhin 0.12. Der Betreiber beauftragte einen lokalen Commit der aktuellen Änderungen an Profilbildern, Serververwaltung und Dokumentation.

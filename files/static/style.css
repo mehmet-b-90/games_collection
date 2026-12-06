@@ -461,6 +461,7 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 .steam-message.is-error { color: var(--danger); }
 .steam-settings .steam-message.is-error, .library-preview-body .steam-message.is-error { color: var(--danger); }
 .library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.steam-settings .library-actions button:disabled { opacity: .58; cursor: default; }
 .library-dialog { max-width: 650px; }
 .library-dialog .modal-header, .library-dialog .modal-footer { padding-block: 14px; }
 .steam-path { margin: 0; color: var(--text-muted); font-size: .78rem; }

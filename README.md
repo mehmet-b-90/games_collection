@@ -8,7 +8,7 @@ Die Webanwendung ist im Browser nutzbar und als Web-App installierbar. Die nativ
 
 Der lokale Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
 
-Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStation** und auf Android unter **Profil → Einstellungen → PlayStation**. Der Menüpunkt erscheint für reguläre Benutzerkonten bei eingerichteter PlayStation-Anbindung über HTTPS oder im zugelassenen lokalen Testbetrieb. Die Vorschau zeigt aktive digitale PS4-/PS5-Käufe und zuordenbare Aktivitäten für vorhandene PlayStation-Exemplare. Bestätige die Auswahl und entscheide bei abweichenden Zeiten pro Titel, ob die bisherige eigene Spielzeit ersetzt werden soll. Die PlayStation-Zeit und der Trophäenfortschritt erscheinen in den Spieldetails der eigenen Sammlung. PlayStation-Plus-Zugänge werden beim Kaufimport ausgelassen. Einzelne Trophäen werden beim ersten Öffnen online geladen.
+Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStation** und auf Android unter **Profil → Einstellungen → PlayStation**. Der Menüpunkt bleibt für reguläre Benutzerkonten sichtbar. Die Aktionen sind bei eingerichteter PlayStation-Anbindung über HTTPS oder im zugelassenen lokalen Testbetrieb verfügbar. Andernfalls steht der Grund direkt unter den Schaltflächen. Die Vorschau zeigt aktive digitale PS4-/PS5-Käufe und zuordenbare Aktivitäten für vorhandene PlayStation-Exemplare. Bestätige die Auswahl und entscheide bei abweichenden Zeiten pro Titel, ob die bisherige eigene Spielzeit ersetzt werden soll. Die PlayStation-Zeit und der Trophäenfortschritt erscheinen in den Spieldetails der eigenen Sammlung. PlayStation-Plus-Zugänge werden beim Kaufimport ausgelassen. Einzelne Trophäen werden beim ersten Öffnen online geladen.
 
 **Trophäen aktualisieren** gleicht den PSN-Trophäenstand separat mit vorhandenen PS4-/PS5-Exemplaren ab. Die Aktion erhält deine Sammlung und Spielzeiten. Bei abgelaufenem PSN-Zugang fragt der Dialog erneut nach dem Sitzungscode. Verwende dieselbe Aktion, wenn einzelne Trophäen wegen einer abgelaufenen Sitzung noch nicht geladen wurden.
 
@@ -28,9 +28,9 @@ Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
 - **Profilbild personalisieren** · Unter **Einstellungen → Konto → Profilbild** einen von sechs Gaming-Avataren oder ein eigenes JPEG-, PNG- oder WebP-Bild wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch in Android und ist für bestätigte Freunde sichtbar.
 - **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Die Serververwaltung für Admin-Konten zeigt registrierte Konten, Spiele, Exemplare und Wunschlisteneinträge. Dort lassen sich Benutzer verwalten und konsistente SQLite-Backups exportieren.
 
-Der lokale Web-Stand ist **0.12**. Unter **Einstellungen → Info** steht die Version des verbundenen Webservers. Vor einem Update auf die Exemplarverwaltung den [datenerhaltenden Migrationsweg](docs/EXEMPLARE.md) beachten.
+Der lokale Web-Stand ist **0.50**. Unter **Einstellungen → Info** steht die Version des verbundenen Webservers. Vor einem Update auf die Exemplarverwaltung den [datenerhaltenden Migrationsweg](docs/EXEMPLARE.md) beachten.
 
-Im aktuellen Serverstand **0.12** können Administratoren unter **Serververwaltung → Wartung → IGDB-Spielzeiten nachtragen** die Richtwerte für vorhandene Sammlungen einmalig ergänzen. Die gespeicherten Werte bleiben auch nach dem nächsten Versionssprung verfügbar.
+Bereits gespeicherte IGDB-Spielzeiten stehen in der Sammlung weiterhin zur Verfügung.
 
 ## Server mit Docker einrichten
 

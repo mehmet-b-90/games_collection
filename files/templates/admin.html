@@ -146,17 +146,6 @@
                 <button type="button" class="primary-action" id="adminBackupBtn">{{ icon('download') }} Backup herunterladen</button>
                 <p id="adminBackupStatus" class="admin-feedback" role="status" hidden></p>
             </section>
-            {% if offer_playtime_import %}
-            <section class="admin-card admin-task" aria-labelledby="adminPlaytimeHeading">
-                <span class="admin-icon-tile">{{ icon('clock') }}</span>
-                <div>
-                    <h2 id="adminPlaytimeHeading">IGDB-Spielzeiten nachtragen</h2>
-                    <p>Ergänzt fehlende IGDB-Richtwerte für vorhandene Spiele. Einmalig in Version 0.12 verfügbar.</p>
-                </div>
-                <button type="button" class="secondary-action" id="adminPlaytimeBtn">Spielzeiten abrufen</button>
-                <p id="adminPlaytimeStatus" class="admin-feedback" role="status" hidden></p>
-            </section>
-            {% endif %}
         </section>
     </main>
 

@@ -401,12 +401,16 @@
                 <label>Neues Passwort bestätigen<input type="password" id="accountNewPasswordConfirm" minlength="8" autocomplete="new-password"></label>
 </div>
                 {% if config.STEAM_WEB_API_KEY or steam_account %}{% include 'steam_settings.html' %}{% endif %}
-                {% if offer_playstation %}
-                    <div class="steam-settings"><h3>PlayStation</h3><div class="library-actions">
-                        <button type="button" id="openPlayStationImport" class="secondary-action">PlayStation-Bibliothek öffnen</button>
-                        <button type="button" id="refreshPlayStationTrophies" class="secondary-action">Trophäen aktualisieren</button>
-                    </div></div>
-                {% endif %}
+                <div class="steam-settings">
+                    <h3>PlayStation</h3>
+                    <div class="library-actions">
+                        <button type="button" id="openPlayStationImport" class="secondary-action"{% if not offer_playstation %} disabled aria-describedby="playStationAvailability"{% endif %}>PlayStation-Bibliothek öffnen</button>
+                        <button type="button" id="refreshPlayStationTrophies" class="secondary-action"{% if not offer_playstation %} disabled aria-describedby="playStationAvailability"{% endif %}>Trophäen aktualisieren</button>
+                    </div>
+                    {% if not offer_playstation %}
+                    <p id="playStationAvailability">{% if not playstation_configured %}Die PlayStation-Anbindung ist auf diesem Server noch nicht eingerichtet.{% else %}Öffne Games Collection über HTTPS, um PlayStation zu nutzen.{% endif %}</p>
+                    {% endif %}
+                </div>
                 <button type="button" class="secondary-action account-logout-action" onclick="document.getElementById('logoutForm').requestSubmit()">↪ Abmelden</button>
                 <div class="danger-zone"><div><strong>Konto löschen</strong><small>Löscht dein Konto und deine gesamte Sammlung dauerhaft.</small></div><button type="button" class="danger-action" onclick="deleteOwnAccount()">Konto löschen</button></div>
 </section>

@@ -1,5 +1,15 @@
 # Serverprüfung vom 19.10.2026
 
+## Lokaler Serverstand 0.50 – 06.12.2026
+
+Die befristete Nachimport-Aktion für IGDB-Spielzeiten wurde mit dem Versionssprung aus der Serververwaltung, dem Webmodul und der API entfernt. Gespeicherte Zeitwerte, bestätigte leere Ergebnisse und der bisherige Migrationsbeleg bleiben in SQLite. Die bestehende Abfrage je Titel bleibt verfügbar. PWA-Cache v40.
+
+96 Backendtests in temporärer Python-Umgebung bestanden. Der angepasste Regressionstest prüft die entfernte Admin-Aktion und die Auslieferung vorhandener Daten. Flask rendert „Web-Version 0.50“ unter Info. Syntaxprüfung beider geänderter JavaScript-Dateien und `git diff --check` erfolgreich.
+
+## PlayStation-Eintrag dauerhaft sichtbar – 06.12.2026
+
+96 Backendtests bestanden. Renderprüfung für freigegebene, unkonfigurierte und per externem HTTP aufgerufene Ansicht. Die API weist fehlende Konfiguration und unzulässigen Klartextzugriff weiterhin ab. Service-Worker-Syntax und `git diff --check` geprüft. PWA-Cache v39. Eine Browser-Sichtprüfung steht aus.
+
 ## Admin-Control-Panel – lokal umgesetzt am 06.12.2026
 
 Nach Freigabe des Entwurfs führt die Admin-Anmeldung zu `/admin`. Die getrennte Oberfläche bietet Übersicht, Benutzerverwaltung und Wartung in Cinematic Dark und Editorial Shelf. `GET /api/admin/overview` zählt registrierte Konten einschließlich Admins sowie Spiele, Exemplare und Wunschlisteneinträge regulärer Konten. Ein Spiel zählt je Sammlung, auch bei mehreren Exemplaren. Die Benutzerliste zeigt die Spielanzahl je regulärem Konto. Wartung bindet das SQLite-Backup und den bis zum Versionssprung befristeten IGDB-Spielzeitnachtrag ein. PWA-Cache v38.

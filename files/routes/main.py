@@ -11,7 +11,6 @@ from ..game_defaults import get_defaults
 from ..models import Game, SteamAccount
 from ..playstation import enabled as playstation_enabled, secure_connection
 from ..database import log_exception
-from .admin import playtime_import_available
 
 main_bp = Blueprint('main', __name__)
 
@@ -53,6 +52,7 @@ def index():
         'average_rating': round(sum(ratings) / len(ratings), 1) if ratings else None,
         'platforms': len(owned_platforms),
     }
+    playstation_configured = playstation_enabled()
     return render_template(
         'index.html', games=[game.to_dict() for game in games], engines=engines,
         platforms=sorted(PLATFORMS), summary=summary, igdb_game_types=IGDB_GAME_TYPES,
@@ -61,7 +61,8 @@ def index():
         avatar_presets=avatar_presets(),
         steam_account=db.session.get(SteamAccount, current_user.id),
         open_steam_settings=request.args.get('steam') == '1',
-        offer_playstation=playstation_enabled() and secure_connection(),
+        playstation_configured=playstation_configured,
+        offer_playstation=playstation_configured and secure_connection(),
     )
 
 
@@ -71,4 +72,4 @@ def admin_panel():
     if not current_user.is_admin:
         return render_template('error.html', message='Für die Serververwaltung benötigst du ein Admin-Konto.',
                                offer_admin_login=True), 403
-    return render_template('admin.html', offer_playtime_import=playtime_import_available())
+    return render_template('admin.html')

@@ -244,54 +244,29 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(self.client.get('/api/igdb/playtime/3').status_code, 502)
         self.assertEqual(self.client.get('/api/igdb/playtime/0').status_code, 400)
 
-    @patch('files.igdb.get_igdb_credentials', return_value={'client_id': 'test', 'access_token': 'sample'})
-    @patch('files.igdb.requests.post')
-    @patch('files.routes.admin.PLAYTIME_BATCH_SIZE', 2)
-    def test_one_time_playtime_import_resumes_and_populates_both_collections(self, post, _credentials):
-        from requests import Timeout
+    def test_retired_admin_playtime_import_preserves_saved_durations(self):
+        from files.models import IgdbPlaytime, SchemaMigration
 
-        path = '/api/admin/igdb-playtime/import'
-        self.assertEqual(self.client.post(path).status_code, 401)
         admin = self.admin_client()
-        alice, bob, _ = self.friend_accounts()
-        for client, game_id in ((alice, 1942), (bob, 1942), (bob, 2), (alice, 3), (alice, None)):
-            self.assertEqual(client.post('/api/games', json={
-                'title': 'Bestand', 'igdb_id': game_id, 'copies': [], 'status': 'Gespielt', 'playtime_minutes': 71,
-            }).status_code, 201)
-        self.assertIn(b'adminPlaytimeBtn', admin.get('/admin').data)
-        self.assertNotIn(b'adminPlaytimeBtn', bob.get('/').data)
-        with patch.dict(app.config, {'APP_VERSION': '0.13'}):
-            self.assertNotIn(b'adminPlaytimeBtn', admin.get('/admin').data)
-            self.assertEqual(admin.post(path).status_code, 404)
-        self.assertEqual(bob.post(path).status_code, 403)
-        self.assertEqual(admin.post(path, json={'test': True}).status_code, 400)
-        post.assert_not_called()
-
-        post.return_value.json.return_value = [{'game_id': 2, 'normally': 5000}]
-        self.assertEqual(admin.post(path).json, {'processed': 2, 'done': False})
-        self.assertIn('where game_id = (2,3); limit 2;', post.call_args.kwargs['data'])
-        post.side_effect = Timeout('upstream')
-        self.assertEqual(admin.post(path).status_code, 502)
-        self.assertIn(b'adminPlaytimeBtn', admin.get('/admin').data)
-        post.side_effect = None
-        post.return_value.json.return_value = [{'game_id': 1942, 'hastily': 133200, 'completely': 579600}]
-        self.assertEqual(admin.post(path).json, {'processed': 1, 'done': True})
-        calls = post.call_count
-
         self.assertNotIn(b'adminPlaytimeBtn', admin.get('/admin').data)
-        self.assertEqual(admin.post(path).json, {'processed': 0, 'done': True})
-        for client, extra in ((alice, {3: {}, None: None}), (bob, {2: {'normally': 5000}})):
-            games = client.get('/api/games').json['games']
-            self.assertEqual({game['igdb_id']: game.get('igdb_playtime') for game in games},
-                             {1942: {'hastily': 133200, 'completely': 579600}, **extra})
-            self.assertTrue(all(game['version'] == 1 and game['playtime_minutes'] == 71 for game in games))
-        self.assertEqual(alice.get('/api/igdb/playtime/3').json, {})
-        self.assertEqual(post.call_count, calls)
-        with patch.dict(app.config, {'APP_VERSION': '0.13'}):
-            self.assertEqual(admin.post(path).status_code, 404)
-            self.assertNotIn(b'adminPlaytimeBtn', admin.get('/admin').data)
-            self.assertEqual(alice.get('/api/igdb/playtime/1942').json['hastily'], 133200)
-        self.assertEqual(post.call_count, calls)
+        self.assertEqual(admin.post('/api/admin/igdb-playtime/import').status_code, 404)
+        player, _, _ = self.friend_accounts()
+        for igdb_id, durations in ((1942, {'hastily': 133200}), (3, {})):
+            self.assertEqual(player.post('/api/games', json={
+                'title': f'Bestand {igdb_id}', 'igdb_id': igdb_id, 'copies': [],
+            }).status_code, 201)
+            with app.app_context():
+                db.session.add(IgdbPlaytime(igdb_id=igdb_id, durations=durations))
+                db.session.commit()
+        with app.app_context():
+            db.session.add(SchemaMigration(name='2026_11_igdb_playtime_import'))
+            db.session.commit()
+        with patch('files.igdb_playtime.fetch_game_durations') as fetch:
+            games = player.get('/api/games').json['games']
+            self.assertEqual({game['igdb_id']: game['igdb_playtime'] for game in games},
+                             {1942: {'hastily': 133200}, 3: {}})
+            self.assertEqual(player.get('/api/igdb/playtime/3').json, {})
+            fetch.assert_not_called()
 
     def test_igdb_playtime_table_is_added_to_existing_database_on_startup(self):
         from files.app import create_app

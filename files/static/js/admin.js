@@ -235,30 +235,6 @@ document.addEventListener('click', event => {
     if (profile.open && !profile.contains(event.target)) profile.open = false;
 });
 
-async function importPlaytime(event) {
-    const button = event.currentTarget;
-    button.disabled = true;
-    feedback('adminPlaytimeStatus', 'IGDB-Spielzeiten werden abgerufen …');
-    let processed = 0;
-    try {
-        while (true) {
-            const response = await apiFetch('/api/admin/igdb-playtime/import', {method: 'POST'});
-            const batch = await responseJson(response, 'IGDB-Spielzeiten konnten nicht abgerufen werden.');
-            processed += batch.processed;
-            if (batch.done) {
-                button.hidden = true;
-                feedback('adminPlaytimeStatus', 'Import abgeschlossen. Die Spielzeiten sind in den Spieldetails verfügbar.');
-                return;
-            }
-            feedback('adminPlaytimeStatus', number.format(processed) + ' IGDB-Titel geprüft. Der Import läuft weiter …');
-            await new Promise(resolve => setTimeout(resolve, 500));
-        }
-    } catch (error) {
-        feedback('adminPlaytimeStatus', error.message, true);
-        button.disabled = false;
-    }
-}
-
 async function exportDatabase(event) {
     const button = event.currentTarget;
     button.disabled = true;
@@ -285,6 +261,5 @@ byId('adminOverviewRetry').addEventListener('click', loadOverview);
 byId('adminUsersRetry').addEventListener('click', () => loadUsers());
 byId('adminBackToEdit').addEventListener('click', () => showDeleteForm(false));
 byId('adminBackupBtn').addEventListener('click', exportDatabase);
-byId('adminPlaytimeBtn')?.addEventListener('click', importPlaytime);
 window.addEventListener('hashchange', showSection);
 showSection();
