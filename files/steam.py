@@ -9,14 +9,14 @@ import requests
 from flask import current_app, request, url_for
 
 from .config import MAX_PLAYTIME_MINUTES
-from .igdb import get_igdb_credentials, get_preferred_age_rating, log_upstream_failure
+from .igdb import get_igdb_credentials, log_upstream_failure
+from .import_support import PREVIEW_TOKEN_PATTERN as TOKEN_PATTERN, clean_label, igdb_metadata
 from .popscore import IGDB_GAME_FIELDS
 
 OPENID_ENDPOINT = 'https://steamcommunity.com/openid/login'
 OPENID_NS = 'http://specs.openid.net/auth/2.0'
 IDENTIFIER_SELECT = OPENID_NS + '/identifier_select'
 STEAM_IDENTIFIER = re.compile(r'https?://steamcommunity\.com/openid/id/([0-9]{17,20})')
-TOKEN_PATTERN = re.compile(r'[A-Za-z0-9_-]{43}')
 LINK_SECONDS = 600
 PREVIEW_SECONDS = 1800
 MAX_LIBRARY_SIZE = 20000
@@ -122,17 +122,13 @@ def _steam_api(interface, method, params, version=1):
         raise SteamError('Steam konnte nicht abgefragt werden. Bitte versuche es erneut.') from None
 
 
-def _label(value, limit):
-    return ' '.join(value.replace('\x00', '').split())[:limit] if isinstance(value, str) else ''
-
-
 def steam_display_name(steam_id):
     try:
         players = _steam_api('ISteamUser', 'GetPlayerSummaries', {'steamids': steam_id}, version=2).get('players')
         if isinstance(players, list):
             for player in players:
                 if isinstance(player, dict) and player.get('steamid') == steam_id:
-                    name = _label(player.get('personaname'), 150)
+                    name = clean_label(player.get('personaname'), 150)
                     if name:
                         return name
     except SteamError:
@@ -158,50 +154,10 @@ def fetch_library(steam_id):
             raise SteamError('Steam hat eine ungültige oder doppelte App-ID geliefert.')
         minutes = game.get('playtime_forever')
         library[app_id] = {
-            'title': _label(game.get('name'), 200) or f'Steam-App {app_id}',
+            'title': clean_label(game.get('name'), 200) or f'Steam-App {app_id}',
             'minutes': minutes if type(minutes) is int and 0 <= minutes <= MAX_PLAYTIME_MINUTES else None,
         }
     return library
-
-
-def _igdb_url(game):
-    value = game.get('url')
-    return value if (isinstance(value, str) and len(value) <= 500
-                     and re.fullmatch(r'https://www\.igdb\.com/games/[a-zA-Z0-9_-]+', value)) else None
-
-
-def _metadata(game):
-    cover = game.get('cover')
-    image = cover.get('image_id') if isinstance(cover, dict) else None
-    image_url = (f'https://images.igdb.com/igdb/image/upload/t_cover_big/{image}.jpg'
-                 if isinstance(image, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,80}', image) else None)
-    year = None
-    timestamp = game.get('first_release_date')
-    if type(timestamp) is int and -2208988800 <= timestamp < 4133980800:
-        year = str(datetime.fromtimestamp(timestamp, timezone.utc).year)
-
-    def names(records, role=None, limit=1000):
-        values = []
-        for item in records if isinstance(records, list) else []:
-            if not isinstance(item, dict):
-                continue
-            if role:
-                if item.get(role) is not True:
-                    continue
-                item = item.get('company')
-            name = _label(item.get('name'), 200) if isinstance(item, dict) else ''
-            if name:
-                values.append(name)
-        return ', '.join(dict.fromkeys(values))[:limit] or None
-
-    return {
-        'igdb_id': game['id'], 'igdb_url': _igdb_url(game), 'cover_url': image_url, 'release_date': year,
-        'available_platforms': names(game.get('platforms'), limit=2000),
-        'developer': names(game.get('involved_companies'), 'developer'),
-        'publisher': names(game.get('involved_companies'), 'publisher'),
-        'game_engine': names(game.get('game_engines')),
-        'age_rating': get_preferred_age_rating(game.get('age_ratings')) or None,
-    }
 
 
 def find_igdb_games(app_ids):
@@ -240,4 +196,4 @@ def find_igdb_games(app_ids):
 
     unique = {app_id: next(iter(matches.values())) for app_id, matches in candidates.items() if len(matches) == 1}
     counts = Counter(game['id'] for game in unique.values())
-    return {app_id: _metadata(game) for app_id, game in unique.items() if counts[game['id']] == 1}
+    return {app_id: igdb_metadata(game) for app_id, game in unique.items() if counts[game['id']] == 1}

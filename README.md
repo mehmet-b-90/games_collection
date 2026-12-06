@@ -16,6 +16,10 @@ Im lokalen Stand zeigen Web und Android für IGDB-Titel verfügbare Richtwerte f
 
 Der lokale Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
 
+Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStation** und auf Android unter **Profil → Einstellungen → PlayStation**. Die Vorschau zeigt aktive digitale PS4-/PS5-Käufe und zuordenbare Aktivitäten für vorhandene PlayStation-Exemplare. Bestätige die Auswahl und entscheide bei abweichenden Zeiten pro Titel, ob die bisherige eigene Spielzeit ersetzt werden soll. Die PlayStation-Zeit und der Trophäenfortschritt erscheinen in den Spieldetails der eigenen Sammlung. PlayStation-Plus-Zugänge werden beim Kaufimport ausgelassen. Einzelne Trophäen werden beim ersten Öffnen online geladen.
+
+**Trophäen aktualisieren** gleicht den PSN-Trophäenstand separat mit vorhandenen PS4-/PS5-Exemplaren ab. Die Aktion erhält deine Sammlung und Spielzeiten. Bei abgelaufenem PSN-Zugang fragt der Dialog erneut nach dem Sitzungscode. Verwende dieselbe Aktion, wenn einzelne Trophäen wegen einer abgelaufenen Sitzung noch nicht geladen wurden.
+
 Im aktualisierten Serverstand **0.12** können Administratoren unter **Serververwaltung → IGDB-Spielzeiten nachtragen → Spielzeiten abrufen** die Werte für vorhandene Sammlungen einmalig ergänzen. Die gespeicherten Richtwerte bleiben auch nach dem nächsten Versionssprung verfügbar.
 
 Die eigene Sammlung zeigt auf Desktop und Mobil Besitzplattformen und Exemplarzahl unter dem Cover. Unter **Einstellungen → Darstellung → Spieltitel in der Sammlung** wählst du zwischen **Unter dem Cover** (Standard) und **Im Cover**. Die Auswahl gilt in diesem Browser für beide Designs.
@@ -43,6 +47,21 @@ openssl rand -hex 32
 Öffne `.env` und trage die erzeugte Zeichenfolge als `SECRET_KEY` ein. Sie dient der Anwendung zum Signieren von Sitzungen und CSRF-Tokens. Trage die Twitch-Zugangsdaten in `TWITCH_CLIENT_ID` und `TWITCH_CLIENT_SECRET` ein. Halte `.env` privat.
 
 Optional kannst du den [Steam-Web-API-Schlüssel für deine Server-Domain](https://steamcommunity.com/dev/apikey) als `STEAM_WEB_API_KEY` hinterlegen. Hinter einem HTTPS-Reverse-Proxy setze `STEAM_PUBLIC_URL` auf die externe Adresse, zum Beispiel `https://spiele.example.org`. Rufe die Weboberfläche und die Browser-Anmeldung von Android über dieselbe Adresse auf. Nach einer Änderung der Umgebung muss der Container mit der aktualisierten Konfiguration neu erstellt werden. Die App übernimmt nur die Bibliotheksdaten, die Steam für den Abruf sichtbar macht. Der Betreiber informiert im Datenschutzhinweis über gespeicherte Steam-Daten und den Speicherort. [Steam-Datenschutzeinstellungen](https://help.steampowered.com/de/faqs/view/588C-C67D-0251-C276) · [Steam-Web-API-Nutzungsbedingungen](https://steamcommunity.com/dev/apiterms)
+
+Der experimentelle PlayStation-Import wird mit `PLAYSTATION_CLIENT_ID` und `PLAYSTATION_CLIENT_SECRET` auf dem Server aktiviert. Benötigt werden die Client-Daten des in der verlinkten Community-Dokumentation beschriebenen PSN-App-Tokenflusses. Beide Werte gehören in die private Serverumgebung. Bei TLS-Terminierung am Reverse-Proxy muss dieser `X-Forwarded-Proto` selbst auf `https` setzen und der einzige öffentliche Einstieg zum Container sein. Setze dort auch `SESSION_COOKIE_SECURE=true`. Der Dialog führt zur Anmeldung bei Sony und zur Abfrage des Sitzungscodes im selben Browser. Den NPSSO-Code nur im Dialog des eigenen Servers eingeben. Der Server verwirft den NPSSO-Code nach dem einmaligen Abruf. Ein kurzlebiger verschlüsselter Zugriffstoken ermöglicht bis zum Ablauf der Vorschau das erstmalige Abrufen einzelner Trophäen. Die öffentliche PSN-Schnittstelle für diesen Import wird von Sony nicht dokumentiert. [PSN-Anmeldefluss](https://psn-api.achievements.app/authentication/authenticating-manually) · [Token-Austausch der Community-Bibliothek](https://github.com/achievements-app/psn-api/blob/main/src/authenticate/exchangeAccessCodeForAuthTokens.ts)
+
+Lokaler PlayStation-Test mit Podman: Die Portweiterleitung kann die Loopback-Adresse des Browsers durch eine interne Adresse ersetzen. Für einen reinen HTTP-Import am Host-Rechner kann der Dienst in Compose einen zusätzlichen Listener bekommen. Den zusätzlichen Host-Port ausschließlich an `127.0.0.1` veröffentlichen. Der bisherige Port bleibt für den regulären Betrieb verfügbar.
+
+```yaml
+    environment:
+      PLAYSTATION_LOCAL_HTTP_PORT: "5001"
+      GUNICORN_CMD_ARGS: "--bind 0.0.0.0:5000 --bind 0.0.0.0:5001"
+    ports:
+      - "7000:5000"
+      - "127.0.0.1:7001:5001"
+```
+
+In diesem Beispiel den Import über `http://127.0.0.1:7001` öffnen. Zugriffe von einem anderen Gerät erfordern weiterhin HTTPS. Die importierte Sammlung ist nach dem Synchronisieren auch in Android sichtbar.
 
 ```dotenv
 SECRET_KEY=hier-den-zufallswert-eintragen

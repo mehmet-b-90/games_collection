@@ -20,12 +20,16 @@ COPY --chown=app:app files /app/files
 
 ENV DATABASE_PATH=/app/data/database.db
 ENV PYTHONUNBUFFERED=1
+ENV GUNICORN_CMD_ARGS="--bind 0.0.0.0:5000"
 
 USER app
+
+# Fail the image build if the copied server cannot import its runtime dependencies.
+RUN python -c "from files.routes import register_blueprints"
 
 EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3).read()"]
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "--access-logfile", "-", "--access-logformat", "%(h)s %(t)s \"%(m)s %(U)s %(H)s\" %(s)s %(b)s", "--error-logfile", "-", "--timeout", "60", "files.app:app"]
+CMD ["gunicorn", "--workers", "1", "--threads", "4", "--access-logfile", "-", "--access-logformat", "%(h)s %(t)s \"%(m)s %(U)s %(H)s\" %(s)s %(b)s", "--error-logfile", "-", "--timeout", "60", "files.app:app"]

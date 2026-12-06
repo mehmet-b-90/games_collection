@@ -115,6 +115,7 @@ private val EditorialColors = lightColorScheme(
             var friendsOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
             var settingsOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
             var steamOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
+            var playStationOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
             // Never retain a previous account's detail view or drafts across a login/server change.
             var tab by rememberSaveable(state.server, state.username) { mutableIntStateOf(0) }
             var filtersOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
@@ -214,9 +215,12 @@ private val EditorialColors = lightColorScheme(
             if (settingsOpen && state.username != null) SettingsDialog(
                 state, model::setTheme, model::setPostersPerRow, model::setShowCoverStatus,
                 model::setTitleInsideCover, model::saveGameDefaults,
-                { serverDialog = true }, { steamOpen = true }, { settingsOpen = false })
+                { serverDialog = true }, { steamOpen = true }, { playStationOpen = true }, { settingsOpen = false })
             if (settingsOpen && steamOpen && state.username != null && state.supportsSteamImport) {
                 SteamDialog(model) { steamOpen = false }
+            }
+            if (settingsOpen && playStationOpen && state.username != null && state.supportsPlayStation) {
+                PlayStationDialog(model) { playStationOpen = false }
             }
             if (serverDialog) Dialog(onDismissRequest = { if (!state.busy) serverDialog = false }) {
                 Surface(shape = RoundedCornerShape(24.dp)) {
@@ -604,7 +608,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
 @Composable private fun SettingsDialog(state: ViewerState, setTheme: (String) -> Unit,
     setPostersPerRow: (Int) -> Unit, setShowCoverStatus: (Boolean) -> Unit, setTitleInsideCover: (Boolean) -> Unit,
     saveDefaults: (GameDefaults) -> Unit,
-    server: () -> Unit, steam: () -> Unit, close: () -> Unit) {
+    server: () -> Unit, steam: () -> Unit, playStation: () -> Unit, close: () -> Unit) {
     var infoOpen by rememberSaveable { mutableStateOf(false) }
     FullScreenDialog("Einstellungen", true, close) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -649,6 +653,11 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             if (state.supportsSteamImport) {
                 OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     ProfileAction("Steam", NativeIcons.Library, !state.busy, onClick = steam)
+                }
+            }
+            if (state.supportsPlayStation) {
+                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    ProfileAction("PlayStation", NativeIcons.Library, !state.busy, onClick = playStation)
                 }
             }
             OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
@@ -843,6 +852,9 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             item {
                 GameCopiesList(draft.ownedCopies, editable,
                     add = { copyIndex = -1 }, edit = { copyIndex = it }, remove = { removingCopy = it })
+            }
+            if (!edit && draft.playStation.any { it.platform in draft.ownedPlatforms }) item {
+                PlayStationGameDetails(draft, playtimeClient)
             }
             if (edit) {
                 item { FormTextField(draft.title, { changeDraft(draft.copy(title = it)) }, label = "Spieletitel", singleLine = false,

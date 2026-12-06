@@ -33,7 +33,9 @@ data class ViewerState(
     val igdbStatus: String = "IGDB-Zugang noch nicht eingerichtet. Einmal mit dem Server verbinden.",
     val queue: List<QueuedWrite> = emptyList(),
     val gameDefaults: GameDefaults = GameDefaults(), val supportsGameDefaults: Boolean = false,
-    val supportsWishlist: Boolean = false, val supportsSteamImport: Boolean = false, val defaultsMessage: String? = null,
+    val supportsWishlist: Boolean = false, val supportsSteamImport: Boolean = false,
+    val supportsPlayStation: Boolean = false, val supportsPlayStationTrophyRefresh: Boolean = false,
+    val defaultsMessage: String? = null,
     val summary: CollectionSummary = CollectionSummary()
 )
 
@@ -53,6 +55,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
     var friends by mutableStateOf(FriendsState())
         private set
     internal var steam by mutableStateOf(SteamImportState())
+        private set
+    internal var playStation by mutableStateOf(PlayStationImportState())
         private set
 
     private var discoveryJob: Job? = null
@@ -156,6 +160,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         val nextOwner = user?.let { "${state.server}|${it.getInt("id")}" }
         if (owner != nextOwner) {
             steam = SteamImportState()
+            playStation = PlayStationImportState()
             closeFriends()
             resetDiscovery()
             val nextOffline = if (nextOwner == null) null else withContext(Dispatchers.IO) { offlineStore.read(nextOwner) }
@@ -177,6 +182,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
         state = state.copy(connected = true, username = user?.text("username"), gameDefaults = defaults,
             supportsWishlist = session.optJSONObject("capabilities")?.optBoolean("wishlist") == true,
             supportsSteamImport = session.optJSONObject("capabilities")?.optBoolean("steam_import") == true,
+            supportsPlayStation = session.optJSONObject("capabilities")?.optBoolean("playstation_import") == true,
+            supportsPlayStationTrophyRefresh = session.optJSONObject("capabilities")?.optBoolean("playstation_trophy_refresh") == true,
             supportsGameDefaults = session.optJSONObject("capabilities")?.optBoolean("game_defaults") == true,
             defaultsMessage = null)
         if (nextOwner != null) preferences.edit { putString("game_defaults:$nextOwner", defaults.json().toString()) }
@@ -189,6 +196,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
 
     private suspend fun resetAccount(preserveDraft: Boolean = false) {
         steam = SteamImportState()
+        playStation = PlayStationImportState()
         closeFriends()
         resetDiscovery()
         withContext(Dispatchers.IO) { igdbStore.write(emptyList()) }
@@ -197,7 +205,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
         sessionVerified = false
         preferences.edit { remove("offline_owner") }
         state = state.copy(queue = emptyList(), gameDefaults = GameDefaults(), supportsGameDefaults = false,
-            supportsSteamImport = false, defaultsMessage = null)
+            supportsSteamImport = false, supportsPlayStation = false, supportsPlayStationTrophyRefresh = false,
+            defaultsMessage = null)
         filterJob?.cancel(); owner = null; editor = EditorState(); searchResults = emptyList()
         filter = CollectionFilter(); sort = GameSort.NEWEST; visibleGames = emptyList()
         if (!preserveDraft) { savedState.remove<String>("editor"); savedState.remove<String>("editor_owner") }
@@ -431,6 +440,91 @@ class CollectionViewModel(application: Application, private val savedState: Save
             throw error
         } catch (_: Exception) {
             steam = steam.copy(error = "Der Import war erfolgreich. Synchronisiere die Sammlung erneut, um die Titel zu sehen.")
+        }
+    }
+
+    private fun playStationAction(importing: Boolean = false, block: suspend (ApiClient) -> Unit) = action {
+        playStation = playStation.copy(error = null)
+        try {
+            block(checkNotNull(coverClient) { "Verbinde dich mit dem Server, um PlayStation zu nutzen." })
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: ApiException) {
+            if (error.status == 401) throw error
+            playStation = if (importing && error.status == 409) PlayStationImportState(error = error.message)
+                else playStation.copy(error = error.message, retryOnly = importing && error.status >= 500)
+        } catch (_: IOException) {
+            playStation = playStation.copy(error = if (importing) "Der Import konnte nicht bestätigt werden. Wiederhole ihn mit derselben Auswahl."
+                else "Der Server ist gerade nicht erreichbar.", retryOnly = importing)
+        } catch (error: IllegalStateException) {
+            playStation = playStation.copy(error = error.message)
+        }
+    }
+
+    internal fun loadPlayStationPreview(code: String) = playStationAction {
+        if (state.queue.isNotEmpty()) synchronize()
+        check(state.queue.isEmpty()) { "Synchronisiere zuerst die ausstehenden Änderungen deiner Sammlung." }
+        playStation = PlayStationImportState(preview = it.playStationPreview(code))
+    }
+
+    internal fun refreshPlayStationTrophies(code: String? = null) = playStationAction {
+        playStation = PlayStationImportState(refreshingTrophies = true, trophyCodeRequired = code != null)
+        val result = try {
+            it.refreshPlayStationTrophies(code)
+        } catch (error: ApiException) {
+            if (error.status != 428) throw error
+            playStation = playStation.copy(trophyCodeRequired = true, message = error.message)
+            return@playStationAction
+        }
+        playStation = PlayStationImportState(refreshingTrophies = true, message = result.message)
+        if (result.matched > 0) {
+            try {
+                loadCollection()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                playStation = playStation.copy(error = "Der Trophäenstand wurde auf dem Server aktualisiert. Lade die Sammlung erneut.")
+            }
+        }
+    }
+
+    internal fun selectPlayStation(id: Int, checked: Boolean) {
+        if (!state.busy && !playStation.retryOnly) {
+            playStation = playStation.copy(selected = if (checked) playStation.selected + id else playStation.selected - id)
+        }
+    }
+
+    internal fun selectAllPlayStation(checked: Boolean) {
+        if (!state.busy && !playStation.retryOnly) {
+            playStation = playStation.copy(selected = if (checked) playStation.preview?.eligible.orEmpty() else emptySet())
+        }
+    }
+
+    internal fun replacePlayStationTime(id: Int, replace: Boolean) {
+        if (!state.busy && !playStation.retryOnly) {
+            playStation = playStation.copy(replace = if (replace) playStation.replace + id else playStation.replace - id)
+        }
+    }
+
+    internal fun cancelPlayStationPreview() {
+        if (state.busy) return
+        val refreshAfterUnknownResult = playStation.retryOnly
+        playStation = PlayStationImportState()
+        if (refreshAfterUnknownResult) refresh()
+    }
+
+    internal fun finishPlayStationImport() = playStationAction(importing = true) {
+        val preview = playStation.preview ?: return@playStationAction
+        if (playStation.selected.isEmpty()) return@playStationAction
+        check(state.queue.isEmpty()) { "Synchronisiere zuerst die ausstehenden Änderungen deiner Sammlung." }
+        val count = it.importPlayStation(preview, playStation.selected, playStation.replacements)
+        playStation = PlayStationImportState(message = if (count == 1) "1 Spiel übernommen." else "$count Spiele übernommen.")
+        try {
+            loadCollection()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            playStation = playStation.copy(error = "Der Import war erfolgreich. Synchronisiere die Sammlung erneut, um die Titel zu sehen.")
         }
     }
     fun logout() = action {

@@ -12,7 +12,8 @@ from ..extensions import db
 from ..models import SteamAccount, SteamLinkAttempt
 from ..steam import (LINK_SECONDS, MAX_LIBRARY_SIZE, TOKEN_PATTERN, SteamError, openid_login_url,
                      public_origin, return_url, steam_display_name, verify_openid)
-from ..steam_import import apply_preview, begin_write, prepare_preview
+from ..import_support import begin_write
+from ..steam_import import apply_preview, prepare_preview
 
 steam_bp = Blueprint('steam', __name__)
 

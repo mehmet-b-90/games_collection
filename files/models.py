@@ -76,11 +76,18 @@ class Game(db.Model):
         IgdbPlaytime, primaryjoin='foreign(Game.igdb_id) == IgdbPlaytime.igdb_id',
         viewonly=True, lazy='joined',
     )
+    playstation = db.relationship('PlayStationGame', lazy='selectin', uselist=False,
+                                  cascade='all, delete-orphan', passive_deletes=True)
 
     def to_dict(self, *, include_playtime=True):
         data = {column.name: getattr(self, column.name) for column in self.__table__.columns}
         if not include_playtime:
             data.pop('playtime_minutes')
+        elif self.playstation:
+            platforms = {copy.platform for copy in self.copies}
+            entries = [item for item in self.playstation.platforms if item['platform'] in platforms]
+            if entries:
+                data['playstation'] = entries
         data['owned_platform'] = ', '.join(item.platform for item in self.owned_platforms)
         data['copies'] = [item.to_dict() for item in self.copies]
         if self.igdb_playtime is not None:
@@ -185,3 +192,29 @@ class SteamGame(db.Model):
     app_id = db.Column(db.Integer, primary_key=True)
     game_id = db.Column(db.Integer, db.ForeignKey('game.id', ondelete='CASCADE'), index=True, nullable=False)
     game = db.relationship(Game)
+
+
+class PlayStationImportPreview(db.Model):
+    token = db.Column(db.String(43), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), index=True, nullable=False)
+    account = db.Column(db.String(20), nullable=False)
+    expires = db.Column(db.Integer, index=True, nullable=False)
+    token_expires = db.Column(db.Integer, nullable=False)
+    access = db.deferred(db.Column(db.LargeBinary, nullable=False))
+    entries = db.Column(db.JSON, nullable=False)
+    applied = db.Column(db.JSON)
+
+
+class PlayStationGame(db.Model):
+    game_id = db.Column(db.Integer, db.ForeignKey('game.id', ondelete='CASCADE'), primary_key=True)
+    account = db.Column(db.String(20), nullable=False)
+    sources = db.Column(db.JSON, nullable=False)
+    platforms = db.Column(db.JSON, nullable=False)
+    trophy_details = db.deferred(db.Column(db.JSON, nullable=False, default=dict))
+
+
+class PlayStationTrophyAccess(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)
+    account = db.Column(db.String(20), nullable=False)
+    expires = db.Column(db.Integer, nullable=False, index=True)
+    access = db.deferred(db.Column(db.LargeBinary, nullable=False))

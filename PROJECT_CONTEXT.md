@@ -1,5 +1,49 @@
 # Games Collection – Projektkontext
 
+## Abgrenzung des PlayStation-Abschnitts im Web – umgesetzt am 05.12.2026
+
+Nach Freigabe des Mockups markiert der Spieleditor den PlayStation-Abschnitt oberhalb und unterhalb mit je einer feinen Trennlinie. Ein Pokalsymbol in der Akzentfarbe des jeweiligen Designs steht links neben „PlayStation“. Bei Spielen ohne sichtbare PlayStation-Daten erscheinen Abschnitt und Trennlinien gemeinsam nicht. Der PWA-Cache steht auf v35.
+
+Firefox prüfte Cinematic Dark und Editorial Shelf bei 320, 390 und 1.366 px im tatsächlichen Spieleditor mit Testdaten. Die Desktopansicht in Cinematic Dark und die Mobilansicht in Editorial Shelf wurden visuell geprüft. Alle 88 Backendtests im lokalen Image bestanden. Auf Port 7001 läuft Image `a9c222e1fddb` mit erfolgreichem Healthcheck. [Serverprüfung](SERVER_REVIEW.md).
+
+## Separate Aktualisierung der PlayStation-Trophäen – lokal umgesetzt am 05.12.2026
+
+Auf Wunsch des Betreibers gibt es neben dem Bibliotheksimport eine eigene Aktion „Trophäen aktualisieren“. Sie gleicht PSN-Trophäensätze mit vorhandenen PS4- und PS5-Exemplaren ab, einschließlich physischer Exemplare. Bereits zugeordnete Trophäensätze werden über die PSN-Kennung aktualisiert, neue Sätze nur bei eindeutiger Übereinstimmung von Titel und Plattform. Eine Zuordnung zu einem anderen PSN-Konto wird bewahrt. Persönliche Spielzeit, PSN-Spielzeit, Besitz, Status und Spielversion werden durch die Trophäenaktion nicht geändert. Geänderte Trophäensätze erhalten bei Bedarf neu geladene Einzeltrophäen.
+
+Web und native Android-App verwenden einen separaten, CSRF-geschützten API-Aufruf. Die Aktion verwendet einen kurzlebigen PSN-Zugang weiter und fragt bei dessen Ablauf den Sitzungscode an. Dafür kommt eine additive Tabelle für den verschlüsselten Zugang hinzu. Der erneute Abgleich überspringt Titel, die sich während des Abrufs geändert haben. Eine ältere Importvorschau kann einen neueren Trophäenstand nicht überschreiben.
+
+88 Backendtests im neuen Image, Web-Prüfungen mit simulierten PSN-Daten in beiden Designs bei 320, 390 und 1.366 px, 51 Android-JVM-Tests, Release-Lint und v2-Signatur erfolgreich. Die lokale Compose-Aktualisierung verwendet Image `2943038f4719`. Die vorhandene SQLite-Datenbank wurde vorher konsistent gesichert und nach dem Start geprüft. Ein Live-Abgleich durch den Betreiber und die Android-Sichtprüfung auf einem Gerät stehen aus. [Serverprüfung](SERVER_REVIEW.md) · [Android-Prüfung](ANDROID_REVIEW.md).
+
+## Live-Abruf der PlayStation-Kaufbibliothek – HTTP-400-Korrektur vom 05.12.2026
+
+Der erste Live-Import erreichte nach dem Anmeldevorgang den PlayStation-Abruf. Die Provider-Fehler-ID wurde mit HTTP 400 im lokalen Container-Log korreliert. Ein Vergleich mit einem synthetischen Token bestätigte, dass der GraphQL-Endpunkt die Kaufbibliotheksanfrage ohne erforderlichen Preflight-Header bereits vor der Autorisierung ablehnte. Mit dem Header erreichte sie die Authentifizierung und wurde wegen des ungültigen Test-Tokens erwartungsgemäß mit HTTP 403 abgewiesen.
+
+Der Client setzt den Header für die Kaufbibliothek, verwendet beim optionalen Profilabruf die bestätigte numerische Konto-ID und nennt bei technischen Fehlern künftig den betroffenen Abrufschritt. Alle 86 Backendtests bestanden. Das Image `3a61d1683c4d` läuft im lokalen Compose-Dienst mit erfolgreichem Healthcheck und freigegebenem Import auf Port 7001. Der erneute persönliche PSN-Abruf lieferte HTTP 200 und 57 Einträge in der Vorschau. Die Übernahme in die Sammlung erfolgt erst nach Auswahl und Bestätigung. [Serverprüfung](SERVER_REVIEW.md).
+
+## Lokaler PlayStation-Menüpunkt – eingerichtet am 05.12.2026
+
+Im lokalen Compose-Dienst fehlten nach der Wiederherstellung die beiden PSN-Clientwerte. Sie wurden aus der geprüften Community-Implementierung ausschließlich in der privaten Serverumgebung hinterlegt. Der Dienst verwendet einen zusätzlichen Gunicorn-Listener auf Containerport 5001, veröffentlicht nur als `127.0.0.1:7001`. Podman ersetzt die Quelladresse des Hostzugriffs durch eine Bridge-Adresse. Für den lokalen Import prüft der Server daher den tatsächlichen Listener-Port und den Loopback-Hostnamen. Port 7000 bleibt regulär erreichbar.
+
+Der isolierte Browser-HTTP-Test mit einem angemeldeten Testkonto bestätigte den Menüpunkt auf dem zusätzlichen Listener. Ein abweichender Host-Header am normalen Port gab den Import nicht frei. Das zur Einrichtung eingesetzte Image `0c926b80f113` meldete einen erfolgreichen Healthcheck und gab den Import auf Port 7001 frei. Alle 85 Backendtests bestanden. Der erste persönliche PSN-Abruf erfolgte nach der Einrichtung und führte zur oben dokumentierten HTTP-400-Korrektur. [Lokale Konfiguration](README.md#2-konfiguration-anlegen).
+
+## Neustartschleife des lokalen PlayStation-Containers – behoben am 05.12.2026
+
+Im lokalen Compose-Ordner war der Inhalt von `files/` mit dem PlayStation-Worktree identisch, aber die kopierte `requirements.txt` enthielt kein `cryptography`. Das fehlerhafte Image `fe96fcc452a4` brach beim Import des PlayStation-Blueprints mit `ModuleNotFoundError` ab. Der Dockerfile prüft jetzt bereits während des Builds den Import der Server-Blueprints.
+
+Der lokale Buildordner erhielt die aktuelle Abhängigkeitsliste, den aktualisierten Dockerfile und `.dockerignore`. Vor dem Neustart wurde die bestehende Datenbank per SQLite-Backup-API gesichert und die Sicherung geprüft. Compose läuft lokal mit Image `e3dbf415cff9` am bisherigen Port 7000. Im neuen Image bestanden 84 Backendtests. Healthcheck, Anmeldeseite und SQLite-Integrität wurden am wiederhergestellten Dienst bestätigt. Die Bestandszahlen blieben bei einem Konto, zehn Spielen und zwölf Exemplaren. Die PlayStation-Funktion ist in dieser Containerkonfiguration ohne die beiden PSN-Clientwerte deaktiviert. Details in der [Serverprüfung](SERVER_REVIEW.md).
+
+## PlayStation-Import – lokal umgesetzt am 05.12.2026
+
+`feature/ps-import` zweigt im eigenen Worktree vom committeten Steam-Import ab. Der gemeinsame Stand ermöglicht später Prüfungen beider Importe am selben Sammlungstitel. Vor dem Steam-Commit bestanden erneut 77 Backendtests mit temporären Datenbanken, die JavaScript-Syntaxprüfung und `git diff --cached --check`. Der auf `main` vorhandene lokale Arbeitsstand ist separat.
+
+Der klickbare Entwurf zeigt die Auswahl der digitalen Bibliothek, das Ergänzen eines PS5-Exemplars bei einem vorhandenen Steam-Titel und die Aktualisierung von Trophäen für ein vorhandenes physisches PS4-Exemplar. Unterschiedliche vorhandene und importierte Spielzeiten stehen nebeneinander. „Vorhandene Zeit behalten“ ist vorausgewählt, Überschreiben erfordert die Auswahl pro Titel. Eine fehlende PSN-Zeit wird als fehlend angezeigt. Firefox prüfte Auswahl, Abbruch, Behalten und Überschreiben sowie die plattformabhängige Trophäenanzeige in beiden Designs bei 320, 390 und 736 px mit Beispieldaten.
+
+Der Betreiber hat den Entwurf und Trophäenfortschritt als Fortschrittsanzeige freigegeben. Web und Android nutzen dieselbe API. Der bestätigte Import fügt digitale PS4-/PS5-Exemplare aus aktiven Store-Berechtigungen hinzu und kann Trophäen zu physischen Exemplaren ergänzen. Ein bereits vorhandener IGDB-Titel wird beim eindeutigen Abgleich verwendet, auch bei einem vorhandenen Steam-Exemplar. Fehlende Zuordnungen sind in der Vorschau sichtbar. Spielzeiten eindeutig zugeordneter PSN-Versionen werden je Titel zusammengezählt und beim Import zusätzlich je Plattform aufgeführt. Eine abweichende eigene Spielzeit bleibt ohne ausdrückliche Auswahl erhalten. Ein festgestellter Spielstart kann „Nicht gespielt“ auf „Gespielt“ setzen. „Abgebrochen“ bleibt erhalten.
+
+PlayStation-Trophäen, Fortschritt und Plattform-Spielzeit gehören zur eigenen Sammlung. Der Server gleicht Trophäensätze über eindeutigen Titel und Plattform ab. Einzelne Trophäen werden beim ersten Öffnen abgerufen und danach gespeichert. Bei fehlender eindeutiger Zuordnung bleibt der Satz aus. SQLite ergänzt zwei Tabellen im bestehenden transaktionalen Startpfad. Konfiguration und PSN-Anmeldung stehen im [README](README.md). [PSN-Spielhistorie](https://psn-api.achievements.app/api-docs/users#getuserplayedgames), [PSN-Trophäenfortschritt](https://psn-api.achievements.app/api-docs/data-models/trophy-title).
+
+84 Backendtests bestanden. Firefox prüfte den Import in beiden Designs bei 320, 390 und 1.366 px mit simuliertem PSN. IGDB ordnete drei öffentliche Beispieltitel live zu. Gunicorn-Start, Healthcheck und SQLite-Integrität wurden lokal bestätigt. Der Live-Abruf mit einem eigenen PSN-Konto, eine Android-Sichtprüfung auf dem Gerät und die Bereitstellung stehen aus. Details in [Serverprüfung](SERVER_REVIEW.md) und [Android-Prüfung](ANDROID_REVIEW.md).
+
 ## Steam-Kontoverknüpfung und Import – 05.12.2026
 
 Der Betreiber hat den klickbaren Entwurf für Web und Android freigegeben und ausdrücklich die Übernahme in die vorhandene eigene Spielzeit festgelegt. `feature/steam-import` basiert auf dem eingecheckten Stand von `main` und liegt in einem eigenen Arbeitsbaum. Der bereits vorhandene lokale Arbeitsstand auf `main` ist davon unabhängig.

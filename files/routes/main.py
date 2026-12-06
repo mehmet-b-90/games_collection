@@ -8,6 +8,7 @@ from ..extensions import db
 from ..igdb import IGDB_GAME_TYPES
 from ..game_defaults import get_defaults
 from ..models import Game, SteamAccount
+from ..playstation import enabled as playstation_enabled, secure_connection
 from ..database import log_exception
 from .admin import playtime_import_available
 
@@ -56,4 +57,5 @@ def index():
         offer_playtime_import=current_user.is_admin and playtime_import_available(),
         steam_account=db.session.get(SteamAccount, current_user.id),
         open_steam_settings=request.args.get('steam') == '1',
+        offer_playstation=playstation_enabled() and secure_connection(),
     )

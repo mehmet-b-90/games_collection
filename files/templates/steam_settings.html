@@ -7,7 +7,7 @@
         {% endfor %}
         <p class="steam-message" data-steam-status role="status" hidden></p>
     </div>
-    <div class="steam-actions">
+    <div class="library-actions">
         {% if config.STEAM_WEB_API_KEY %}
         <form method="post" action="{{ url_for('steam.connect') }}" data-steam-connect{% if steam_account %} hidden{% endif %}>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

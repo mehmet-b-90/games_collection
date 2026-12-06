@@ -2,22 +2,16 @@
 from secrets import token_urlsafe
 from time import time
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 
 from .extensions import db
+from .import_support import begin_write
 from .models import Game, SteamAccount, SteamGame, SteamImportPreview
 from .ownership import set_copies
 from .steam import PREVIEW_SECONDS, SteamError, fetch_library, find_igdb_games
 from .validation import MAX_COPIES
 
 STEAM_COPY = {'platform': 'Steam', 'format': 'Digital', 'edition': ''}
-
-
-def begin_write():
-    # Release the session's earlier read snapshot, then serialize preview and
-    # collection writes across both clients and all server workers.
-    db.session.rollback()
-    db.session.execute(text('BEGIN IMMEDIATE'))
 
 
 def _has_steam_copy(game):

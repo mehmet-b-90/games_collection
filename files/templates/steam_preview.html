@@ -1,11 +1,11 @@
 <div class="modal" id="steamImportModal" tabindex="-1" aria-labelledby="steamImportTitle">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable steam-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable library-dialog">
         <div class="modal-content app-modal">
             <div class="modal-header">
                 <div><p class="steam-path">Einstellungen › Konto › Steam</p><h2 class="modal-title" id="steamImportTitle">Steam-Bibliothek importieren</h2></div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Vorschau schließen"></button>
             </div>
-            <div class="modal-body steam-preview-body">
+            <div class="modal-body library-preview-body">
                 <div class="steam-identity"><span class="steam-mark" aria-hidden="true">▤</span>
                     <div><strong data-steam-name>{{ steam_account.display_name if steam_account else 'Steam' }}</strong><small>Steam verbunden</small></div>
                 </div>
@@ -13,9 +13,9 @@
                 <p class="steam-message" role="status" data-preview-message>Steam-Bibliothek wird geladen …</p>
                 <button type="button" class="secondary-action" data-preview-reload hidden>Bibliothek neu laden</button>
                 <div data-preview-results hidden>
-                    <div class="steam-bulk">
+                    <div class="library-bulk">
                         <span data-preview-total></span>
-                        <div class="steam-actions">
+                        <div class="library-actions">
                             <button type="button" class="secondary-action" data-preview-all>Alle auswählen</button>
                             <button type="button" class="secondary-action" data-preview-none>Alle abwählen</button>
                         </div>
@@ -24,9 +24,9 @@
                     <ul class="steam-list" aria-label="Spiele für den Import"></ul>
                 </div>
             </div>
-            <div class="modal-footer steam-footer">
+            <div class="modal-footer library-footer">
                 <span data-preview-count role="status"></span>
-                <div class="steam-actions">
+                <div class="library-actions">
                     <button type="button" class="secondary-action" data-bs-dismiss="modal" data-preview-cancel>Abbrechen</button>
                     <button type="button" class="primary-action" data-preview-import disabled>Importieren</button>
                 </div>

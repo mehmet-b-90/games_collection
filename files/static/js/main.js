@@ -6,6 +6,7 @@ import {deleteOwnAccount, initializeCoverTitlePosition, initializeSettingsTabs, 
 import {openAdminModal} from './admin.js';
 import {initializePwa} from './pwa.js';
 import {initializeSteamImport} from './steam-import.js';
+import {initializePlayStationImport} from './playstation.js';
 
 Object.assign(window, {
     resetFilters, setQuickFilter, resetForm, openGameDetails, saveGame, deleteGame,
@@ -21,6 +22,7 @@ initializeThemePicker();
 initializeSettingsTabs();
 initializePwa();
 initializeSteamImport();
+initializePlayStationImport();
 
 import {initializeDiscovery} from './discover.js';
 initializeDiscovery();

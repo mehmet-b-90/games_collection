@@ -427,19 +427,19 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 
 .steam-settings { display: grid; gap: 10px; padding-block: 14px; border-block: 1px solid var(--border); }
 .steam-settings h3 { margin: 0 0 3px; font-size: 1rem; }
-.steam-settings p, .steam-preview-body p { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
-.steam-settings .steam-message, .steam-preview-body .steam-message { margin-top: 6px; color: var(--text); }
+.steam-settings p, .library-preview-body p { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.steam-settings .steam-message, .library-preview-body .steam-message { margin-top: 6px; color: var(--text); }
 .steam-message.is-error { color: var(--danger); }
-.steam-settings .steam-message.is-error, .steam-preview-body .steam-message.is-error { color: var(--danger); }
-.steam-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.steam-dialog { max-width: 650px; }
-.steam-dialog .modal-header, .steam-dialog .modal-footer { padding-block: 14px; }
+.steam-settings .steam-message.is-error, .library-preview-body .steam-message.is-error { color: var(--danger); }
+.library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.library-dialog { max-width: 650px; }
+.library-dialog .modal-header, .library-dialog .modal-footer { padding-block: 14px; }
 .steam-path { margin: 0; color: var(--text-muted); font-size: .78rem; }
-.steam-preview-body { display: grid; gap: 12px; }
+.library-preview-body { display: grid; gap: 12px; }
 .steam-identity { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
 .steam-identity small { display: block; color: var(--text-muted); }
 .steam-mark { display: grid; place-items: center; flex: 0 0 40px; height: 40px; border-radius: 11px; background: var(--accent-soft); color: var(--accent-strong); font-size: 1.2rem; }
-.steam-bulk { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; color: var(--text-muted); }
+.library-bulk { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; color: var(--text-muted); }
 .steam-list-head { display: flex; justify-content: space-between; padding: 0 10px 6px 38px; color: var(--text-muted); font-size: .8rem; }
 .steam-list { display: grid; gap: 5px; list-style: none; margin: 0; padding: 0; }
 .steam-list label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); cursor: pointer; }
@@ -449,9 +449,45 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 .steam-list strong, .steam-list small { display: block; overflow-wrap: anywhere; }
 .steam-list small, .steam-time del { color: var(--text-muted); }
 .steam-time { text-align: end; font-size: .8rem; font-variant-numeric: tabular-nums; }
-.steam-footer { justify-content: space-between; gap: 8px; }
-.steam-footer .steam-actions { margin-inline-start: auto; }
-.steam-dialog button:disabled { opacity: .63; cursor: default; transform: none; box-shadow: none; }
+.library-footer { justify-content: space-between; gap: 8px; }
+.library-footer .library-actions { margin-inline-start: auto; }
+.library-dialog button:disabled { opacity: .63; cursor: default; transform: none; box-shadow: none; }
+.ps-login, .ps-login label { display: grid; gap: 8px; }
+.ps-login a, .ps-trophies summary { color: var(--accent-strong); }
+.ps-login input, .ps-conflict select { width: 100%; }
+.library-preview-body .ps-message { color: var(--text); }
+.library-preview-body .ps-message.is-error { color: var(--danger); }
+.ps-import-list, .ps-trophy-list { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.ps-import-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: 8px; align-items: start;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-raised); }
+.ps-import-list li:has(input:checked) { border-color: var(--accent); }
+.ps-import-list .ps-pick { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; margin: 0; }
+.ps-pick input { flex: none; width: 17px; height: 17px; margin-top: 3px; accent-color: var(--accent); }
+.ps-pick strong, .ps-pick small { display: block; overflow-wrap: anywhere; }
+.ps-pick small, .ps-trophies small { color: var(--text-muted); }
+.ps-conflict { display: grid; gap: 3px; margin-top: 6px; }
+.ps-game-section {
+    display: grid;
+    gap: 6px;
+    margin-block: 12px;
+    padding-block: 10px 12px;
+    border-block: 1px solid color-mix(in srgb, var(--border), var(--text-muted) 26%);
+}
+.ps-game-section h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1rem; }
+.ps-section-icon { flex: none; color: var(--accent-strong); }
+.ps-game-section:not([hidden]) + .editor-grid { margin-top: 12px; }
+.ps-platform { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.ps-platform + .ps-platform { margin-top: 8px; }
+.ps-platform p { margin: 0; }
+.ps-progress { width: 100%; accent-color: var(--accent); }
+.ps-ranks { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.ps-trophies summary { cursor: pointer; }
+.ps-trophy-list { margin-top: 8px; }
+.ps-trophy-list li { padding: 5px 0; border-top: 1px solid var(--border); }
+@media (max-width: 550px) {
+    .ps-import-list li { grid-template-columns: minmax(0, 1fr); }
+    .ps-import-list .ps-import-time { margin-inline-start: 25px; }
+}
 .steam-browser { display: grid; place-items: center; min-height: 100dvh; padding: 16px; }
 .steam-browser-panel { width: min(100%, 480px); display: grid; gap: 14px; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
 .steam-browser-panel :is(h1, p) { margin: 0; }
@@ -463,7 +499,7 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
     .steam-list label { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
     .steam-list input { margin-top: 3px; }
     .steam-time { grid-column: 2; text-align: start; }
-    .steam-dialog .steam-actions button { padding-inline: 10px; font-size: .84rem; }
+    .library-dialog .library-actions button { padding-inline: 10px; font-size: .84rem; }
 }
 @media (max-width: 575px) {
     .settings-tabs { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.4fr) repeat(3, minmax(0, .7fr)); padding: 12px 10px; gap: 2px; }

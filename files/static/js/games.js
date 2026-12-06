@@ -1,6 +1,7 @@
 import {gameCopies, setCopies, getCopies, hasCopyDraft, initializeCopies} from './copies.js';
 import {applyGameDefaults} from './game-defaults.js';
 import {apiFetch, responseJson} from './api.js';
+import {renderPlayStation} from './playstation.js';
 
 const set = (id, value = '') => { document.getElementById(id).value = value; };
 
@@ -159,6 +160,7 @@ export function resetForm() {
     applyGameDefaults();
     resetPlaytime();
     refreshIgdbPlaytime();
+    renderPlayStation();
     resetCover();
     ['gameId', 'gameVersion', 'igdbIdInput', 'igdbUrlInput', 'releaseInput', 'devInput', 'pubInput', 'engineInput', 'platformsInput', 'ageRatingInput']
         .forEach(id => set(id));
@@ -176,6 +178,7 @@ export function openGameDetails(game) {
     set('statusSelect', game.status || 'Nicht gespielt');
     set('ratingInput', game.rating ?? '');
     resetPlaytime(game.playtime_minutes ?? null);
+    renderPlayStation(game);
     refreshIgdbPlaytime(game.igdb_id, game.igdb_playtime);
     resetCover(game);
     set('releaseInput', game.release_date || ''); set('devInput', game.developer || '');

@@ -54,6 +54,9 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
         .callTimeout(40, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).build()
+    private val playStationReadClient by lazy {
+        client.newBuilder().readTimeout(50, TimeUnit.SECONDS).callTimeout(55, TimeUnit.SECONDS).build()
+    }
     private var csrf = ""
     private var idempotentWrites = false
 
@@ -143,6 +146,33 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
     suspend fun saveGameDefaults(values: GameDefaults): GameDefaults = GameDefaults.fromJson(
         JSONObject(request("PUT", "/api/account/game-defaults", values.json())))
     suspend fun collection(): JSONObject = JSONObject(request("GET", "/api/games"))
+    private fun requirePlayStationTransport() {
+        check(base.isHttps || base.host in setOf("localhost", "127.0.0.1", "::1")) {
+            "Für PlayStation ist HTTPS erforderlich."
+        }
+    }
+
+    internal suspend fun playStationPreview(code: String): PlayStationPreview {
+        requirePlayStationTransport()
+        return PlayStationPreview.parse(JSONObject(request("POST", "/api/playstation/preview", JSONObject().put("npsso", code))))
+    }
+
+    internal suspend fun refreshPlayStationTrophies(code: String?): PlayStationTrophyRefresh {
+        requirePlayStationTransport()
+        val body = JSONObject()
+        code?.let { body.put("npsso", it) }
+        return PlayStationTrophyRefresh.parse(JSONObject(request("POST", "/api/playstation/trophies/refresh", body)))
+    }
+
+    internal suspend fun importPlayStation(preview: PlayStationPreview, selected: Set<Int>, replace: Set<Int>): Int =
+        JSONObject(request("POST", "/api/playstation/import", JSONObject().put("preview_id", preview.id)
+            .put("selected", JSONArray(selected.sorted())).put("replace", JSONArray(replace.sorted())))).getInt("imported")
+
+    internal suspend fun playStationTrophies(gameId: Int, platform: String, id: String): List<PlayStationTrophy> {
+        check(platform in setOf("PS4", "PS5") && id.matches(Regex("NPWR[0-9]{5,8}_[0-9]{2}")))
+        return JSONObject(request("GET", "/api/playstation/games/$gameId/trophies/$platform/$id"))
+            .getJSONArray("trophies").objects().map(PlayStationTrophy::parse)
+    }
     suspend fun igdbPlaytime(id: Int): IgdbDurations =
         IgdbDurations.fromJson(JSONObject(request("GET", "/api/igdb/playtime/$id")))
 
@@ -169,10 +199,14 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
         JSONObject().put("query", query).put("release_year", year.ifEmpty { null } ?: JSONObject.NULL))).objects().map(Game::fromIgdb)
 
     private suspend fun readResponse(request: Request): HttpResult {
+        val transport = when (request.url.encodedPath) {
+            "/api/playstation/preview", "/api/playstation/trophies/refresh" -> playStationReadClient
+            else -> client
+        }
         var retries = 0
         while (true) {
             try {
-                return client.newCall(request).readBody()
+                return transport.newCall(request).readBody()
             } catch (error: IOException) {
                 // A brief network transition or closed pooled socket must not immediately
                 // strand the collection offline. Never replay writes or TLS failures.

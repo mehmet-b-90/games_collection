@@ -12,6 +12,7 @@ from ..igdb import IGDB_GAME_TYPES, get_igdb_token, get_preferred_age_rating, lo
 from ..igdb_playtime import game_time_to_beat
 from ..models import Game, GameCover
 from ..ownership import legacy_copies, set_copies
+from ..playstation import title_key
 from ..popscore import IGDB_GAME_FIELDS, PopScoreError, popular_games
 from ..validation import validate_game_payload, validate_integer, validate_playtime_status
 from .friends import pair_with
@@ -210,6 +211,9 @@ def manage_game(game_id):
             return api_error(str(error), 409)
     if 'custom_cover' in game_data:
         set_custom_cover(game, game_data.pop('custom_cover'))
+    if (game.playstation is not None and 'igdb_id' in game_data and game_data['igdb_id'] != game.igdb_id
+            and (game.igdb_id is not None or title_key(game_data.get('title', game.title)) != title_key(game.title))):
+        game.playstation = None
     for key, value in game_data.items():
         setattr(game, key, value)
     if copies is not None:

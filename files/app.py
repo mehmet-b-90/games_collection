@@ -18,8 +18,10 @@ def create_app():
     def allow_cover_payload():
         if request.endpoint in {'games.add_game', 'games.manage_game'} and request.method in {'POST', 'PUT'}:
             request.max_content_length = MAX_GAME_REQUEST_KIB * 1024
-        if request.endpoint == 'steam.apply_import':
+        if request.endpoint in {'steam.apply_import', 'playstation.apply_import'}:
             request.max_content_length = 256 * 1024
+        if request.endpoint in {'playstation.preview', 'playstation.update_trophies'}:
+            request.max_content_length = 1024
 
     csrf.init_app(application)
     login_manager.init_app(application)

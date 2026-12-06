@@ -304,6 +304,15 @@
                             <p id="igdbPlaytimeMessage" hidden></p>
                         </section>
                     </div>
+                    <section class="ps-game-section" id="playstationGame" aria-labelledby="playstationGameTitle" hidden>
+                        <h3 id="playstationGameTitle">
+                            <svg class="ps-section-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="M7 3h10v7a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 4v5m-4 1h8"/>
+                            </svg>
+                            PlayStation
+                        </h3>
+                        <div id="playstationGameData"></div>
+                    </section>
                     <div class="editor-grid">
                         <div class="editor-primary-fields">
                             <label>Status<select id="statusSelect"><option>Nicht gespielt</option><option>Gespielt</option><option>Abgebrochen</option></select></label>
@@ -385,6 +394,12 @@
                 <label>Neues Passwort bestätigen<input type="password" id="accountNewPasswordConfirm" minlength="8" autocomplete="new-password"></label>
 </div>
                 {% if config.STEAM_WEB_API_KEY or steam_account %}{% include 'steam_settings.html' %}{% endif %}
+                {% if offer_playstation %}
+                    <div class="steam-settings"><h3>PlayStation</h3><div class="library-actions">
+                        <button type="button" id="openPlayStationImport" class="secondary-action">PlayStation-Bibliothek öffnen</button>
+                        <button type="button" id="refreshPlayStationTrophies" class="secondary-action">Trophäen aktualisieren</button>
+                    </div></div>
+                {% endif %}
                 <button type="button" class="secondary-action account-logout-action" onclick="document.getElementById('logoutForm').requestSubmit()">↪ Abmelden</button>
                 <div class="danger-zone"><div><strong>Konto löschen</strong><small>Löscht dein Konto und deine gesamte Sammlung dauerhaft.</small></div><button type="button" class="danger-action" onclick="deleteOwnAccount()">Konto löschen</button></div>
 </section>
@@ -419,6 +434,7 @@
     </div>
 
     {% if config.STEAM_WEB_API_KEY %}{% include 'steam_preview.html' %}{% endif %}
+    {% if offer_playstation %}{% include 'playstation_preview.html' %}{% endif %}
     {% if current_user.is_admin %}
     <div class="modal fade" id="adminModal" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content app-modal">
