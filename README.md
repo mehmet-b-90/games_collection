@@ -28,13 +28,11 @@ Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
 - **Profilbild personalisieren** · Unter **Einstellungen → Konto → Profilbild** einen von sechs Gaming-Avataren oder ein eigenes JPEG-, PNG- oder WebP-Bild wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch in Android und ist für bestätigte Freunde sichtbar.
 - **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Die Serververwaltung für Admin-Konten zeigt registrierte Konten, Spiele, Exemplare und Wunschlisteneinträge. Dort lassen sich Benutzer verwalten und konsistente SQLite-Backups exportieren.
 
-Die gemeinsame Versionsnummer von Server/Web und Android steht in [files/VERSION](files/VERSION). Beide Builds übernehmen sie automatisch. Unter **Einstellungen → Info** steht die Version des laufenden Webservers. Nach einer Versionsänderung das Serverimage neu bauen und den Container mit diesem Image neu erstellen. Vor einem Update auf die Exemplarverwaltung den [datenerhaltenden Migrationsweg](docs/EXEMPLARE.md) beachten.
-
-Bereits gespeicherte IGDB-Spielzeiten stehen in der Sammlung weiterhin zur Verfügung.
+Die gemeinsame Versionsnummer von Server/Web und Android steht in [files/VERSION](files/VERSION). Beide Builds übernehmen sie automatisch. Unter **Einstellungen → Info** steht die Version des laufenden Webservers.
 
 ## Server mit Docker einrichten
 
-Du brauchst **Docker mit Docker Compose**, einen Host mit **AMD64 oder ARM64**, einen freien Host-Port **7000** (Compose-Standard) und für die IGDB-Spielesuche und **Entdecken** Zugangsdaten einer Twitch-Anwendung.
+Du brauchst **Docker** oder **Podman**, einen Host mit **AMD64 oder ARM64**, einen freien Host-Port **7000** (Compose-Standard) und für die IGDB-Spielesuche und **Entdecken** Zugangsdaten einer Twitch-Anwendung.
 
 ### 1. Twitch-Anwendung für IGDB registrieren
 
@@ -52,31 +50,11 @@ openssl rand -hex 32
 
 Öffne `.env` und trage die erzeugte Zeichenfolge als `SECRET_KEY` ein. Sie dient der Anwendung zum Signieren von Sitzungen und CSRF-Tokens. Trage die Twitch-Zugangsdaten in `TWITCH_CLIENT_ID` und `TWITCH_CLIENT_SECRET` ein. Halte `.env` privat.
 
-Optional kannst du den [Steam-Web-API-Schlüssel für deine Server-Domain](https://steamcommunity.com/dev/apikey) als `STEAM_WEB_API_KEY` hinterlegen. Hinter einem HTTPS-Reverse-Proxy setze `STEAM_PUBLIC_URL` auf die externe Adresse, zum Beispiel `https://spiele.example.org`. Rufe die Weboberfläche und die Browser-Anmeldung von Android über dieselbe Adresse auf. Nach einer Änderung der Umgebung muss der Container mit der aktualisierten Konfiguration neu erstellt werden. Die App übernimmt nur die Bibliotheksdaten, die Steam für den Abruf sichtbar macht. Der Betreiber informiert im Datenschutzhinweis über gespeicherte Steam-Daten und den Speicherort. [Steam-Datenschutzeinstellungen](https://help.steampowered.com/de/faqs/view/588C-C67D-0251-C276) · [Steam-Web-API-Nutzungsbedingungen](https://steamcommunity.com/dev/apiterms)
+Optional kannst du den [Steam-Web-API-Schlüssel für deine Server-Domain](https://steamcommunity.com/dev/apikey) als `STEAM_WEB_API_KEY` hinterlegen. Hinter einem HTTPS-Reverse-Proxy setze `STEAM_PUBLIC_URL` auf die externe Adresse, zum Beispiel `https://spiele.example.org`. Rufe die Weboberfläche und die Browser-Anmeldung von Android über dieselbe Adresse auf. Nach einer Änderung der Umgebung muss der Container mit der aktualisierten Konfiguration neu erstellt werden. Games Collection übernimmt nur die Bibliotheksdaten, die Steam für den Abruf sichtbar macht. Der Betreiber informiert im Datenschutzhinweis über gespeicherte Steam-Daten und den Speicherort. [Steam-Datenschutzeinstellungen](https://help.steampowered.com/de/faqs/view/588C-C67D-0251-C276) · [Steam-Web-API-Nutzungsbedingungen](https://steamcommunity.com/dev/apiterms)
 
-Der experimentelle PlayStation-Import wird mit `PLAYSTATION_CLIENT_ID` und `PLAYSTATION_CLIENT_SECRET` auf dem Server aktiviert. Benötigt werden die Client-Daten des in der verlinkten Community-Dokumentation beschriebenen PSN-App-Tokenflusses. Beide Werte gehören in die private Serverumgebung. Bei TLS-Terminierung am Reverse-Proxy muss dieser `X-Forwarded-Proto` selbst auf `https` setzen und der einzige öffentliche Einstieg zum Container sein. Setze dort auch `SESSION_COOKIE_SECURE=true`. Der Dialog führt zur Anmeldung bei Sony und zur Abfrage des Sitzungscodes im selben Browser. Den NPSSO-Code nur im Dialog des eigenen Servers eingeben. Der Server verwirft den NPSSO-Code nach dem einmaligen Abruf. Ein kurzlebiger verschlüsselter Zugriffstoken ermöglicht bis zum Ablauf der Vorschau das erstmalige Abrufen einzelner Trophäen. Die öffentliche PSN-Schnittstelle für diesen Import wird von Sony nicht dokumentiert. [PSN-Anmeldefluss](https://psn-api.achievements.app/authentication/authenticating-manually) · [Token-Austausch der Community-Bibliothek](https://github.com/achievements-app/psn-api/blob/main/src/authenticate/exchangeAccessCodeForAuthTokens.ts)
+Optional kannst du den PlayStation-Import mit `PLAYSTATION_CLIENT_ID` und `PLAYSTATION_CLIENT_SECRET` auf dem Server aktivieren. Benötigt werden die Client-Daten des in der verlinkten Community-Dokumentation beschriebenen PSN-App-Tokenflusses. Beide Werte gehören in die private Serverumgebung. Bei TLS-Terminierung am Reverse-Proxy muss dieser `X-Forwarded-Proto` selbst auf `https` setzen und der einzige öffentliche Einstieg zum Container sein. Setze dort auch `SESSION_COOKIE_SECURE=true`. Der Dialog führt zur Anmeldung bei Sony und zur Abfrage des Sitzungscodes im selben Browser. Den NPSSO-Code nur im Dialog des eigenen Servers eingeben. Der Server verwirft den NPSSO-Code nach dem einmaligen Abruf. Ein kurzlebiger verschlüsselter Zugriffstoken ermöglicht bis zum Ablauf der Vorschau das erstmalige Abrufen einzelner Trophäen. Die öffentliche PSN-Schnittstelle für diesen Import wird von Sony nicht dokumentiert. [PSN-Anmeldefluss](https://psn-api.achievements.app/authentication/authenticating-manually) · [Token-Austausch der Community-Bibliothek](https://github.com/achievements-app/psn-api/blob/main/src/authenticate/exchangeAccessCodeForAuthTokens.ts)
 
-Lokaler PlayStation-Test mit Podman: Die Portweiterleitung kann die Loopback-Adresse des Browsers durch eine interne Adresse ersetzen. Für einen reinen HTTP-Import am Host-Rechner kann der Dienst in Compose einen zusätzlichen Listener bekommen. Den zusätzlichen Host-Port ausschließlich an `127.0.0.1` veröffentlichen. Der bisherige Port bleibt für den regulären Betrieb verfügbar.
-
-```yaml
-    environment:
-      PLAYSTATION_LOCAL_HTTP_PORT: "5001"
-      GUNICORN_CMD_ARGS: "--bind 0.0.0.0:5000 --bind 0.0.0.0:5001"
-    ports:
-      - "7000:5000"
-      - "127.0.0.1:7001:5001"
-```
-
-In diesem Beispiel den Import über `http://127.0.0.1:7001` öffnen. Zugriffe von einem anderen Gerät erfordern weiterhin HTTPS. Die importierte Sammlung ist nach dem Synchronisieren auch in Android sichtbar.
-
-```dotenv
-SECRET_KEY=hier-den-zufallswert-eintragen
-TWITCH_CLIENT_ID=hier-die-client-id-eintragen
-TWITCH_CLIENT_SECRET=hier-das-client-secret-eintragen
-SESSION_COOKIE_SECURE=false
-```
-
-Für lokale HTTP-Tests bleibt `SESSION_COOKIE_SECURE=false`. Für den öffentlichen Betrieb stelle HTTPS über einen Reverse-Proxy bereit und setze `SESSION_COOKIE_SECURE=true`. Der Container benötigt Schreibzugriff auf `./data` (standardmäßig UID/GID `1000:1000`). Auf SELinux-Systemen kann für den Bind-Mount `./data:/app/data:Z` nötig sein.
+Für lokale Serverumgebungen bleibt `SESSION_COOKIE_SECURE=false`. Für den öffentlichen Betrieb stelle HTTPS über einen Reverse-Proxy bereit und setze `SESSION_COOKIE_SECURE=true`. Der Container benötigt Schreibzugriff auf `./data` (standardmäßig UID/GID `1000:1000`). Auf SELinux-Systemen kann für den Bind-Mount `./data:/app/data:Z` nötig sein.
 
 ### 3. Starten und Konto anlegen
 
