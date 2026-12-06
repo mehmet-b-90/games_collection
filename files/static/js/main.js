@@ -3,14 +3,14 @@ import {initializeCharts} from './charts.js';
 import {initializeIgdbSearch} from './igdb-search.js';
 import {deleteGame, initializeGameModal, openGameDetails, resetForm, saveGame} from './games.js';
 import {deleteOwnAccount, initializeCoverTitlePosition, initializeSettingsTabs, initializeThemePicker, openAccountModal, saveAccount} from './account.js';
-import {openAdminModal} from './admin.js';
 import {initializePwa} from './pwa.js';
 import {initializeSteamImport} from './steam-import.js';
 import {initializePlayStationImport} from './playstation.js';
+import {initializeProfileAvatar} from './profile-avatar.js';
 
 Object.assign(window, {
     resetFilters, setQuickFilter, resetForm, openGameDetails, saveGame, deleteGame,
-    openAccountModal, saveAccount, deleteOwnAccount, openAdminModal
+    openAccountModal, saveAccount, deleteOwnAccount
 });
 
 initializeCoverTitlePosition();
@@ -20,6 +20,7 @@ initializeIgdbSearch();
 initializeGameModal();
 initializeThemePicker();
 initializeSettingsTabs();
+initializeProfileAvatar();
 initializePwa();
 initializeSteamImport();
 initializePlayStationImport();

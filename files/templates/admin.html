@@ -1,0 +1,221 @@
+{% macro icon(name) -%}
+<svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#admin-icon-{{ name }}"></use></svg>
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="{{ 'light' if current_user.ui_theme == 'editorial' else 'dark' }}" data-ui-theme="{{ current_user.ui_theme }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#111e2d">
+    <title>Serververwaltung – Games Collection</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/app-icon-32.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+</head>
+<body class="admin-shell" data-account-id="{{ current_user.id }}">
+    <svg class="admin-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <symbol id="admin-icon-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+        <symbol id="admin-icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></symbol>
+        <symbol id="admin-icon-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></symbol>
+        <symbol id="admin-icon-game" viewBox="0 0 24 24"><path d="M7 6h10c2 0 3 1 3.5 3l1.2 6.5a3 3 0 0 1-5 2.5L14 15h-4l-2.7 3a3 3 0 0 1-5-2.5L3.5 9C4 7 5 6 7 6Z"/><path d="M7.5 9v4m-2-2h4m6.5-1h.01m2 3h.01"/></symbol>
+        <symbol id="admin-icon-copies" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5Zm10 10-10 5-10-5m20 5-10 5-10-5"/></symbol>
+        <symbol id="admin-icon-wishes" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-5-7 5V5a1 1 0 0 1 1-1Z"/></symbol>
+        <symbol id="admin-icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+        <symbol id="admin-icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+        <symbol id="admin-icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="admin-icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    </svg>
+
+    <header class="admin-topbar">
+        <a class="brand" href="{{ url_for('main.admin_panel') }}">
+            <img class="brand-mark" src="{{ url_for('static', filename='icons/app-icon-192.png') }}" width="36" height="36" alt="">
+            <span>Games Collection</span>
+        </a>
+        <details class="admin-profile" id="adminProfile">
+            <summary class="profile-button">
+                <span class="avatar" id="adminInitial" aria-hidden="true">{{ current_user.username[0] | upper }}</span>
+                <span id="adminProfileName">{{ current_user.username }}</span>
+                {{ icon('chevron') }}
+            </summary>
+            <div class="admin-profile-menu">
+                <label for="adminTheme">Darstellung</label>
+                <select id="adminTheme">
+                    <option value="cinematic" {% if current_user.ui_theme == 'cinematic' %}selected{% endif %}>Cinematic Dark</option>
+                    <option value="editorial" {% if current_user.ui_theme == 'editorial' %}selected{% endif %}>Editorial Shelf</option>
+                </select>
+                <p id="adminThemeStatus" class="admin-feedback" role="status" hidden></p>
+                <button type="button" class="secondary-action" id="adminOwnAccountBtn">Kontodaten ändern</button>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="secondary-action">Abmelden</button>
+                </form>
+            </div>
+        </details>
+    </header>
+
+    <nav class="admin-nav" aria-label="Serververwaltung">
+        <span class="admin-nav-label">Serververwaltung</span>
+        <a href="#uebersicht" data-admin-nav="uebersicht" aria-current="page">{{ icon('overview') }} Übersicht</a>
+        <a href="#benutzer" data-admin-nav="benutzer">{{ icon('users') }} Benutzer</a>
+        <a href="#wartung" data-admin-nav="wartung">{{ icon('database') }} Wartung</a>
+    </nav>
+
+    <main class="admin-main">
+        <noscript>Für die Serververwaltung wird JavaScript benötigt.</noscript>
+        <section data-admin-view="uebersicht" aria-labelledby="adminOverviewHeading">
+            <div class="admin-heading">
+                <h1 id="adminOverviewHeading">Übersicht</h1>
+                <p>Bestand dieses Servers</p>
+            </div>
+            <div class="admin-load-state">
+                <p id="adminOverviewStatus" class="admin-feedback" role="status"></p>
+                <button type="button" class="secondary-action" id="adminOverviewRetry" hidden>Erneut laden</button>
+            </div>
+            <dl class="admin-metrics">
+                <div class="admin-card admin-metric">
+                    <dt>{{ icon('users') }} Registrierte Konten</dt>
+                    <dd><strong data-admin-metric="accounts">–</strong><small id="adminCountNote"></small></dd>
+                </div>
+                <div class="admin-card admin-metric">
+                    <dt>{{ icon('game') }} Gespeicherte Spiele</dt>
+                    <dd><strong data-admin-metric="games">–</strong><small>In allen Sammlungen</small></dd>
+                </div>
+                <div class="admin-card admin-metric">
+                    <dt>{{ icon('copies') }} Exemplare</dt>
+                    <dd><strong data-admin-metric="copies">–</strong><small>Digital und physisch</small></dd>
+                </div>
+                <div class="admin-card admin-metric">
+                    <dt>{{ icon('wishes') }} Wunschliste</dt>
+                    <dd><strong data-admin-metric="wishes">–</strong><small>Vorgemerkte Spiele</small></dd>
+                </div>
+            </dl>
+            <div class="admin-panels">
+                <section class="admin-card">
+                    <h2>Verwalten</h2>
+                    <a class="admin-shortcut" href="#benutzer">
+                        <span class="admin-icon-tile">{{ icon('users') }}</span>
+                        <span><strong>Benutzer verwalten</strong><small>Konten und Sammlungsgrößen</small></span>
+                        {{ icon('arrow') }}
+                    </a>
+                    <a class="admin-shortcut" href="#wartung">
+                        <span class="admin-icon-tile">{{ icon('download') }}</span>
+                        <span><strong>Datenbank sichern</strong><small>SQLite-Backup herunterladen</small></span>
+                        {{ icon('arrow') }}
+                    </a>
+                </section>
+                <section class="admin-card admin-formats">
+                    <h2>Exemplare nach Format</h2>
+                    <div class="admin-format-bar" id="adminFormatBar" aria-hidden="true" hidden>
+                        <span></span><span></span>
+                    </div>
+                    <dl>
+                        <div><dt><span class="admin-format-dot digital"></span>Digital</dt><dd data-admin-metric="digital">–</dd></div>
+                        <div><dt><span class="admin-format-dot physical"></span>Physisch</dt><dd data-admin-metric="physical">–</dd></div>
+                    </dl>
+                </section>
+            </div>
+        </section>
+
+        <section data-admin-view="benutzer" aria-labelledby="adminUsersHeading" hidden>
+            <div class="admin-heading">
+                <h1 id="adminUsersHeading">Benutzer</h1>
+                <p>Registrierte Konten und ihre Sammlungsgrößen</p>
+            </div>
+            <div class="admin-load-state">
+                <p id="adminUsersStatus" class="admin-feedback" role="status"></p>
+                <button type="button" class="secondary-action" id="adminUsersRetry" hidden>Erneut laden</button>
+            </div>
+            <div class="admin-card admin-user-list" id="adminUsersPanel" hidden>
+                <div class="admin-user-labels" aria-hidden="true"><span>Konto</span><span>Spiele</span><span>Aktion</span></div>
+                <div id="adminUserList"></div>
+            </div>
+        </section>
+
+        <section data-admin-view="wartung" aria-labelledby="adminMaintenanceHeading" hidden>
+            <div class="admin-heading">
+                <h1 id="adminMaintenanceHeading">Wartung</h1>
+                <p>Web-Version {{ config.APP_VERSION }}</p>
+            </div>
+            <section class="admin-card admin-task" aria-labelledby="adminBackupHeading">
+                <span class="admin-icon-tile">{{ icon('database') }}</span>
+                <div>
+                    <h2 id="adminBackupHeading">Datenbank-Backup</h2>
+                    <p>Erstellt bei laufendem Server eine SQLite-Sicherung. Die Datei enthält private Kontodaten und Passwort-Hashes.</p>
+                </div>
+                <button type="button" class="primary-action" id="adminBackupBtn">{{ icon('download') }} Backup herunterladen</button>
+                <p id="adminBackupStatus" class="admin-feedback" role="status" hidden></p>
+            </section>
+            {% if offer_playtime_import %}
+            <section class="admin-card admin-task" aria-labelledby="adminPlaytimeHeading">
+                <span class="admin-icon-tile">{{ icon('clock') }}</span>
+                <div>
+                    <h2 id="adminPlaytimeHeading">IGDB-Spielzeiten nachtragen</h2>
+                    <p>Ergänzt fehlende IGDB-Richtwerte für vorhandene Spiele. Einmalig in Version 0.12 verfügbar.</p>
+                </div>
+                <button type="button" class="secondary-action" id="adminPlaytimeBtn">Spielzeiten abrufen</button>
+                <p id="adminPlaytimeStatus" class="admin-feedback" role="status" hidden></p>
+            </section>
+            {% endif %}
+        </section>
+    </main>
+
+    <template id="adminUserRow">
+        <article class="admin-user-row">
+            <div class="admin-user-id">
+                <span class="admin-user-letter" aria-hidden="true"></span>
+                <div><strong></strong><small class="admin-user-role"></small></div>
+            </div>
+            <div class="admin-user-games"><span></span><small> Spiele</small></div>
+            <span class="admin-user-note" hidden></span>
+            <button type="button" class="secondary-action">Bearbeiten</button>
+        </article>
+    </template>
+
+    <dialog class="admin-dialog" id="adminUserDialog" aria-labelledby="adminEditHeading">
+        <form id="adminUserForm">
+            <h2 id="adminEditHeading">Konto bearbeiten</h2>
+            <label for="adminEditName">Benutzername</label>
+            <input id="adminEditName" required minlength="3" maxlength="150" autocomplete="off">
+            <label for="adminEditPassword" class="admin-optional">Neues Passwort <small>Optional</small></label>
+            <input id="adminEditPassword" type="password" minlength="8" maxlength="4096" autocomplete="new-password">
+            <p id="adminEditStatus" class="admin-feedback" role="status" hidden></p>
+            <div class="admin-dialog-actions">
+                <button type="button" class="secondary-action admin-delete-link" id="adminAskDelete">Konto löschen</button>
+                <button type="button" class="secondary-action" data-close-dialog>Abbrechen</button>
+                <button type="submit" class="primary-action">Speichern</button>
+            </div>
+        </form>
+        <form id="adminDeleteForm" hidden>
+            <h2 id="adminDeleteHeading">Konto löschen?</h2>
+            <p id="adminDeleteDescription"></p>
+            <p id="adminDeleteStatus" class="admin-feedback" role="status" hidden></p>
+            <div class="admin-dialog-actions">
+                <button type="button" class="secondary-action" id="adminBackToEdit">Abbrechen</button>
+                <button type="submit" class="danger-action">Konto löschen</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="admin-dialog" id="adminOwnDialog" aria-labelledby="adminOwnHeading">
+        <form id="adminOwnForm">
+            <h2 id="adminOwnHeading">Eigene Kontodaten ändern</h2>
+            <label for="adminOwnName">Benutzername</label>
+            <input id="adminOwnName" required minlength="3" maxlength="150" autocomplete="username">
+            <label for="adminOwnCurrentPassword">Aktuelles Passwort</label>
+            <input id="adminOwnCurrentPassword" type="password" required autocomplete="current-password">
+            <label for="adminOwnNewPassword" class="admin-optional">Neues Passwort <small>Optional</small></label>
+            <input id="adminOwnNewPassword" type="password" minlength="8" maxlength="4096" autocomplete="new-password">
+            <label for="adminOwnConfirmPassword">Neues Passwort wiederholen</label>
+            <input id="adminOwnConfirmPassword" type="password" maxlength="4096" autocomplete="new-password">
+            <p id="adminOwnStatus" class="admin-feedback" role="status" hidden></p>
+            <div class="admin-dialog-actions">
+                <button type="button" class="secondary-action" data-close-dialog>Schließen</button>
+                <button type="submit" class="primary-action">Speichern</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script type="module" src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import {applyGameDefaults} from './game-defaults.js';
 import {apiFetch, responseJson} from './api.js';
 import {renderPlayStation} from './playstation.js';
 import {addonChanges, initializeAddons, setGameAddons} from './game-addons.js';
+import {prepareJpeg} from './image-upload.js';
 
 const set = (id, value = '') => { document.getElementById(id).value = value; };
 
@@ -119,24 +120,11 @@ function resetCover(game = {}) {
 
 async function prepareCover(file) {
     if (file.size > 20 * 1024 * 1024) throw new Error('Die Coverdatei darf höchstens 20 MiB groß sein.');
-    const bitmap = await createImageBitmap(file);
-    try {
-        const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const context = canvas.getContext('2d', {alpha: false});
-        context.fillStyle = '#fff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        const jpeg = canvas.toDataURL('image/jpeg', 0.85);
-        if (jpeg.length > 512 * 1024 || !jpeg.startsWith('data:image/jpeg;base64,')) {
-            throw new Error('Die Coverdatei konnte nicht ausreichend verkleinert werden.');
-        }
-        return jpeg;
-    } finally {
-        bitmap.close();
+    const jpeg = await prepareJpeg(file, 800);
+    if (jpeg.length > 512 * 1024 || !jpeg.startsWith('data:image/jpeg;base64,')) {
+        throw new Error('Die Coverdatei konnte nicht ausreichend verkleinert werden.');
     }
+    return jpeg;
 }
 
 export function updateDekuDealsLink(title = '') {

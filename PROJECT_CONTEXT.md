@@ -1,5 +1,29 @@
 # Games Collection – Projektkontext
 
+## PlayStation-Import und aktueller Projektstand – 06.12.2026
+
+Der PlayStation-Import ist seit Merge `e4f07f8` in lokalem `main` enthalten. Die lesende Abfrage von GitHub meldete für `main` noch `a6df819`, vor dem Merge. Der Versionsstand im lokalen Quellcode ist weiterhin 0.12. Der Betreiber beauftragte einen lokalen Commit der aktuellen Änderungen an Profilbildern, Serververwaltung und Dokumentation.
+
+Mit temporärer Datenbank, Testkonten und Platzhalterwerten für die Serverkonfiguration geprüft: Für das reguläre Konto erscheinen das Web-Menü und die Session-Capability über HTTPS und über den lokalen Loopback-Zugang. Ohne vollständige PSN-Clientkonfiguration fehlen beide. Das Administratorkonto landet unter `/admin` und erhält beim persönlichen Import HTTP 403. Android verwendet dieselbe Server-Capability und blendet den Import im Verwaltungsmodus aus. Die Konfiguration des VPS und ein neuer Live-Abruf bei Sony wurden nicht geprüft.
+
+96 Backendtests in temporärer Python-Umgebung bestanden. Android-Release-Prüfung erfolgreich, 53 erfolgreiche JVM-Tests laut vorhandenen Berichten, Lint ohne Befunde und APK-v2-Signatur gültig. APK lokal unter `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk`. Geräteprüfung steht aus. Die lokale Kate-Auslagerungsdatei wurde beim Commit ausgelassen.
+
+## Admin-Control-Panel – lokal umgesetzt am 06.12.2026
+
+Der Betreiber hat den klickbaren Entwurf freigegeben. Die Rolle `is_admin` öffnet im Web `/admin` mit Übersicht, Benutzerverwaltung und Wartung. Gespeicherte Spiele zählen je Sammlungseintrag, Exemplare separat. Die Benutzerliste zeigt Sammlungsgrößen. Sammlung, Wunschliste, Freundesfunktionen und persönliche Importe sind regulären Benutzerkonten vorbehalten. Android führt bei bestätigter Serverunterstützung in die Verwaltung im Systembrowser.
+
+Der Betreiber hat das Entfernen der Sammlung des Kontos „Admin“ freigegeben. Die Startmigration verbindet den normalisierten Kontonamen mit der bestehenden Admin-Rolle und löscht ausschließlich dessen Sammlung mitsamt spielgebundenen Datensätzen. Der transaktionale Test vergleicht sämtliche Tabellen vor und nach dem Upgrade und bestätigt den Erhalt der übrigen Datensätze. Der PWA-Cache steht auf v38.
+
+96 Backendtests, beide Webdesigns in Chromium bei 320 bis 1.366 px, 53 Android-JVM-Tests, Release-Lint und der v2-signierte lokale Android-Release-Build waren erfolgreich. Die Produktivbereitstellung und der Android-Gerätetest stehen aus. [Serverprüfung](SERVER_REVIEW.md#admin-control-panel--lokal-umgesetzt-am-06122026) · [Android-Prüfung](ANDROID_REVIEW.md#admin-anmeldung--06122026).
+
+## Profilbilder – lokal umgesetzt am 06.12.2026
+
+Der Betreiber hat die Vorschau mit allen sechs Motiven freigegeben. Die Avatare wurden mit dem integrierten ImageGen anhand eines gemeinsamen Entwurfsbriefings erstellt. Zentrale Porträts im 32-Bit-Retro-Pixelstil, klare Silhouetten, dunkler Hintergrund und ein großzügiger Ausschnitt für runde Profilbilder. Zur Auswahl stehen Neon-Pilotin, Pixel-Schleim, Runenmagierin, Arcade-Roboter, Dungeon-Fuchs und Mondritter. Die 256 × 256 Pixel großen WebP-Dateien liegen unter `files/static/avatars/`.
+
+Web bietet die Auswahl unter Einstellungen → Konto → Profilbild. Android öffnet den nativen Editor über Profil → Profilbild ändern. Beide unterstützen Vorschau, Auswahl eines eigenen Bildes und Rückkehr zur Initiale. Die Auswahl erfolgt online und ist kontoweit. Bestätigte Freunde sehen das Profilbild in der Freundesliste und in der freigegebenen Sammlung. Hochgeladene Bilder werden quadratisch und ohne Bildmetadaten in der neuen, additiven SQLite-Tabelle `user_avatar` gespeichert. Der PWA-Cache steht auf v37.
+
+93 Backendtests und 53 Android-JVM-Tests bestanden. Release-Lint meldete keine Befunde. Der lokale Release-Build 0.12 / Code 11 ist v2-signiert. Chromium prüfte Auswahl, Upload, Fehlermeldung, erneutes Laden und Zurücksetzen in beiden Designs bei 320, 390 und 1.366 px. Gunicorn-Healthcheck auf einer temporären Datenbank erfolgreich. Die Prüfung der Android-Oberfläche und der System-Fotoauswahl auf einem Gerät sowie die Bereitstellung stehen aus. [Serverprüfung](SERVER_REVIEW.md) · [Android-Prüfung](ANDROID_REVIEW.md).
+
 ## Vollständigen Arbeitsstand lokal sichern – 06.12.2026
 
 Auf Betreiberauftrag werden nach dem Import-Merge auch die übrigen Änderungen auf `main` committet. Dazu gehören die DLC-Funktion, die zusammengeführten Web- und Android-Ansichten und die bereits im Arbeitsbaum gelöschten Release-Notes-Dateien. Die Android-Anleitung verlinkt auf die vorhandenen GitHub-Release-Notes von 0.9. Die Vorgabe für künftige Server-Release-Notes steht in `AGENTS.md`.

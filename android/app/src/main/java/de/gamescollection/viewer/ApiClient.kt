@@ -148,6 +148,8 @@ class ApiClient private constructor(val server: String, persistence: CookiePersi
     suspend fun friendLibrary(id: Int): FriendLibrary = FriendLibrary.fromJson(JSONObject(request("GET", "/api/friends/$id/games")))
     suspend fun saveGameDefaults(values: GameDefaults): GameDefaults = GameDefaults.fromJson(
         JSONObject(request("PUT", "/api/account/game-defaults", values.json())))
+    internal suspend fun saveProfileAvatar(change: AvatarChange): AccountAvatar = AccountAvatar.fromJson(
+        JSONObject(request("PUT", "/api/account/avatar", change.json())))
     suspend fun collection(): JSONObject = JSONObject(request("GET", "/api/games"))
     private fun requirePlayStationTransport() {
         check(base.isHttps || base.host in setOf("localhost", "127.0.0.1", "::1")) {

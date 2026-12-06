@@ -3,6 +3,7 @@ from flask import Blueprint, current_app, jsonify, request, session
 from flask_login import current_user, login_user, logout_user, login_required
 from flask_wtf.csrf import generate_csrf
 from werkzeug.security import check_password_hash
+from ..avatars import avatar_for, avatar_presets
 from ..igdb import get_igdb_credentials
 from ..database import api_error
 from ..game_defaults import get_defaults
@@ -16,7 +17,8 @@ session_bp = Blueprint('session', __name__, url_prefix='/api')
 def session_response():
     user = None
     if current_user.is_authenticated:
-        user = {**current_user.to_dict(), 'ui_theme': current_user.ui_theme, 'game_defaults': get_defaults(current_user.id)}
+        user = {**current_user.to_dict(), **avatar_for(current_user.id), 'ui_theme': current_user.ui_theme,
+                'game_defaults': get_defaults(current_user.id)}
     playstation = playstation_enabled() and secure_connection()
     response = jsonify({
         'api_version': 1,
@@ -24,9 +26,10 @@ def session_response():
                          'game_defaults': True, 'game_copies': True, 'wishlist': True, 'game_playtime': True,
                          'steam_import': bool(current_app.config['STEAM_WEB_API_KEY']),
                          'playstation_import': playstation, 'playstation_trophy_refresh': playstation,
-                         'game_addons': True},
+                         'game_addons': True, 'profile_avatars': True, 'admin_control_panel': True},
         'authenticated': user is not None,
         'user': user,
+        'avatar_presets': avatar_presets() if user is not None else [],
         'csrf_token': generate_csrf(),
     })
     response.headers['Cache-Control'] = 'no-store'

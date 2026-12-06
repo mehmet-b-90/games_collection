@@ -1,8 +1,9 @@
 const CACHE_PREFIX = 'games-collection-';
-const CACHE_NAME = `${CACHE_PREFIX}v36`;
+const CACHE_NAME = `${CACHE_PREFIX}v38`;
 const STATIC_ASSETS = [
     '/static/offline.html',
     '/static/style.css',
+    '/static/admin.css',
     '/static/js/main.js',
     '/static/js/cover-status.js',
     '/static/js/discover.js',
@@ -10,6 +11,8 @@ const STATIC_ASSETS = [
     '/static/js/friends.js',
     '/static/js/api.js',
     '/static/js/account.js',
+    '/static/js/profile-avatar.js',
+    '/static/js/image-upload.js',
     '/static/js/steam-import.js',
     '/static/js/playstation.js',
     '/static/js/admin.js',

@@ -1,0 +1,29 @@
+<section class="profile-avatar-settings" aria-labelledby="profileAvatarTitle">
+    <div class="profile-avatar-heading">
+        <span class="avatar" id="profileAvatarPreview" aria-hidden="true">{{ current_user.username[0] | upper }}</span>
+        <div>
+            <h3 id="profileAvatarTitle">Profilbild</h3>
+            <p>Sichtbar für dich und bestätigte Freunde.</p>
+        </div>
+    </div>
+    <fieldset id="profileAvatarOptions" class="profile-avatar-options">
+        <legend>Gaming-Avatar wählen</legend>
+        <div class="profile-avatar-presets">
+            {% for avatar in avatar_presets %}
+                <label>
+                    <input type="radio" name="profileAvatar" value="{{ avatar.id }}" data-url="{{ avatar.url }}" class="visually-hidden"{% if profile_avatar.avatar_preset == avatar.id %} checked{% endif %}>
+                    <img src="{{ avatar.url }}" width="56" height="56" alt="" loading="lazy">
+                    <span>{{ avatar.label }}</span>
+                </label>
+            {% endfor %}
+        </div>
+    </fieldset>
+    <div class="profile-avatar-actions">
+        <input id="profileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <button id="profileAvatarUpload" class="secondary-action" type="button">Eigenes Bild wählen</button>
+        <button id="profileAvatarReset" class="secondary-action" type="button" disabled>Standardbild verwenden</button>
+        <button id="profileAvatarSave" class="primary-action" type="button" disabled>Profilbild speichern</button>
+    </div>
+    <p id="profileAvatarStatus" class="setting-status" role="status" hidden></p>
+    <script id="initialProfileAvatar" type="application/json">{{ profile_avatar | tojson }}</script>
+</section>

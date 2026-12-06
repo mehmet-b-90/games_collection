@@ -37,7 +37,7 @@ def register():
             log_exception('Registrierung fehlgeschlagen')
             return render_template('auth.html', action='register', error=f'Die Registrierung konnte nicht gespeichert werden. Bitte versuche es später erneut. Fehler-ID: {request_id()}'), 503
         login_user(new_user)
-        return redirect(url_for('main.index'))
+        return redirect(url_for('main.admin_panel' if new_user.is_admin else 'main.index'))
     return render_template('auth.html', action='register')
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
@@ -50,11 +50,13 @@ def login():
             return render_template('auth.html', action='login', error='Falscher Benutzername oder Passwort.')
         user = User.query.filter_by(username_key=username).first()
         if user and check_password_hash(user.password, password):
+            steam_browser_ticket = session.get('steam_browser_ticket')
+            session.clear()
+            logout_user()
             login_user(user, remember=bool(request.form.get('remember')))
-            steam_browser_ticket = session.pop('steam_browser_ticket', None)
-            if steam_browser_ticket:
+            if steam_browser_ticket and not user.is_admin:
                 return redirect(url_for('steam.account', ticket=steam_browser_ticket))
-            return redirect(url_for('main.index'))
+            return redirect(url_for('main.admin_panel' if user.is_admin else 'main.index'))
         return render_template('auth.html', action='login', error='Falscher Benutzername oder Passwort.')
     return render_template('auth.html', action='login')
 

@@ -24,6 +24,20 @@ class UserGameDefaults(db.Model):
     values = db.Column(db.JSON, nullable=False)
 
 
+class UserAvatar(db.Model):
+    __table_args__ = (
+        db.CheckConstraint(
+            '(preset IS NOT NULL AND digest IS NULL AND data IS NULL) OR '
+            '(preset IS NULL AND digest IS NOT NULL AND data IS NOT NULL)',
+            name='user_avatar_source',
+        ),
+    )
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)
+    preset = db.Column(db.String(32))
+    digest = db.Column(db.String(64))
+    data = db.deferred(db.Column(db.LargeBinary))
+
+
 class IgdbPlaytime(db.Model):
     igdb_id = db.Column(db.Integer, primary_key=True)
     durations = db.Column(db.JSON, nullable=False)

@@ -8,7 +8,7 @@ Die Webanwendung ist im Browser nutzbar und als Web-App installierbar. Die nativ
 
 Der lokale Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
 
-Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStation** und auf Android unter **Profil → Einstellungen → PlayStation**. Die Vorschau zeigt aktive digitale PS4-/PS5-Käufe und zuordenbare Aktivitäten für vorhandene PlayStation-Exemplare. Bestätige die Auswahl und entscheide bei abweichenden Zeiten pro Titel, ob die bisherige eigene Spielzeit ersetzt werden soll. Die PlayStation-Zeit und der Trophäenfortschritt erscheinen in den Spieldetails der eigenen Sammlung. PlayStation-Plus-Zugänge werden beim Kaufimport ausgelassen. Einzelne Trophäen werden beim ersten Öffnen online geladen.
+Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStation** und auf Android unter **Profil → Einstellungen → PlayStation**. Der Menüpunkt erscheint für reguläre Benutzerkonten bei eingerichteter PlayStation-Anbindung über HTTPS oder im zugelassenen lokalen Testbetrieb. Die Vorschau zeigt aktive digitale PS4-/PS5-Käufe und zuordenbare Aktivitäten für vorhandene PlayStation-Exemplare. Bestätige die Auswahl und entscheide bei abweichenden Zeiten pro Titel, ob die bisherige eigene Spielzeit ersetzt werden soll. Die PlayStation-Zeit und der Trophäenfortschritt erscheinen in den Spieldetails der eigenen Sammlung. PlayStation-Plus-Zugänge werden beim Kaufimport ausgelassen. Einzelne Trophäen werden beim ersten Öffnen online geladen.
 
 **Trophäen aktualisieren** gleicht den PSN-Trophäenstand separat mit vorhandenen PS4-/PS5-Exemplaren ab. Die Aktion erhält deine Sammlung und Spielzeiten. Bei abgelaufenem PSN-Zugang fragt der Dialog erneut nach dem Sitzungscode. Verwende dieselbe Aktion, wenn einzelne Trophäen wegen einer abgelaufenen Sitzung noch nicht geladen wurden.
 
@@ -25,11 +25,12 @@ Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
 - **Spielzeiten im Blick behalten** · IGDB-Richtwerte für Hauptgeschichte, Nebeninhalte und 100 % Abschluss ansehen. Bei **Gespielt** kannst du deine eigene Spielzeit in Stunden und Minuten erfassen und zwischen Web und Android synchronisieren.
 - **Sammlung durchsuchen und auswerten** · Titel filtern und sortieren sowie Statistiken zu Spielen, Bewertungen, Plattformen und Formaten ansehen. Unter dem Cover stehen Besitzplattformen und Exemplarzahl. Die Position der Spieltitel lässt sich in den Darstellungseinstellungen wählen.
 - **Mit Freunden teilen** · Bestätigten Freunden Lesezugriff auf deine Sammlung geben und ihre Sammlungen ansehen.
-- **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Administratoren verwalten Benutzer und exportieren konsistente Datenbank-Backups über die Serververwaltung.
+- **Profilbild personalisieren** · Unter **Einstellungen → Konto → Profilbild** einen von sechs Gaming-Avataren oder ein eigenes JPEG-, PNG- oder WebP-Bild wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch in Android und ist für bestätigte Freunde sichtbar.
+- **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Die Serververwaltung für Admin-Konten zeigt registrierte Konten, Spiele, Exemplare und Wunschlisteneinträge. Dort lassen sich Benutzer verwalten und konsistente SQLite-Backups exportieren.
 
 Der lokale Web-Stand ist **0.12**. Unter **Einstellungen → Info** steht die Version des verbundenen Webservers. Vor einem Update auf die Exemplarverwaltung den [datenerhaltenden Migrationsweg](docs/EXEMPLARE.md) beachten.
 
-Im Serverstand **0.12** können Administratoren unter **Serververwaltung → IGDB-Spielzeiten nachtragen → Spielzeiten abrufen** die Richtwerte für vorhandene Sammlungen einmalig ergänzen. Die gespeicherten Werte bleiben auch nach dem nächsten Versionssprung verfügbar.
+Im aktuellen Serverstand **0.12** können Administratoren unter **Serververwaltung → Wartung → IGDB-Spielzeiten nachtragen** die Richtwerte für vorhandene Sammlungen einmalig ergänzen. Die gespeicherten Werte bleiben auch nach dem nächsten Versionssprung verfügbar.
 
 ## Server mit Docker einrichten
 
@@ -85,11 +86,13 @@ docker compose up -d
 docker compose ps
 ```
 
-Compose lädt `ghcr.io/mehmet-b-90/games_collection:latest`. Öffne [http://localhost:7000](http://localhost:7000) direkt auf dem Server oder verwende von einem anderen Gerät die erreichbare Serveradresse. Das erste registrierte Konto erhält Administratorrechte. Die SQLite-Datenbank bleibt in `./data/database.db` erhalten.
+Compose lädt `ghcr.io/mehmet-b-90/games_collection:latest`. Öffne [http://localhost:7000](http://localhost:7000) direkt auf dem Server oder verwende von einem anderen Gerät die erreichbare Serveradresse. Das erste registrierte Konto erhält Administratorrechte. Mit dem neuen Control Panel öffnet dieses Konto direkt die Serververwaltung. Lege für eine persönliche Sammlung ein separates Benutzerkonto an. Die SQLite-Datenbank bleibt in `./data/database.db` erhalten.
 
 ### Updates und Backups
 
-Erstelle vor einem Update ein konsistentes Datenbank-Backup. Ab Server 0.10 findest du den Export unter **Serververwaltung → Datenbank exportieren**. Führe danach erneut `docker compose pull` und `docker compose up -d` aus. Verwende dieselbe `.env` und dasselbe `data/`-Verzeichnis weiter. Prüfe anschließend `/health`, die Anmeldung und deine Sammlung.
+Synchronisiere vor einem Update ausstehende Änderungen der regulären Konten. Erstelle anschließend ein konsistentes Datenbank-Backup. Der Export liegt im Control Panel unter **Serververwaltung → Wartung → Backup herunterladen**, im bisherigen Verwaltungsdialog unter **Datenbank exportieren**. Verwende beim Update dieselbe `.env` und dasselbe `data/`-Verzeichnis weiter. Wenn die neue Version veröffentlicht ist, aktualisiere den Dienst mit `docker compose pull` und `docker compose up -d`. Prüfe danach `/health`, die Admin-Anmeldung und die Sammlung eines regulären Kontos.
+
+Beim ersten Start mit dem Control Panel entfernt die Migration nur vorhandene Sammlungseinträge des bestehenden Kontos „Admin“, sofern es die Admin-Rolle hat. Dessen spielgebundene Datensätze folgen den SQLite-Fremdschlüsseln. Die übrigen Konten und ihre Daten bleiben erhalten.
 
 ## Android-App installieren
 

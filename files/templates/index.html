@@ -30,14 +30,11 @@
         </div>
 
         <div class="topbar-actions">
-            {% if current_user.is_admin %}
-            <button class="icon-button admin-button" type="button" onclick="openAdminModal()" title="Serververwaltung" aria-label="Serververwaltung">⚙</button>
-            {% endif %}
             <button class="primary-action desktop-action" type="button" data-bs-toggle="modal" data-bs-target="#gameModal" onclick="resetForm()">
                 <span>＋</span> Spiel hinzufügen
             </button>
-            <button class="profile-button" type="button" onclick="openAccountModal()" title="Kontoeinstellungen">
-                <span class="avatar">{{ current_user.username[0] | upper }}</span>
+            <button class="profile-button" type="button" onclick="openAccountModal(true)" title="Kontoeinstellungen">
+                <span class="avatar" data-own-avatar aria-hidden="true">{{ current_user.username[0] | upper }}{% if profile_avatar.avatar_url %}<img src="{{ profile_avatar.avatar_url }}" alt="">{% endif %}</span>
                 <span class="profile-name">{{ current_user.username }}</span>
             </button>
         </div>
@@ -206,7 +203,7 @@
             <p id="friendsStatus" role="status" aria-live="polite"></p>
             <div id="friendsList" class="friends-list"></div>
             <section id="friendLibrary" hidden aria-labelledby="friendLibraryTitle">
-                <header class="discovery-heading"><h2 id="friendLibraryTitle"></h2>
+                <header class="discovery-heading"><div class="friend-identity"><span class="avatar" id="friendLibraryAvatar" aria-hidden="true"></span><h2 id="friendLibraryTitle"></h2></div>
                     <button id="friendLibraryClose" type="button" class="secondary-action">Sammlung schließen</button></header>
                 <label for="friendLibrarySearch">Sammlung durchsuchen</label>
                 <input id="friendLibrarySearch" type="search" placeholder="Titel suchen">
@@ -242,7 +239,7 @@
         <a href="#friends" data-view="friends"><span aria-hidden="true">♧</span>Freunde</a>
         <button type="button" data-collection-filter data-bs-toggle="collapse" data-bs-target="#filterPanel"><span>⌕</span>Filter</button>
         <button type="button" data-bs-toggle="modal" data-bs-target="#statsModal"><span>▥</span>Statistik</button>
-        <button type="button" onclick="openAccountModal()"><span>●</span>Profil</button>
+        <button type="button" onclick="openAccountModal(true)"><span class="avatar mobile-avatar" data-own-avatar aria-hidden="true">{{ current_user.username[0] | upper }}{% if profile_avatar.avatar_url %}<img src="{{ profile_avatar.avatar_url }}" alt="">{% endif %}</span>Profil</button>
     </nav>
 
     <div class="modal fade" id="statsModal" tabindex="-1">
@@ -395,7 +392,10 @@
                 </fieldset>
                 <script id="initialGameDefaults" type="application/json">{{ game_defaults | tojson }}</script>
 </section>
-<section id="settings-profile" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-profile" hidden><div class="settings-field-grid">                <label>Benutzername<input type="text" id="accountUsername" value="{{ current_user.username }}" minlength="3" maxlength="150"></label>
+<section id="settings-profile" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-profile" hidden>
+                {% include 'profile_avatar.html' %}
+                <div class="settings-field-grid">
+                <label>Benutzername<input type="text" id="accountUsername" value="{{ current_user.username }}" minlength="3" maxlength="150"></label>
                 <label>Aktuelles Passwort<input type="password" id="accountCurrentPassword" autocomplete="current-password"><small>Wird zum Speichern persönlicher Daten und zum Löschen benötigt.</small></label>
                 <label><span>Neues Passwort <small>optional</small></span><input type="password" id="accountNewPassword" minlength="8" autocomplete="new-password"></label>
                 <label>Neues Passwort bestätigen<input type="password" id="accountNewPasswordConfirm" minlength="8" autocomplete="new-password"></label>
@@ -442,37 +442,6 @@
 
     {% if config.STEAM_WEB_API_KEY %}{% include 'steam_preview.html' %}{% endif %}
     {% if offer_playstation %}{% include 'playstation_preview.html' %}{% endif %}
-    {% if current_user.is_admin %}
-    <div class="modal fade" id="adminModal" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content app-modal">
-            <div class="modal-header"><div><span class="eyebrow">Administration</span><h2 class="modal-title">Serververwaltung</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body server-admin-body">
-                <section aria-labelledby="adminBackupHeading">
-                    <h3 id="adminBackupHeading">Datenbank-Backup</h3>
-                    <p>Alle Benutzer, Sammlungen, Freundschaften und eigenen Cover als SQLite-Datei sichern. Der Server kann dabei weiterlaufen.</p>
-                    <p class="small">Enthält private Daten und Passwort-Hashes. Bewahre das Backup geschützt auf. Serverkonfiguration und Zugangsschlüssel sind nicht enthalten.</p>
-                    <button type="button" class="primary-action" id="adminBackupBtn">Datenbank exportieren</button>
-                    <p id="adminBackupStatus" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
-                </section>
-                {% if offer_playtime_import %}
-                <section aria-labelledby="adminPlaytimeHeading">
-                    <h3 id="adminPlaytimeHeading">IGDB-Spielzeiten nachtragen</h3>
-                    <p>Ruft die Spielzeiten für bereits gespeicherte IGDB-Titel in allen Sammlungen dieses Servers ab.</p>
-                    <button type="button" class="primary-action" id="adminPlaytimeBtn">Spielzeiten abrufen</button>
-                    <p id="adminPlaytimeStatus" class="small mt-2 mb-0" role="status"></p>
-                </section>
-                {% endif %}
-                <section aria-labelledby="adminUsersHeading">
-                    <h3 id="adminUsersHeading">Benutzerverwaltung</h3>
-                    <p>Registrierte Benutzer bearbeiten oder mit ihrer Sammlung löschen.</p>
-                    <p id="adminUsersStatus" role="status"></p>
-                    <div id="adminUserList" class="list-group"></div>
-                </section>
-            </div>
-        </div></div>
-    </div>
-
-    {% endif %}
 
     <form method="POST" action="{{ url_for('auth.logout') }}" id="logoutForm" class="d-none">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Abmelden</button>

@@ -23,9 +23,12 @@ from files.app import (  # noqa: E402
 )
 from PIL import Image
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.security import generate_password_hash
 from files.models import GameWriteReceipt
 from files.database import commit_changes as real_commit_changes
 from files.config import PLATFORMS  # noqa: E402
+
+ADMIN_PASSWORD_HASH = generate_password_hash('password1')
 
 
 class GamesCollectionTestCase(unittest.TestCase):
@@ -41,7 +44,24 @@ class GamesCollectionTestCase(unittest.TestCase):
         with app.app_context():
             db.drop_all()
             db.create_all()
+            db.session.add(User(username='Admin', username_key='admin', password=ADMIN_PASSWORD_HASH, is_admin=True))
+            db.session.commit()
         self.client = app.test_client()
+
+    def admin_client(self):
+        client = app.test_client()
+        token = client.get('/api/session').json['csrf_token']
+        response = client.post('/login', data={
+            'username': 'Admin', 'password': 'password1', 'csrf_token': token,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, '/admin')
+        return client
+
+    def empty_accounts(self):
+        with app.app_context():
+            db.session.execute(db.delete(User))
+            db.session.commit()
 
     def register(self, username='Tester', password='password1'):
         return self.client.post('/register', data={
@@ -135,8 +155,8 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(bob.post('/api/games', json={'title': 'Witcher', 'igdb_id': 1942, 'copies': []}).status_code, 201)
         self.assertEqual(bob.get('/api/games').json['games'][0]['owned_addon_ids'], [])
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
-        self.assertEqual(bob.put('/api/friends/1', json={}).status_code, 200)
-        self.assertNotIn('owned_addon_ids', bob.get('/api/friends/1/games').json['games'][0])
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 200)
+        self.assertNotIn('owned_addon_ids', bob.get('/api/friends/2/games').json['games'][0])
         self.assertEqual(alice.put(path, json={'version': 1, 'status': 'Gespielt'}).status_code, 200)
         self.assertEqual(alice.get('/api/games').json['games'][0]['owned_addon_ids'], [12])
         headers = {'Idempotency-Key': str(uuid4())}
@@ -198,8 +218,8 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(alice.put(path, json={'version': 2, 'status': 'Gespielt'}).status_code, 200)
         self.assertEqual(alice.get('/api/games').json['games'][0]['playtime_minutes'], 125)
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
-        self.assertEqual(bob.put('/api/friends/1', json={}).status_code, 200)
-        self.assertNotIn('playtime_minutes', bob.get('/api/friends/1/games').json['games'][0])
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 200)
+        self.assertNotIn('playtime_minutes', bob.get('/api/friends/2/games').json['games'][0])
         self.assertEqual(alice.put(path, json={'version': 1, 'playtime_minutes': None}).status_code, 409)
         self.assertEqual(alice.put(path, json={'version': 3, 'playtime_minutes': None}).status_code, 200)
         self.assertIsNone(alice.get('/api/games').json['games'][0]['playtime_minutes'])
@@ -232,33 +252,34 @@ class GamesCollectionTestCase(unittest.TestCase):
 
         path = '/api/admin/igdb-playtime/import'
         self.assertEqual(self.client.post(path).status_code, 401)
+        admin = self.admin_client()
         alice, bob, _ = self.friend_accounts()
         for client, game_id in ((alice, 1942), (bob, 1942), (bob, 2), (alice, 3), (alice, None)):
             self.assertEqual(client.post('/api/games', json={
                 'title': 'Bestand', 'igdb_id': game_id, 'copies': [], 'status': 'Gespielt', 'playtime_minutes': 71,
             }).status_code, 201)
-        self.assertIn(b'adminPlaytimeBtn', alice.get('/').data)
+        self.assertIn(b'adminPlaytimeBtn', admin.get('/admin').data)
         self.assertNotIn(b'adminPlaytimeBtn', bob.get('/').data)
         with patch.dict(app.config, {'APP_VERSION': '0.13'}):
-            self.assertNotIn(b'adminPlaytimeBtn', alice.get('/').data)
-            self.assertEqual(alice.post(path).status_code, 404)
+            self.assertNotIn(b'adminPlaytimeBtn', admin.get('/admin').data)
+            self.assertEqual(admin.post(path).status_code, 404)
         self.assertEqual(bob.post(path).status_code, 403)
-        self.assertEqual(alice.post(path, json={'test': True}).status_code, 400)
+        self.assertEqual(admin.post(path, json={'test': True}).status_code, 400)
         post.assert_not_called()
 
         post.return_value.json.return_value = [{'game_id': 2, 'normally': 5000}]
-        self.assertEqual(alice.post(path).json, {'processed': 2, 'done': False})
+        self.assertEqual(admin.post(path).json, {'processed': 2, 'done': False})
         self.assertIn('where game_id = (2,3); limit 2;', post.call_args.kwargs['data'])
         post.side_effect = Timeout('upstream')
-        self.assertEqual(alice.post(path).status_code, 502)
-        self.assertIn(b'adminPlaytimeBtn', alice.get('/').data)
+        self.assertEqual(admin.post(path).status_code, 502)
+        self.assertIn(b'adminPlaytimeBtn', admin.get('/admin').data)
         post.side_effect = None
         post.return_value.json.return_value = [{'game_id': 1942, 'hastily': 133200, 'completely': 579600}]
-        self.assertEqual(alice.post(path).json, {'processed': 1, 'done': True})
+        self.assertEqual(admin.post(path).json, {'processed': 1, 'done': True})
         calls = post.call_count
 
-        self.assertNotIn(b'adminPlaytimeBtn', alice.get('/').data)
-        self.assertEqual(alice.post(path).json, {'processed': 0, 'done': True})
+        self.assertNotIn(b'adminPlaytimeBtn', admin.get('/admin').data)
+        self.assertEqual(admin.post(path).json, {'processed': 0, 'done': True})
         for client, extra in ((alice, {3: {}, None: None}), (bob, {2: {'normally': 5000}})):
             games = client.get('/api/games').json['games']
             self.assertEqual({game['igdb_id']: game.get('igdb_playtime') for game in games},
@@ -267,8 +288,8 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(alice.get('/api/igdb/playtime/3').json, {})
         self.assertEqual(post.call_count, calls)
         with patch.dict(app.config, {'APP_VERSION': '0.13'}):
-            self.assertEqual(alice.post(path).status_code, 404)
-            self.assertNotIn(b'adminPlaytimeBtn', alice.get('/').data)
+            self.assertEqual(admin.post(path).status_code, 404)
+            self.assertNotIn(b'adminPlaytimeBtn', admin.get('/admin').data)
             self.assertEqual(alice.get('/api/igdb/playtime/1942').json['hastily'], 133200)
         self.assertEqual(post.call_count, calls)
 
@@ -379,7 +400,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         with app.app_context():
             UserGameDefaults.__table__.drop(db.engine)
             db.create_all()
-            self.assertEqual(User.query.count(), 1)
+            self.assertEqual(User.query.count(), 2)
         self.assertEqual(self.client.get('/api/games').json, before)
         values = dict(game_type=None, format='Physisch', status='Abgebrochen', platforms=[])
         self.assertEqual(self.client.put('/api/account/game-defaults', json=values).status_code, 200)
@@ -396,19 +417,174 @@ class GamesCollectionTestCase(unittest.TestCase):
             self.assertEqual(self.client.put('/api/account/game-defaults', json=values).status_code, 503)
         self.assertEqual(self.client.get('/api/account/game-defaults').json['format'], 'Digital')
 
+    def test_admin_panel_counts_and_separates_collection_permissions(self):
+        from datetime import date
+        from files.models import Friendship, Wish
+
+        self.assertEqual(self.client.get('/admin').location, '/login')
+        path = '/api/admin/overview'
+        self.assertEqual(self.client.get(path).status_code, 401)
+        admin = self.admin_client()
+        self.assertEqual(admin.get('/').location, '/admin')
+        panel = admin.get('/admin')
+        self.assertEqual(panel.status_code, 200)
+        self.assertEqual(panel.headers['Cache-Control'], 'no-store')
+        self.assertNotIn('id="gameModal"', panel.text)
+        self.assertTrue(admin.get('/api/session').json['capabilities']['admin_control_panel'])
+        self.assertEqual(admin.get(path).json, dict(accounts=1, admins=1, games=0, copies=0,
+                                                    digital=0, physical=0, wishes=0))
+
+        alice, bob, _ = self.friend_accounts()
+        self.assertEqual(alice.get('/admin').status_code, 403)
+        self.assertEqual(alice.get(path).status_code, 403)
+        self.assertEqual(alice.get('/api/users').status_code, 403)
+        for client, copies in (
+            (alice, [{'platform': 'Steam', 'format': 'Digital', 'edition': ''},
+                     {'platform': 'Switch', 'format': 'Physisch', 'edition': ''}]),
+            (bob, []),
+        ):
+            saved = client.post('/api/games', json={
+                'title': 'Gemeinsamer Titel', 'igdb_id': 123, 'copies': copies,
+            })
+            self.assertEqual(saved.status_code, 201, saved.json)
+        with app.app_context():
+            db.session.add(Game(user_id=1, title='Alter Admin-Titel', igdb_id=123))
+            db.session.add(Friendship(user_low=1, user_high=2, requested_by=1, status='accepted'))
+            for user_id in (1, 2):
+                db.session.add(Wish(user_id=user_id, game_id=123, platform=6, region='DE', snapshot={},
+                                    created=date(2026, 12, 6), web_seen=False, android_seen=False))
+            db.session.commit()
+
+        overview = admin.get(path)
+        self.assertEqual(overview.headers['Cache-Control'], 'no-store')
+        self.assertEqual(overview.json, dict(accounts=4, admins=1, games=2, copies=2, digital=1, physical=1, wishes=1))
+        users = admin.get('/api/users').json
+        self.assertEqual({user['username']: user['games'] for user in users},
+                         {'Admin': None, 'Alice': 1, 'Böb': 1, 'Charlie': 0})
+        self.assertEqual(alice.get('/api/friends').json, {'friends': []})
+        self.assertEqual(alice.post('/api/friends', json={'username': 'Admin'}).status_code, 404)
+        self.assertEqual(alice.get('/api/friends/1/games').status_code, 403)
+        self.assertEqual(alice.put('/api/friends/1', json={}).status_code, 404)
+        for method, url in (
+            ('GET', '/api/games'), ('POST', '/api/games'), ('PUT', '/api/games/1'), ('DELETE', '/api/games/1'),
+            ('GET', '/api/games/1/cover/snapshot'), ('GET', '/api/discover'), ('POST', '/api/search'),
+            ('GET', '/api/igdb/playtime/123'), ('POST', '/api/igdb-token'), ('GET', '/api/friends'),
+            ('GET', '/api/account/game-defaults'), ('GET', '/api/wishlist'), ('PUT', '/api/wishlist/123'),
+            ('GET', '/steam'), ('POST', '/steam/connect'), ('POST', '/api/steam/import'),
+            ('POST', '/api/playstation/import'), ('POST', '/api/playstation/trophies/refresh'),
+        ):
+            with self.subTest(method=method, url=url):
+                self.assertEqual(admin.open(url, method=method).status_code, 403)
+        self.assertEqual(admin.delete('/api/users/1').status_code, 403)
+        self.assertEqual(admin.delete('/api/account', json={'current_password': 'password1'}).status_code, 409)
+        self.assertFalse(alice.get('/api/session').json['user']['is_admin'])
+
+    def test_concurrent_admin_self_deletions_protect_last_admin(self):
+        with app.app_context():
+            db.session.add(User(username='Reserve', username_key='reserve', password=ADMIN_PASSWORD_HASH, is_admin=True))
+            db.session.commit()
+        barrier = Barrier(2)
+
+        def delete_own_account(username):
+            client = app.test_client()
+            self.assertEqual(client.post('/login', data={'username': username, 'password': 'password1'}).status_code, 302)
+            barrier.wait(timeout=10)
+            return client.delete('/api/account', json={'current_password': 'password1'}).status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sorted(pool.map(delete_own_account, ['Admin', 'Reserve'])), [200, 409])
+        with app.app_context():
+            self.assertEqual(User.query.filter_by(is_admin=True).count(), 1)
+
+    def test_admin_collection_migration_is_atomic_and_preserves_every_other_record(self):
+        from datetime import date
+        from files.app import create_app
+        from files.migrations import ADMIN_COLLECTION_MIGRATION, migrate_admin_collection, migrate_game_copies
+        from files.models import (Friendship, GameAddon, GameCover, GameCopy, IgdbPlaytime,
+                                  PlayStationGame, SteamGame, UserAvatar, UserGameDefaults, Wish)
+
+        self.register('Alice')
+        self.register('Bob')
+        with app.app_context():
+            migrate_game_copies()
+            db.session.add(User(username='Reserve', username_key='reserve', password=ADMIN_PASSWORD_HASH, is_admin=True))
+            db.session.commit()
+            for user in User.query.order_by(User.id):
+                game = Game(user_id=user.id, title=f'Bestand von {user.username}', igdb_id=123,
+                            status='Gespielt', rating=8, version=3, playtime_minutes=321)
+                db.session.add(game)
+                db.session.flush()
+                db.session.add_all([
+                    GameCopy(game_id=game.id, platform='Steam', format='Digital', edition='Deluxe'),
+                    GamePlatformOwnership(game_id=game.id, platform='Steam'),
+                    GameAddon(game_id=game.id, addon_id=456),
+                    GameCover(game_id=game.id, data=b'cover-' + bytes([user.id]), digest='e' * 64),
+                    SteamGame(user_id=user.id, game_id=game.id, app_id=5 + user.id),
+                    PlayStationGame(game_id=game.id, account=str(user.id), sources=[], platforms={}),
+                    UserAvatar(user_id=user.id, preset='mondritter'),
+                    UserGameDefaults(user_id=user.id, values={'format': 'Digital'}),
+                    GameWriteReceipt(user_id=user.id, key=str(uuid4()), fingerprint='e' * 64,
+                                     response_body='{}', response_status=201),
+                    Wish(user_id=user.id, game_id=123, platform=6, region='DE', snapshot={},
+                         created=date(2026, 12, 6), web_seen=True, android_seen=False),
+                ])
+            db.session.add_all([
+                IgdbPlaytime(igdb_id=123, durations={'hastily': 600}),
+                Friendship(user_low=1, user_high=2, requested_by=1, status='accepted'),
+                Friendship(user_low=2, user_high=3, requested_by=3, status='accepted'),
+            ])
+            db.session.commit()
+            admin_game_id = db.session.scalar(db.select(Game.id).where(Game.user_id == 1))
+
+        def snapshot():
+            with db.engine.connect() as connection:
+                self.assertEqual(connection.exec_driver_sql('PRAGMA foreign_key_check').fetchall(), [])
+                self.assertEqual(connection.exec_driver_sql('PRAGMA integrity_check').scalar(), 'ok')
+                return {
+                    table.name: [dict(row) for row in connection.execute(
+                        db.select(table).order_by(*table.primary_key.columns)
+                    ).mappings()]
+                    for table in db.metadata.sorted_tables
+                }
+
+        with app.app_context():
+            before = snapshot()
+            with db.engine.begin() as connection:
+                connection.exec_driver_sql('''
+                    CREATE TRIGGER admin_cleanup_failure BEFORE DELETE ON game
+                    BEGIN SELECT RAISE(ABORT, 'simulated failure'); END
+                ''')
+            with self.assertRaises(SQLAlchemyError):
+                migrate_admin_collection()
+            self.assertEqual(snapshot(), before)
+            with db.engine.begin() as connection:
+                connection.exec_driver_sql('DROP TRIGGER admin_cleanup_failure')
+
+        restarted = create_app()
+        with restarted.app_context():
+            try:
+                before['game'] = [row for row in before['game'] if row['id'] != admin_game_id]
+                for table in (GameCopy, GamePlatformOwnership, GameAddon, GameCover, SteamGame, PlayStationGame):
+                    name = table.__tablename__
+                    before[name] = [row for row in before[name] if row['game_id'] != admin_game_id]
+                before['schema_migration'] += [{'name': ADMIN_COLLECTION_MIGRATION}]
+                self.assertEqual(snapshot(), before)
+                migrate_admin_collection()
+                self.assertEqual(snapshot(), before)
+            finally:
+                db.engine.dispose()
+
     def test_admin_backup_permissions_and_csrf(self):
         self.assertEqual(self.client.post('/api/admin/backup').status_code, 401)
-        self.register()
-        other = app.test_client()
-        other.post('/register', data={'username': 'Other', 'password': 'password1',
-                                     'password_confirm': 'password1'})
-        self.assertEqual(other.post('/api/admin/backup').status_code, 403)
-        self.assertNotIn('id="adminModal"', other.get('/').text)
-        self.assertIn('Serververwaltung', self.client.get('/').text)
+        self.register('Other')
+        self.assertEqual(self.client.post('/api/admin/backup').status_code, 403)
+        self.assertNotIn('id="adminModal"', self.client.get('/').text)
+        admin = self.admin_client()
+        self.assertIn('Serververwaltung', admin.get('/admin').text)
         app.config['WTF_CSRF_ENABLED'] = True
-        self.assertEqual(self.client.post('/api/admin/backup').status_code, 400)
-        token = self.client.get('/api/csrf-token').json['csrf_token']
-        response = self.client.post('/api/admin/backup', headers={'X-CSRFToken': token})
+        self.assertEqual(admin.post('/api/admin/backup').status_code, 400)
+        token = admin.get('/api/csrf-token').json['csrf_token']
+        response = admin.post('/api/admin/backup', headers={'X-CSRFToken': token})
         self.assertEqual(response.status_code, 200)
         response.close()
 
@@ -422,7 +598,7 @@ class GamesCollectionTestCase(unittest.TestCase):
                 before = list(raw.driver_connection.iterdump())
             finally:
                 raw.close()
-        response = self.client.post('/api/admin/backup')
+        response = self.admin_client().post('/api/admin/backup')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         self.assertIn('attachment;', response.headers['Content-Disposition'])
@@ -440,9 +616,9 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(len(self.client.get('/api/games').json['games']), 2)
 
     def test_admin_backup_failure_is_readable(self):
-        self.register()
+        admin = self.admin_client()
         with patch('files.routes.admin.tempfile.TemporaryDirectory', side_effect=OSError('disk full')):
-            response = self.client.post('/api/admin/backup')
+            response = admin.post('/api/admin/backup')
         self.assertEqual(response.status_code, 503)
         self.assertIn('Backup konnte nicht erstellt', response.json['error'])
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
@@ -451,32 +627,32 @@ class GamesCollectionTestCase(unittest.TestCase):
         alice, bob, charlie = self.friend_accounts()
         bob.post('/api/games', json={'title': 'Private Bibliothek', 'rating': 0,
             'owned_platform': 'Steam', 'format': 'Digital', 'status': 'Gespielt'}).json
-        self.assertEqual(alice.get('/api/friends/2/games').status_code, 403)
+        self.assertEqual(alice.get('/api/friends/3/games').status_code, 403)
         self.assertEqual(alice.post('/api/friends', json={'username': ' BÖB '}).status_code, 201)
-        self.assertEqual(alice.get('/api/friends/2/games').status_code, 403)
-        self.assertEqual(bob.get('/api/friends/1/games').status_code, 403)
+        self.assertEqual(alice.get('/api/friends/3/games').status_code, 403)
+        self.assertEqual(bob.get('/api/friends/2/games').status_code, 403)
         self.assertFalse(alice.get('/api/friends').json['friends'][0]['incoming'])
         incoming = bob.get('/api/friends').json['friends'][0]
-        self.assertEqual(incoming, {'id': 1, 'username': 'Alice', 'status': 'pending', 'incoming': True})
-        self.assertEqual(alice.put('/api/friends/2', json={}).status_code, 403)
-        self.assertEqual(charlie.put('/api/friends/1', json={}).status_code, 404)
-        self.assertEqual(bob.put('/api/friends/1', json={}).status_code, 200)
-        shared = alice.get('/api/friends/2/games')
+        self.assertEqual(incoming, {'id': 2, 'username': 'Alice', 'status': 'pending', 'incoming': True})
+        self.assertEqual(alice.put('/api/friends/3', json={}).status_code, 403)
+        self.assertEqual(charlie.put('/api/friends/2', json={}).status_code, 404)
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 200)
+        shared = alice.get('/api/friends/3/games')
         self.assertEqual(shared.status_code, 200)
         self.assertEqual(shared.headers['Cache-Control'], 'no-store')
-        self.assertEqual(shared.json['user'], {'id': 2, 'username': 'Böb'})
+        self.assertEqual(shared.json['user'], {'id': 3, 'username': 'Böb'})
         self.assertEqual(shared.json['games'][0]['title'], 'Private Bibliothek')
         self.assertEqual(shared.json['games'][0]['owned_platform'], 'Steam')
         self.assertEqual(shared.json['games'][0]['rating'], 0)
-        self.assertEqual(bob.get('/api/friends/1/games').json['games'], [])
+        self.assertEqual(bob.get('/api/friends/2/games').json['games'], [])
         self.assertEqual(alice.get('/api/games').json['games'], [])
-        self.assertEqual(charlie.get('/api/friends/2/games').status_code, 403)
+        self.assertEqual(charlie.get('/api/friends/3/games').status_code, 403)
         game_id = shared.json['games'][0]['id']
         self.assertEqual(alice.put(f'/api/games/{game_id}', json={'title': 'Hacked', 'version': 1}).status_code, 403)
         self.assertEqual(alice.delete(f'/api/games/{game_id}').status_code, 403)
-        self.assertEqual(alice.delete('/api/friends/2', json={}).status_code, 200)
-        self.assertEqual(alice.get('/api/friends/2/games').status_code, 403)
-        self.assertEqual(bob.get('/api/friends/1/games').status_code, 403)
+        self.assertEqual(alice.delete('/api/friends/3', json={}).status_code, 200)
+        self.assertEqual(alice.get('/api/friends/3/games').status_code, 403)
+        self.assertEqual(bob.get('/api/friends/2/games').status_code, 403)
         self.assertEqual(bob.get('/api/games').json['games'][0]['title'], 'Private Bibliothek')
 
     def test_custom_cover_lifecycle_and_access(self):
@@ -511,10 +687,10 @@ class GamesCollectionTestCase(unittest.TestCase):
         alice_headers, bob_headers = csrf(alice), csrf(bob)
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}, headers=alice_headers).status_code, 201)
         self.assertEqual(bob.get(cover).status_code, 404)
-        self.assertEqual(bob.put('/api/friends/1', json={}, headers=bob_headers).status_code, 200)
+        self.assertEqual(bob.put('/api/friends/2', json={}, headers=bob_headers).status_code, 200)
         self.assertEqual(bob.get(cover).data, response.data)
-        self.assertEqual(bob.get('/api/friends/1/games').json['games'][0]['custom_cover_url'], cover)
-        self.assertEqual(bob.delete('/api/friends/1', json={}, headers=bob_headers).status_code, 200)
+        self.assertEqual(bob.get('/api/friends/2/games').json['games'][0]['custom_cover_url'], cover)
+        self.assertEqual(bob.delete('/api/friends/2', json={}, headers=bob_headers).status_code, 200)
         self.assertEqual(bob.get(cover).status_code, 404)
 
         url = f"/api/games/{game['id']}"
@@ -540,20 +716,110 @@ class GamesCollectionTestCase(unittest.TestCase):
         with app.app_context():
             self.assertEqual(GameCover.query.count(), 0)
 
+    def test_profile_avatar_preset_photo_and_reset(self):
+        alice, bob, _ = self.friend_accounts()
+        app.config['WTF_CSRF_ENABLED'] = True
+        account_path = '/api/account/avatar'
+        session = alice.get('/api/session').json
+        self.assertTrue(session['capabilities']['profile_avatars'])
+        self.assertIsNone(session['user']['avatar_url'])
+        self.assertEqual(len(session['avatar_presets']), 6)
+        for preset in session['avatar_presets']:
+            with self.client.get(preset['url']) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.mimetype, 'image/webp')
+        headers = {'X-CSRFToken': session['csrf_token']}
+        payload = {'preset': 'dungeon-fuchs'}
+        self.assertEqual(alice.put(account_path, json=payload).status_code, 400)
+        anonymous_headers = {'X-CSRFToken': self.client.get('/api/session').json['csrf_token']}
+        self.assertEqual(self.client.put(account_path, json=payload, headers=anonymous_headers).status_code, 401)
+        saved = alice.put(account_path, json=payload, headers=headers)
+        self.assertEqual(saved.json, {'avatar_preset': 'dungeon-fuchs', 'avatar_url': '/static/avatars/dungeon-fuchs.webp'})
+        self.assertIn(saved.json['avatar_url'], alice.get('/').text)
+        self.assertEqual(alice.get('/api/session').json['user']['avatar_preset'], 'dungeon-fuchs')
+        self.assertIsNone(bob.get('/api/session').json['user']['avatar_url'])
+
+        buffer = BytesIO()
+        metadata = Image.Exif()
+        metadata[315] = 'Nicht übernehmen'
+        Image.new('RGB', (350, 120), 'orange').save(buffer, 'JPEG', exif=metadata)
+        uploaded = alice.put(account_path, json={'photo': b64encode(buffer.getvalue()).decode()}, headers=headers)
+        self.assertEqual(uploaded.status_code, 200)
+        url = uploaded.json['avatar_url']
+        self.assertIsNone(uploaded.json['avatar_preset'])
+        self.assertTrue(url.startswith('/api/avatars/2/'))
+        response = alice.get(url)
+        self.assertEqual(response.mimetype, 'image/jpeg')
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
+        with Image.open(BytesIO(response.data)) as photo:
+            self.assertEqual(photo.size, (256, 256))
+            self.assertFalse(photo.getexif())
+        self.assertIn(url, alice.get('/').text)
+
+        for invalid in ({}, {'preset': []}, {'preset': 'https://example.com/image.jpg'},
+                        {'preset': 'mondritter', 'user_id': 2}, {'preset': None, 'photo': ''},
+                        {'photo': None}, {'photo': '===='}, {'photo': b64encode(b'<svg></svg>').decode()}):
+            self.assertEqual(alice.put(account_path, json=invalid, headers=headers).status_code, 400)
+        self.assertEqual(alice.put(account_path, json={'photo': 'a' * (140 * 1024)}, headers=headers).status_code, 413)
+        self.assertEqual(alice.get(url).status_code, 200)
+
+        self.assertEqual(alice.put(account_path, json={'preset': 'arcade-roboter'}, headers=headers).status_code, 200)
+        self.assertEqual(alice.get(url).status_code, 404)
+        default = {'avatar_preset': None, 'avatar_url': None}
+        self.assertEqual(alice.put(account_path, json={'preset': None}, headers=headers).json, default)
+        self.assertEqual(alice.put(account_path, json={'preset': None}, headers=headers).json, default)
+        self.assertIsNone(alice.get('/api/session').json['user']['avatar_url'])
+
+    def test_uploaded_avatar_follows_friendship_permissions_and_cascades(self):
+        from files.migrations import migrate_game_copies
+        from files.models import UserAvatar
+
+        alice, bob, charlie = self.friend_accounts()
+        with app.app_context():
+            migrate_game_copies()
+        self.assertEqual(alice.post('/api/games', json={
+            'title': 'Altbestand', 'owned_platform': 'Steam', 'format': 'Digital',
+        }).status_code, 201)
+        with app.app_context():
+            UserAvatar.__table__.drop(db.engine)
+            migrate_game_copies()
+            migrate_game_copies()
+            self.assertEqual(Game.query.filter_by(user_id=2).one().title, 'Altbestand')
+            self.assertEqual(UserAvatar.query.count(), 0)
+        buffer = BytesIO()
+        Image.new('RGB', (24, 24), 'blue').save(buffer, 'JPEG')
+        uploaded = alice.put('/api/account/avatar', json={'photo': b64encode(buffer.getvalue()).decode()})
+        url = uploaded.json['avatar_url']
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(charlie.get(url).status_code, 404)
+        self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
+        self.assertNotIn('avatar_url', bob.get('/api/friends').json['friends'][0])
+        self.assertEqual(bob.get(url).status_code, 404)
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 200)
+        self.assertEqual(bob.get('/api/friends').json['friends'][0]['avatar_url'], url)
+        self.assertEqual(bob.get('/api/friends/2/games').json['user']['avatar_url'], url)
+        self.assertEqual(bob.get(url).data, alice.get(url).data)
+        self.assertEqual(bob.delete('/api/friends/2', json={}).status_code, 200)
+        self.assertEqual(bob.get(url).status_code, 404)
+        self.assertEqual(alice.delete('/api/account', json={'current_password': 'password1'}).status_code, 200)
+        with app.app_context():
+            self.assertEqual(UserAvatar.query.count(), 0)
+
     def test_friendship_decline_cancel_and_duplicates(self):
         alice, bob, _ = self.friend_accounts()
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 409)
         self.assertEqual(bob.post('/api/friends', json={'username': 'Alice'}).status_code, 409)
-        self.assertEqual(bob.delete('/api/friends/1', json={}).status_code, 200)
+        self.assertEqual(bob.delete('/api/friends/2', json={}).status_code, 200)
         self.assertEqual(alice.get('/api/friends').json['friends'], [])
-        self.assertEqual(bob.put('/api/friends/1', json={}).status_code, 404)
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 404)
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
-        self.assertEqual(alice.delete('/api/friends/2', json={}).status_code, 200)
+        self.assertEqual(alice.delete('/api/friends/3', json={}).status_code, 200)
         self.assertEqual(bob.post('/api/friends', json={'username': 'Alice'}).status_code, 201)
-        self.assertEqual(alice.put('/api/friends/2', json={}).status_code, 200)
-        self.assertEqual(alice.put('/api/friends/2', json={}).status_code, 200)
-        self.assertEqual(bob.get('/api/friends/1/games').status_code, 200)
+        self.assertEqual(alice.put('/api/friends/3', json={}).status_code, 200)
+        self.assertEqual(alice.put('/api/friends/3', json={}).status_code, 200)
+        self.assertEqual(bob.get('/api/friends/2/games').status_code, 200)
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 409)
 
     def test_concurrent_friendship_requests_keep_one_pending_pair(self):
@@ -572,13 +838,13 @@ class GamesCollectionTestCase(unittest.TestCase):
         with app.app_context():
             self.assertEqual(Friendship.query.count(), 1)
             self.assertEqual(Friendship.query.one().status, 'pending')
-        self.assertEqual(alice.get('/api/friends/2/games').status_code, 403)
-        self.assertEqual(bob.get('/api/friends/1/games').status_code, 403)
+        self.assertEqual(alice.get('/api/friends/3/games').status_code, 403)
+        self.assertEqual(bob.get('/api/friends/2/games').status_code, 403)
 
     def test_friendship_validation_authentication_and_csrf(self):
         for method, path, body in [('get', '/api/friends', None), ('post', '/api/friends', {}),
-                ('put', '/api/friends/1', {}), ('delete', '/api/friends/1', {}),
-                ('get', '/api/friends/1/games', None)]:
+                ('put', '/api/friends/2', {}), ('delete', '/api/friends/2', {}),
+                ('get', '/api/friends/2/games', None)]:
             self.assertEqual(getattr(self.client, method)(path, json=body).status_code, 401)
         alice, bob, _ = self.friend_accounts()
         for payload in ({}, {'username': []}, {'username': True}, {'username': 'x'},
@@ -593,9 +859,9 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 400)
         csrf = alice.get('/api/session').json['csrf_token']
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}, headers={'X-CSRFToken': csrf}).status_code, 201)
-        self.assertEqual(bob.put('/api/friends/1', json={}).status_code, 400)
-        self.assertEqual(alice.delete('/api/friends/2', json={}).status_code, 400)
-        self.assertEqual(alice.put('/api/friends/2', json={'status': 'accepted'}, headers={'X-CSRFToken': csrf}).status_code, 400)
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 400)
+        self.assertEqual(alice.delete('/api/friends/3', json={}).status_code, 400)
+        self.assertEqual(alice.put('/api/friends/3', json={'status': 'accepted'}, headers={'X-CSRFToken': csrf}).status_code, 400)
         self.assertEqual(alice.get('/api/friends').json['friends'][0]['status'], 'pending')
 
     def test_friendship_schema_is_additive_and_account_delete_cascades(self):
@@ -605,15 +871,15 @@ class GamesCollectionTestCase(unittest.TestCase):
             # Simulate an existing server database before the additive new table.
             Friendship.__table__.drop(db.engine)
             db.create_all()
-            self.assertEqual(User.query.count(), 3)
+            self.assertEqual(User.query.count(), 4)
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
-        self.assertEqual(bob.put('/api/friends/1', json={}).status_code, 200)
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 200)
         self.assertEqual(bob.delete('/api/account', json={'current_password': 'password1'}).status_code, 200)
         self.assertEqual(alice.get('/api/friends').json['friends'], [])
-        self.assertEqual(alice.get('/api/friends/2/games').status_code, 403)
+        self.assertEqual(alice.get('/api/friends/3/games').status_code, 403)
         with app.app_context():
             self.assertEqual(Friendship.query.count(), 0)
-            self.assertEqual(User.query.count(), 2)
+            self.assertEqual(User.query.count(), 3)
 
     def test_discovery_requires_login_and_never_changes_collection(self):
         self.assertEqual(self.client.get('/api/discover').status_code, 401)
@@ -669,7 +935,10 @@ class GamesCollectionTestCase(unittest.TestCase):
                 self.assertEqual(post.call_count, 2)
 
     def test_registration_is_case_insensitive_and_first_user_is_admin(self):
-        self.assertEqual(self.register('Tester').status_code, 302)
+        self.empty_accounts()
+        response = self.register('Tester')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.location, '/admin')
         with app.app_context():
             self.assertTrue(User.query.one().is_admin)
         self.client.post('/logout')
@@ -678,7 +947,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertIn('Benutzername existiert bereits', response.get_data(as_text=True))
 
     def test_concurrent_first_registrations_create_exactly_one_admin(self):
-        from werkzeug.security import generate_password_hash
+        self.empty_accounts()
         barrier = Barrier(2)
 
         def synchronized_hash(password):
@@ -868,7 +1137,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         deleted = self.client.delete('/api/account', json={'current_password': 'password1'})
         self.assertEqual(deleted.status_code, 200, deleted.get_json())
         with app.app_context():
-            self.assertEqual(User.query.count(), 0)
+            self.assertEqual(User.query.count(), 1)
             self.assertEqual(Game.query.count(), 0)
             self.assertEqual(GamePlatformOwnership.query.count(), 0)
 
@@ -1069,7 +1338,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         response = self.client.put('/api/account/theme', json={'theme': 'editorial'})
         self.assertEqual(response.status_code, 200, response.get_json())
         with app.app_context():
-            self.assertEqual(User.query.one().ui_theme, 'editorial')
+            self.assertEqual(User.query.filter_by(username='Tester').one().ui_theme, 'editorial')
         page = self.client.get('/')
         self.assertIn('data-ui-theme="editorial"', page.get_data(as_text=True))
         invalid = self.client.put('/api/account/theme', json={'theme': 'unknown'})
@@ -1211,10 +1480,11 @@ class GamesCollectionTestCase(unittest.TestCase):
         for theme in ([], {}, None, True):
             self.assertEqual(self.client.put('/api/account/theme', json={'theme': theme}).status_code, 400)
         with app.app_context():
-            user_id = User.query.one().id
+            user_id = User.query.filter_by(username='Tester').one().id
             self.assertEqual(Game.query.count(), 0)
+        admin = self.admin_client()
         for username in ([], {}, False, None, ''):
-            self.assertEqual(self.client.put(f'/api/users/{user_id}', json={'username': username}).status_code, 400)
+            self.assertEqual(admin.put(f'/api/users/{user_id}', json={'username': username}).status_code, 400)
         self.assertEqual(self.client.put('/api/account', json={
             'username': 'Changed', 'current_password': 'password1', 'new_password': False,
         }).status_code, 400)
@@ -1290,7 +1560,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 413)
         self.assertIn('600 KiB', response.json['error'])
         self.assertEqual(self.client.delete(f'/api/games/{2**100}').status_code, 404)
-        self.assertEqual(self.client.delete(f'/api/users/{2**100}').status_code, 404)
+        self.assertEqual(self.admin_client().delete(f'/api/users/{2**100}').status_code, 404)
         with self.client.session_transaction() as session:
             session['_user_id'] = 'invalid'
             session['_fresh'] = True
@@ -1324,8 +1594,9 @@ class GamesCollectionTestCase(unittest.TestCase):
             generate.assert_not_called()
         self.register()
         with app.app_context():
-            user_id = User.query.one().id
-        self.assertEqual(self.client.put(f'/api/users/{user_id}', json={'password': 'x' * 4097}).status_code, 400)
+            user_id = User.query.filter_by(username='Tester').one().id
+        admin = self.admin_client()
+        self.assertEqual(admin.put(f'/api/users/{user_id}', json={'password': 'x' * 4097}).status_code, 400)
         self.assertEqual(self.client.put('/api/account', json={
             'username': 'Tester', 'current_password': 'password1', 'new_password': 'x' * 4097,
         }).status_code, 400)
@@ -1371,10 +1642,10 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(alice.put('/api/account/game-defaults', json={'game_type': None, 'format': 'Physisch',
             'status': 'Gespielt', 'platforms': ['PlayStation 4']}).status_code, 200)
         self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
-        self.assertEqual(bob.put('/api/friends/1', json={}).status_code, 200)
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 200)
         with app.app_context():
             # A title without ownership must survive too, without invented copies.
-            db.session.add(Game(user_id=1, title='Ohne Besitz', format='Digital'))
+            db.session.add(Game(user_id=2, title='Ohne Besitz', format='Digital'))
             db.session.commit()
             GameCopy.__table__.drop(db.engine)
             SchemaMigration.__table__.drop(db.engine)

@@ -39,6 +39,17 @@ Gilt für das gesamte Repository. Stand: 20.10.2026. Technische Bestandsaufnahme
 - Web-Spieleeditor: Suchvorschläge enthalten nur auswählbare Treffer. Auf Desktop die Liste höher ausklappen. Nach Titelauswahl unten rechts „Abbrechen“, „Auf die Wunschliste“, „Zur Sammlung hinzufügen“ anbieten. Bestehende Einträge weiterhin über „Speichern“ bearbeiten.
 - Erscheinungsmeldungen beim nächsten Online-Aufruf auf Grundlage eines taggenauen IGDB-Termins für Plattform und Region. Android zusätzlich mit Systemmeldung bei erteilter Berechtigung.
 
+## Profilbilder seit Freigabe am 06.12.2026
+
+- Web unter Einstellungen → Konto → Profilbild, Android direkt unter Profil → Profilbild ändern. Sechs freigegebene Retro-Pixelavatare, Auswahl eines eigenen Bildes mit Vorschau und Rückkehr zum Standardbild mit Initiale. Änderungen ausdrücklich speichern. Die Einstellung gilt kontoweit und braucht zum Ändern eine Serververbindung.
+- Die Avatar-Auswahl und eigene Bilder sind dem Konto und bestätigten Freunden zugeordnet. Offene Anfragen erhalten keine Bildadresse. Eigene Bilder werden quadratisch und ohne Bildmetadaten gespeichert und über einen authentifizierten Abruf ausgeliefert. Die Motivdateien der sechs Vorlagen liegen zentral unter `files/static/avatars/`.
+
+## Serververwaltung seit Freigabe am 06.12.2026
+
+- Die bestehende Rolle `is_admin` ist für die Serververwaltung vorgesehen. Web öffnet `/admin` mit Übersicht, Benutzerverwaltung und Wartung in beiden Designs. Android öffnet die Verwaltung im Systembrowser, sobald der Server `admin_control_panel` meldet. Der Server sperrt Admin-Sitzungen für Sammeln, Wunschliste, Freundschaften und persönliche Importe. Die letzte Admin-Rolle bleibt beim Löschen geschützt. Reguläre Konten werden dabei nicht automatisch befördert.
+- Die Übersicht zählt registrierte Konten und weist Admins aus. Sammlungszahlen beziehen sich auf reguläre Konten. Ein gespeicherter Spieltitel zählt pro Sammlung, Exemplare und Wunschlisten separat. Pro Benutzer ist seine Spielanzahl sichtbar. Bestehende Benutzerdaten bei jeder Umstellung erhalten.
+- Der Betreiber erlaubt das Entfernen der Sammlung des bestehenden Kontos „Admin“. Die einmalige Startmigration ist auf den normalisierten Kontonamen und die Admin-Rolle begrenzt. Sie entfernt Spiele dieses Kontos samt ihren spielgebundenen Datensätzen. Andere Konten und deren Sammlungen bleiben erhalten. Vor Produktivupdate konsistent sichern und die Offline-Änderungen regulärer Benutzer synchronisieren.
+
 ## Steam-Import seit Freigabe am 05.12.2026
 
 - Web unter Einstellungen → Konto → Steam, Android unter Profil → Einstellungen → Steam. Steam OpenID verknüpft das eigene Steam-Konto. Die Android-Anmeldung verwendet im Systembrowser dasselbe Games-Collection-Konto. Nur der Server verwendet `STEAM_WEB_API_KEY`.

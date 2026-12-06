@@ -31,6 +31,7 @@ class PlayStationImportTest(unittest.TestCase):
             self.app = create_app()
         self.app.config['TESTING'] = True
         self.addCleanup(self.dispose)
+        self.register('Admin')
         self.client = self.register('Alice')
 
     def dispose(self):

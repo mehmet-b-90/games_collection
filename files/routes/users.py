@@ -1,9 +1,10 @@
 from flask import Blueprint, request, jsonify
 from flask_login import current_user, login_required, logout_user
+from sqlalchemy import func
 from werkzeug.security import check_password_hash, generate_password_hash
 from ..database import api_error, commit_changes
 from ..extensions import db
-from ..models import User
+from ..models import Game, User
 from ..validation import normalize_username
 
 users_bp = Blueprint('users', __name__, url_prefix='/api')
@@ -18,7 +19,16 @@ def json_object():
 def get_users():
     if not current_user.is_admin:
         return api_error('Du hast keine Berechtigung für diese Aktion.', 403)
-    return [user.to_dict() for user in User.query.all()]
+    statement = (
+        db.select(User.id, User.username, User.is_admin, func.count(Game.id).label('games'))
+        .outerjoin(Game, Game.user_id == User.id)
+        .group_by(User.id, User.username, User.is_admin)
+        .order_by(User.is_admin.desc(), User.username_key, User.id)
+    )
+    return [
+        {**row, 'games': None} if row['is_admin'] else dict(row)
+        for row in db.session.execute(statement).mappings()
+    ]
 
 @users_bp.route('/users/<int:user_id>', methods=['PUT', 'DELETE'])
 @login_required
@@ -28,9 +38,9 @@ def manage_user(user_id):
     if user_id > 2**63 - 1:
         return api_error('Das Konto wurde nicht gefunden.', 404)
     user = db.get_or_404(User, user_id)
+    if user.is_admin:
+        return api_error('Admin-Konten können ihre Zugangsdaten in den eigenen Kontoeinstellungen ändern.', 403)
     if request.method == 'DELETE':
-        if user.id == current_user.id:
-            return api_error('Admin kann sich nicht selbst löschen')
         db.session.delete(user)
         return commit_changes() or {'status': 'deleted'}
     data = json_object()
@@ -67,11 +77,16 @@ def manage_account():
         return api_error('Das aktuelle Passwort ist nicht korrekt.', 403)
     user = current_user._get_current_object()
     if request.method == 'DELETE':
-        if user.is_admin and not User.query.filter(User.id != user.id, User.is_admin.is_(True)).first():
-            successor = User.query.filter(User.id != user.id).order_by(User.id).first()
-            if successor:
-                successor.is_admin = True
-        db.session.delete(user)
+        # Test for another admin inside the delete statement so concurrent
+        # self-deletions cannot both remove the last administrator.
+        other = User.__table__.alias('other_user')
+        another_admin = db.select(other.c.id).where(other.c.id != user.id, other.c.is_admin.is_(True)).exists()
+        removed = db.session.execute(db.delete(User).where(
+            User.id == user.id, User.is_admin.is_(False) | another_admin,
+        ))
+        if not removed.rowcount:
+            db.session.rollback()
+            return api_error('Das letzte Admin-Konto kann nicht gelöscht werden.', 409)
         error = commit_changes()
         if error:
             return error

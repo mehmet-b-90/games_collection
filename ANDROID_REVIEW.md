@@ -1,5 +1,17 @@
 # Android-Codeprüfung vom 17.10.2026
 
+## Admin-Anmeldung – 06.12.2026
+
+Wenn die Sitzung `is_admin` enthält und der Server `admin_control_panel` meldet, zeigt Android einen eigenen Einstieg in die Serververwaltung. **Verwaltung im Browser öffnen** verwendet den Systembrowser für `/admin`. App- und Browsersitzung bleiben getrennt. Für die Admin-Sitzung werden Sammlungsnavigation, Offline-Vorgänge und IGDB-Zugang in der App nicht geladen. Vorhandene lokale Sammlungsdateien werden beim Rollenwechsel nicht gelöscht. Server ohne die neue Capability und reguläre Konten nutzen den bisherigen Einstieg.
+
+53 JVM-Tests, Release-Lint und der Release-Build mit JDK 17 und SDK 36 waren erfolgreich. Die lokale APK 0.12 / Code 11 wurde v2-signiert und die Signatur verifiziert. Sichtprüfung und Browserübergang auf einem Android-Gerät stehen aus.
+
+## Native Profilbilder – 06.12.2026
+
+Profil → Profilbild ändern verwendet die sechs Vorlagen des Servers und die native System-Fotoauswahl. Der Editor zeigt die runde Vorschau und speichert ausdrücklich bestätigte Änderungen direkt im Online-Konto. Die App lädt die aktuelle Auswahl mit der Sitzung. Profilbilder bestätigter Freunde werden über den bestehenden servergebundenen Bildclient geladen. Eigene Fotos bleiben außerhalb der Offline-Sammlung.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war mit JDK 17 und SDK 36 erfolgreich. 53 JVM-Tests bestanden und Release-Lint meldete keine Befunde. Die v2-Signatur der lokalen APK `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk` wurde verifiziert. Sichtprüfung und System-Fotoauswahl auf einem Android-Gerät stehen aus.
+
 ## Merge der Importfunktionen – 06.12.2026
 
 Im kombinierten Arbeitsbaum mit den lokalen DLC-Änderungen waren Release-Build und Lint erfolgreich. 53 JVM-Tests bestanden. Die v2-Signatur der lokalen APK `android/app/build/outputs/apk/release/Games-Collection-0.12-release.apk` wurde verifiziert. Sichtprüfung auf einem Android-Gerät steht aus.

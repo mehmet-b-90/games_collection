@@ -112,15 +112,16 @@ private val EditorialColors = lightColorScheme(
     CollectionTheme(model.coverClient, if (state.theme == "editorial") EditorialColors else DarkColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             var serverDialog by rememberSaveable { mutableStateOf(false) }
-            var queueOpen by rememberSaveable { mutableStateOf(false) }
-            var friendsOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
-            var settingsOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
-            var steamOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
-            var playStationOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
+            var queueOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
+            var friendsOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
+            var settingsOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
+            var avatarOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
+            var steamOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
+            var playStationOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             // Never retain a previous account's detail view or drafts across a login/server change.
-            var tab by rememberSaveable(state.server, state.username) { mutableIntStateOf(0) }
-            var filtersOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
-            var searchOpen by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
+            var tab by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableIntStateOf(0) }
+            var filtersOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
+            var searchOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             val pageState = rememberSaveableStateHolder()
             LaunchedEffect(tab, state.busy, state.server, state.username) {
                 if (tab == 3 && state.username != null && !state.busy) model.loadDiscovery()
@@ -139,6 +140,8 @@ private val EditorialColors = lightColorScheme(
                 ServerScreen(state, onConnect = { address, http -> model.connect(address, http) })
             } else if (state.username == null) {
                 LoginScreen(state, model::login, { model.connect() }, { serverDialog = true })
+            } else if (state.administrationOnly) {
+                AdministrationScreen(state, { serverDialog = true }, model::logout)
             } else {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -196,7 +199,10 @@ private val EditorialColors = lightColorScheme(
                                 else DiscoveryScreen(wishlist, model.discovery, state, { model.loadDiscovery(force = true) }, model::addDiscovered)
                             }
                             1 -> StatisticsScreen(state.summary)
-                            else -> ProfileScreen(state, { settingsOpen = true }, { friendsOpen = true }, model::logout)
+                            else -> ProfileScreen(state, { settingsOpen = true }, { friendsOpen = true }, model::logout, {
+                                model.clearError()
+                                avatarOpen = true
+                            })
                         }
                         }
                         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
@@ -213,6 +219,10 @@ private val EditorialColors = lightColorScheme(
                     model::removeFriend, model::showFriendLibrary, model::loadFriends)
             }
             if (queueOpen && state.username != null) QueueDialog(state, model::discardQueued, { queueOpen = false })
+            if (avatarOpen && state.username != null && state.avatarPresets.isNotEmpty()) {
+                ProfileAvatarEditor(state, { change -> model.saveProfileAvatar(change) { avatarOpen = false } },
+                    { avatarOpen = false })
+            }
             if (settingsOpen && state.username != null) SettingsDialog(
                 state, model::setTheme, model::setPostersPerRow, model::setShowCoverStatus,
                 model::setTitleInsideCover, model::saveGameDefaults,
@@ -255,6 +265,31 @@ private val EditorialColors = lightColorScheme(
                     text = { Text(message) }, confirmButton = { TextButton(onClick = model::clearError) { Text("OK") } })
             }
             BackHandler(enabled = state.username != null && tab != 0 && selected == null && !adding && !filtersOpen) { tab = 0 }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun AdministrationScreen(state: ViewerState, changeServer: () -> Unit, logout: () -> Unit) {
+    val context = LocalContext.current
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("Games Collection") })
+    }) { padding ->
+        Column(
+            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text("Serververwaltung", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(state.username.orEmpty(), style = MaterialTheme.typography.titleMedium)
+            Text(state.server, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { openBrowser(context, state.server.trimEnd('/') + "/admin") }, enabled = !state.busy) {
+                Text("Verwaltung im Browser öffnen")
+            }
+            OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                ProfileAction("Server wechseln", Icons.Default.Settings, !state.busy, onClick = changeServer)
+                HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
+                ProfileAction("Abmelden", Icons.AutoMirrored.Filled.ExitToApp, !state.busy, emphasize = true, onClick = logout)
+            }
         }
     }
 }
@@ -544,14 +579,16 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     }
 }
 
-@Composable private fun ProfileScreen(state: ViewerState, settings: () -> Unit, friends: () -> Unit, logout: () -> Unit) {
+@Composable private fun ProfileScreen(state: ViewerState, settings: () -> Unit, friends: () -> Unit,
+    logout: () -> Unit, editAvatar: () -> Unit) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(64.dp)) {
-            Box(contentAlignment = Alignment.Center) { Text(state.username.orEmpty().take(1).uppercase(), style = MaterialTheme.typography.headlineMedium) }
-        }
+        ProfileAvatarImage(state.username.orEmpty(), state.avatar.url, Modifier.size(64.dp))
         Text(state.username.orEmpty(), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text("Dein Profil", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (state.avatarPresets.isNotEmpty()) {
+            OutlinedButton(onClick = editAvatar, enabled = !state.busy) { Text("Profilbild ändern") }
+        }
         HorizontalDivider()
         Text("Server", style = MaterialTheme.typography.titleMedium)
         Text(state.server, color = MaterialTheme.colorScheme.onSurfaceVariant)

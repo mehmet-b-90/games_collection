@@ -36,6 +36,7 @@ Die Android-App besitzt eine eigenständige native Oberfläche mit Kotlin, Jetpa
 Lokale Korrektur vom 01.11.2026 (noch nicht in der veröffentlichten GitHub-APK): Nach Auswahl eines Titels führt „Zurück“ aus dem Editor wieder zu „Spiel hinzufügen“. Suchtext, Jahr, Titeltyp und Treffer bleiben erhalten; das gilt auch für „Spiel manuell anlegen“. Erfolgreiches Speichern beendet den Ablauf wie bisher nach dauerhafter lokaler Übernahme, gegebenenfalls mit ausstehender Synchronisierung. Die Suche selbst lässt sich weiterhin über „Zurück“ verlassen.
 
 - Freunde und Anfragen über das Profil: gegenseitige Sammlungseinsicht nach Annahme, Titelsuche, Anfragenverwaltung und Freundschaft beenden (lokaler unveröffentlichter Stand; aktualisierter Server erforderlich)
+- Unter **Profil → Profilbild ändern** einen Gaming-Avatar oder ein Bild aus der System-Fotoauswahl wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch im Web. Dafür braucht die App einen Server mit `profile_avatars` und eine Onlineverbindung.
 - Native Anmeldung, Abmeldung und optional „Eingeloggt bleiben“
 - Sammlung mit Cover-Raster, Titelsuche und Sortierung
 - Spieldetails in der eigenen Sammlung ab 0.10 unterstützen Wischgesten. Der nächste oder vorige Titel der gefilterten und sortierten Liste gleitet schon während der Geste herein. Kurze Züge federn zurück. Unter der Karte stehen Pfeile und Listenposition. Am Listenende bleibt der aktuelle Titel geöffnet.
@@ -52,7 +53,7 @@ Lokale Korrektur vom 01.11.2026 (noch nicht in der veröffentlichten GitHub-APK)
 - Einstellungen mit lokal gespeicherter Auswahl von 1–3 Postern pro Reihe (Standard: 2)
 - Externe Links zu IGDB und Deku Deals im Browser
 
-Kontoerstellung und weitergehende Kontoverwaltung, etwa Passwortänderungen oder Benutzeradministration, erfolgen weiterhin in der Webanwendung. Nach einmaligem Online-Laden ist die Sammlung auch offline verfügbar. Spiele lassen sich manuell hinzufügen, bearbeiten und löschen; Änderungen werden lokal gespeichert und später synchronisiert.
+Kontoerstellung und weitergehende Kontoverwaltung erfolgen in der Webanwendung. Mit einem Server, der das Control Panel unterstützt, führt die Admin-Anmeldung zu **Verwaltung im Browser öffnen**. Melde dich dort mit dem Admin-Konto an. Mit einem regulären Benutzerkonto ist die Sammlung nach einmaligem Online-Laden auch offline verfügbar. Änderungen werden lokal gespeichert und später synchronisiert.
 
 ## Server zuerst aktualisieren
 

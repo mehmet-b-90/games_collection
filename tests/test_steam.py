@@ -24,6 +24,7 @@ class SteamImportTest(unittest.TestCase):
         self.app.config['TESTING'] = True
         with self.app.app_context():
             self.addCleanup(self.db.engine.dispose)
+        self.register('Admin')
         self.client = self.register('Alice')
 
     def register(self, username):

@@ -1,5 +1,21 @@
 # Serverprüfung vom 19.10.2026
 
+## Admin-Control-Panel – lokal umgesetzt am 06.12.2026
+
+Nach Freigabe des Entwurfs führt die Admin-Anmeldung zu `/admin`. Die getrennte Oberfläche bietet Übersicht, Benutzerverwaltung und Wartung in Cinematic Dark und Editorial Shelf. `GET /api/admin/overview` zählt registrierte Konten einschließlich Admins sowie Spiele, Exemplare und Wunschlisteneinträge regulärer Konten. Ein Spiel zählt je Sammlung, auch bei mehreren Exemplaren. Die Benutzerliste zeigt die Spielanzahl je regulärem Konto. Wartung bindet das SQLite-Backup und den bis zum Versionssprung befristeten IGDB-Spielzeitnachtrag ein. PWA-Cache v38.
+
+Admin-Konten sind auch bei direkten HTML- und API-Aufrufen auf Verwaltungs- und Kontoaktionen beschränkt. Reguläre Benutzer können Admin-Konten weder als Freund hinzufügen noch über alte Freigaben abrufen. Verwaltungsrouten schützen Admin-Konten vor Löschungen aus der Benutzerliste. Bei der Selbstlöschung prüft SQLite den Erhalt mindestens eines Admin-Kontos im selben Statement. Die frühere automatische Beförderung des nächsten Benutzers entfällt.
+
+Der Betreiber hat den Verlust der Sammlung des bestehenden Kontos „Admin“ freigegeben. Die SQLite-Startmigration `2026_12_admin_collection` prüft den normalisierten Namen `admin` und die Admin-Rolle zusammen. Sie entfernt dieses Konto betreffende Spielzeilen und deren abhängige Exemplare, Plattformzeilen, DLCs, Cover und Spielzuordnungen zu Steam oder PlayStation per Fremdschlüsselkaskade. Kontodatensätze, andere Sammlungen, Wunschlisten, Freundschaftszeilen, gemeinsame IGDB-Daten und idempotente Schreibbelege bleiben gespeichert. Die Migration und ihr Beleg werden gemeinsam bestätigt oder zurückgesetzt. Alte Server dürfen während der Aktualisierung nicht weiter in diese Datenbank schreiben.
+
+96 Backendtests mit temporären Datenbanken bestanden. Der Migrationstest vergleicht sämtliche Tabellen mit einem Bestand aus vier Konten, prüft den Abbruch mit Rollback und wiederholt den Start. `PRAGMA integrity_check` und `foreign_key_check` waren erfolgreich. Chromium prüfte beide Designs am laufenden Gunicorn bei 320, 390, 736, 992 und 1.366 px. Geprüft wurden die Rollen, Navigation, Änderung und Löschung von Testkonten, direkter Backup-Download samt SQLite-Integrität sowie der Erhalt der beiden anderen Sammlungen. JavaScript-Syntaxprüfung und `git diff --check` erfolgreich. Die lokale Podman-Prüfung war durch das schreibgeschützte Runtime-Verzeichnis blockiert. Produktivbereitstellung steht aus.
+
+## Profilbilder in Web und API – 06.12.2026
+
+Der Server ergänzt `user_avatar` über die vorhandene transaktionale SQLite-Startmigration. Ein Konto speichert entweder eine Vorlagen-ID oder ein quadratisches JPEG mit 256 × 256 Pixeln und ohne Bildmetadaten. Das Standardbild verwendet die Initiale. Konto-Löschung kaskadiert auf den gespeicherten Avatar. `PUT /api/account/avatar` erfordert eine Anmeldung und CSRF-Token. Die Session liefert die aktuelle Auswahl sowie den gemeinsamen Vorlagenkatalog. Eigene Bilddaten werden nur an das Konto und bestätigte Freunde mit `Cache-Control: no-store` ausgeliefert. Ersetzen, Zurücksetzen und Ende der Freundschaft entziehen entsprechend den Zugriff.
+
+93 Backendtests mit temporären Datenbanken bestanden, darunter Vorlagen und Upload, CSRF, Größen- und Typvalidierung, die additive Migration mit bestehenden Spielen sowie Freundschaftszugriff und Konto-Löschung. Chromium prüfte die Einstellungsansicht in beiden Designs bei 320, 390 und 1.366 px einschließlich eines simulierten Speicherfehlers. Freundesliste und freigegebene Sammlung wurden in beiden Designs bei 390 px geprüft. JavaScript-Syntaxprüfung und isolierter Gunicorn-Healthcheck waren erfolgreich. Podman war durch die lokale Namespace-Beschränkung blockiert. Die Prüfung lief mit einem separaten Gunicorn-Prozess und temporären Testkonten.
+
 ## Merge der Importfunktionen – 06.12.2026
 
 88 Backendtests auf dem Merge-Commit und 91 im kombinierten Arbeitsbaum mit den lokalen DLC-Änderungen bestanden. Ausgeführt in einer temporären Python-Umgebung mit Projektabhängigkeiten und temporären Testdatenbanken. Podman war wegen einer lokalen Namespace-Beschränkung nicht nutzbar.

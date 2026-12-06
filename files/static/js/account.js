@@ -4,8 +4,9 @@ let persistedTheme;
 let latestThemeRequest = 0;
 let themeSaveQueue = Promise.resolve();
 
-export function openAccountModal() {
+export function openAccountModal(showProfile = false) {
     ['accountCurrentPassword', 'accountNewPassword', 'accountNewPasswordConfirm'].forEach(id => { document.getElementById(id).value = ''; });
+    if (showProfile) document.getElementById('settings-tab-profile').click();
     bootstrap.Modal.getOrCreateInstance(document.getElementById('accountModal')).show();
 }
 
@@ -15,7 +16,7 @@ export function initializeSettingsTabs() {
     const hints = {
         appearance: 'Designauswahl wird direkt übernommen.',
         defaults: 'Vorgaben gelten für neue Spiele in Web und Android.',
-        profile: 'Aktuelles Passwort für Kontoänderungen erforderlich.',
+        profile: 'Aktuelles Passwort für Benutzernamen und Passwortänderungen erforderlich.',
         app: 'Verfügbarkeit abhängig von deinem Browser.'
     };
     function selectTab(tab) {
@@ -48,9 +49,16 @@ export function initializeSettingsTabs() {
     });
 }
 
-function applyTheme(theme) {
+export function applyTheme(theme) {
     document.documentElement.dataset.uiTheme = theme;
     document.documentElement.dataset.bsTheme = theme === 'editorial' ? 'light' : 'dark';
+}
+
+export async function updateTheme(theme) {
+    const response = await apiFetch('/api/account/theme', {
+        method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({theme})
+    });
+    await responseJson(response, 'Die Darstellung konnte nicht gespeichert werden.');
 }
 
 function saveTheme(theme) {
@@ -61,10 +69,7 @@ function saveTheme(theme) {
     themeSaveQueue = themeSaveQueue.then(async () => {
         if (requestId !== latestThemeRequest) return;
         try {
-            const response = await apiFetch('/api/account/theme', {
-                method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({theme})
-            });
-            await responseJson(response, 'Die Darstellung konnte nicht gespeichert werden.');
+            await updateTheme(theme);
             persistedTheme = theme;
             if (requestId === latestThemeRequest) status.textContent = 'Darstellung gespeichert.';
         } catch (error) {

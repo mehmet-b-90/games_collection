@@ -11,13 +11,14 @@ import time
 import requests
 from flask import Blueprint, current_app, request, send_file
 from flask_login import current_user, login_required
+from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
 
 from ..database import api_error, log_exception
 from ..extensions import db
 from ..igdb import fetch_game_durations, log_upstream_failure
 from ..igdb_playtime import store_game_durations
-from ..models import Game, IgdbPlaytime, SchemaMigration
+from ..models import Game, GameCopy, IgdbPlaytime, SchemaMigration, User, Wish
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/api/admin')
 PLAYTIME_IMPORT_VERSION = '0.12'
@@ -26,16 +27,39 @@ PLAYTIME_BATCH_SIZE = 50
 _playtime_import_lock = threading.Lock()
 
 
+@admin_bp.before_request
+@login_required
+def require_admin():
+    if not current_user.is_admin:
+        return api_error('Du hast keine Berechtigung für diese Aktion.', 403)
+
+
+@admin_bp.get('/overview')
+def overview():
+    regular_games = (
+        db.select(Game.id).join(User, User.id == Game.user_id).where(User.is_admin.is_(False)).cte()
+    )
+    copies = db.select(func.count()).select_from(GameCopy).join(regular_games, GameCopy.game_id == regular_games.c.id)
+    wishes = db.select(func.count()).select_from(Wish).join(User, User.id == Wish.user_id)
+    statement = db.select(
+        db.select(func.count()).select_from(User).scalar_subquery().label('accounts'),
+        db.select(func.count()).select_from(User).where(User.is_admin.is_(True)).scalar_subquery().label('admins'),
+        db.select(func.count()).select_from(regular_games).scalar_subquery().label('games'),
+        copies.where(GameCopy.format == 'Digital').scalar_subquery().label('digital'),
+        copies.where(GameCopy.format == 'Physisch').scalar_subquery().label('physical'),
+        wishes.where(User.is_admin.is_(False)).scalar_subquery().label('wishes'),
+    )
+    totals = dict(db.session.execute(statement).mappings().one())
+    return {**totals, 'copies': totals['digital'] + totals['physical']}
+
+
 def playtime_import_available():
     return (current_app.config['APP_VERSION'] == PLAYTIME_IMPORT_VERSION
             and db.session.get(SchemaMigration, PLAYTIME_IMPORT_MARKER) is None)
 
 
 @admin_bp.post('/igdb-playtime/import')
-@login_required
 def import_igdb_playtime():
-    if not current_user.is_admin:
-        return api_error('Du hast keine Berechtigung für diese Aktion.', 403)
     if current_app.config['APP_VERSION'] != PLAYTIME_IMPORT_VERSION:
         return api_error('Der einmalige IGDB-Spielzeitimport ist in dieser Version nicht verfügbar.', 404)
     if request.args or (request.data and request.get_json(silent=True) != {}):
@@ -47,7 +71,8 @@ def import_igdb_playtime():
             return {'processed': 0, 'done': True}
         pending = db.session.scalars(
             db.select(Game.igdb_id).distinct().outerjoin(IgdbPlaytime, Game.igdb_id == IgdbPlaytime.igdb_id)
-            .where(Game.igdb_id > 0, IgdbPlaytime.igdb_id.is_(None))
+            .join(User, User.id == Game.user_id)
+            .where(User.is_admin.is_(False), Game.igdb_id > 0, IgdbPlaytime.igdb_id.is_(None))
             .order_by(Game.igdb_id).limit(PLAYTIME_BATCH_SIZE + 1)
         ).all()
         batch = pending[:PLAYTIME_BATCH_SIZE]
@@ -66,11 +91,7 @@ def import_igdb_playtime():
 
 
 @admin_bp.post('/backup')
-@login_required
 def export_database():
-    if not current_user.is_admin:
-        return api_error('Du hast keine Berechtigung für diese Aktion.', 403)
-
     download = None
     try:
         # SQLite's backup API includes committed WAL data and produces a coherent

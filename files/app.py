@@ -3,6 +3,7 @@ from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from .config import configure_app
+from .avatars import MAX_AVATAR_REQUEST
 from .covers import MAX_GAME_REQUEST_KIB
 from .database import api_error, log_exception, request_id
 from .extensions import csrf, db, login_manager
@@ -15,13 +16,15 @@ def create_app():
     db.init_app(application)
     # Flask-WTF accesses the request body, so set the route limit before its hook.
     @application.before_request
-    def allow_cover_payload():
+    def set_request_limits():
         if request.endpoint in {'games.add_game', 'games.manage_game'} and request.method in {'POST', 'PUT'}:
             request.max_content_length = MAX_GAME_REQUEST_KIB * 1024
         if request.endpoint in {'steam.apply_import', 'playstation.apply_import'}:
             request.max_content_length = 256 * 1024
         if request.endpoint in {'playstation.preview', 'playstation.update_trophies'}:
             request.max_content_length = 1024
+        if request.endpoint == 'avatars.update_avatar':
+            request.max_content_length = MAX_AVATAR_REQUEST
 
     csrf.init_app(application)
     login_manager.init_app(application)
@@ -47,7 +50,9 @@ def create_app():
         response.headers['X-Request-ID'] = request_id()
         if request.blueprint == 'steam':
             response.headers['Referrer-Policy'] = 'no-referrer'
-        if request.path.startswith('/api/') or response.status_code >= 400 or request.blueprint == 'steam' or request.endpoint in {'main.index', 'auth.login', 'auth.register'}:
+        if request.path.startswith('/api/') or response.status_code >= 400 or request.blueprint == 'steam' or request.endpoint in {
+            'main.index', 'main.admin_panel', 'auth.login', 'auth.register',
+        }:
             response.headers['Cache-Control'] = 'no-store'
         return response
 
@@ -91,9 +96,10 @@ def create_app():
         return error
 
     with application.app_context():
-        from .migrations import migrate_game_copies, migrate_game_playtime
+        from .migrations import migrate_admin_collection, migrate_game_copies, migrate_game_playtime
         migrate_game_copies()
         migrate_game_playtime()
+        migrate_admin_collection()
     return application
 
 app = create_app()

@@ -2,9 +2,10 @@
 from flask import Blueprint, request
 from flask_login import current_user, login_required
 from sqlalchemy import or_
+from ..avatars import avatar_fields
 from ..database import api_error, commit_changes
 from ..extensions import db
-from ..models import Friendship, Game, User
+from ..models import Friendship, Game, User, UserAvatar
 from ..validation import normalize_username
 
 friends_bp = Blueprint('friends', __name__, url_prefix='/api/friends')
@@ -12,11 +13,15 @@ friends_bp = Blueprint('friends', __name__, url_prefix='/api/friends')
 
 def pair_with(user_id):
     low, high = sorted((current_user.id, user_id))
-    return Friendship.query.filter_by(user_low=low, user_high=high).first()
+    regular_account = db.select(User.id).where(User.id == user_id, User.is_admin.is_(False)).exists()
+    return Friendship.query.filter_by(user_low=low, user_high=high).filter(regular_account).first()
 
 
-def public_user(user):
-    return {'id': user.id, 'username': user.username}
+def public_user(user, avatar=None):
+    profile = {'id': user.id, 'username': user.username}
+    if url := avatar_fields(avatar)['avatar_url']:
+        profile['avatar_url'] = url
+    return profile
 
 
 @friends_bp.route('', methods=['GET', 'POST'])
@@ -28,9 +33,11 @@ def friends():
         pairs = Friendship.query.filter(or_(Friendship.user_low == current_user.id,
                                             Friendship.user_high == current_user.id)).all()
         ids = [p.user_high if p.user_low == current_user.id else p.user_low for p in pairs]
-        users = {u.id: u for u in User.query.filter(User.id.in_(ids)).all()}
+        users = {u.id: u for u in User.query.filter(User.id.in_(ids), User.is_admin.is_(False)).all()}
+        friend_ids = [other for pair, other in zip(pairs, ids) if pair.status == 'accepted' and other in users]
+        avatars = {avatar.user_id: avatar for avatar in UserAvatar.query.filter(UserAvatar.user_id.in_(friend_ids))}
         return {'friends': sorted([
-            {**public_user(users[other]), 'status': p.status,
+            {**public_user(users[other], avatars.get(other)), 'status': p.status,
              'incoming': p.requested_by != current_user.id}
             for p, other in zip(pairs, ids) if other in users
         ], key=lambda item: item['username'].casefold())}
@@ -40,7 +47,7 @@ def friends():
     username = data['username'].strip()
     if not 3 <= len(username) <= 150:
         return api_error('Der Benutzername muss 3 bis 150 Zeichen lang sein.')
-    user = User.query.filter_by(username_key=normalize_username(username)).first()
+    user = User.query.filter_by(username_key=normalize_username(username), is_admin=False).first()
     if user is None:
         return api_error('Kein Konto mit diesem Benutzernamen gefunden.', 404)
     if user.id == current_user.id:
@@ -94,5 +101,5 @@ def friend_collection(user_id):
     if user is None:
         return api_error('Diese Sammlung ist nicht freigegeben.', 403)
     games = Game.query.filter_by(user_id=user_id).order_by(Game.title, Game.id).all()
-    return {'user': public_user(user),
+    return {'user': public_user(user, db.session.get(UserAvatar, user.id)),
             'games': [game.to_dict(include_playtime=False, include_addons=False) for game in games]}

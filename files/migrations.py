@@ -1,8 +1,9 @@
-"""Additive, transactional SQLite data migrations; never recreate existing tables."""
+"""Transactional SQLite data migrations; never recreate existing tables."""
 from .extensions import db
 from .models import PLAYTIME_CONSTRAINT
 
 COPIES_MIGRATION = '2026_11_game_copies'
+ADMIN_COLLECTION_MIGRATION = '2026_12_admin_collection'
 
 
 def migrate_game_copies():
@@ -43,6 +44,27 @@ def migrate_game_playtime():
                     'ALTER TABLE game ADD COLUMN playtime_minutes INTEGER '
                     f'CONSTRAINT playtime_range CHECK ({PLAYTIME_CONSTRAINT})'
                 )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+
+
+def migrate_admin_collection():
+    with db.engine.connect() as connection:
+        connection.exec_driver_sql('BEGIN IMMEDIATE')
+        try:
+            marker = connection.exec_driver_sql(
+                'INSERT INTO schema_migration (name) VALUES (?) ON CONFLICT (name) DO NOTHING',
+                (ADMIN_COLLECTION_MIGRATION,),
+            )
+            if marker.rowcount:
+                # The operator authorized clearing the named Admin account only.
+                # Related rows follow the existing game foreign-key cascades.
+                connection.exec_driver_sql('''
+                    DELETE FROM game
+                    WHERE user_id IN (SELECT id FROM user WHERE is_admin = 1 AND username_key = ?)
+                ''', ('admin',))
             connection.commit()
         except Exception:
             connection.rollback()

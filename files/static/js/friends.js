@@ -1,10 +1,12 @@
 import {gameCopies} from './copies.js';
 import {apiFetch, responseJson} from './api.js';
+import {renderAvatar} from './profile-avatar.js';
 
 export function initializeFriends() {
     const list = document.getElementById('friendsList');
     const status = document.getElementById('friendsStatus');
     const library = document.getElementById('friendLibrary');
+    const libraryAvatar = document.getElementById('friendLibraryAvatar');
     const grid = document.getElementById('friendLibraryGrid');
     const search = document.getElementById('friendLibrarySearch');
     let busy = false;
@@ -21,6 +23,7 @@ export function initializeFriends() {
         library.hidden = true;
         list.hidden = false;
         document.getElementById('friendRequestForm').hidden = false;
+        libraryAvatar.replaceChildren();
         grid.replaceChildren();
         search.value = '';
     }
@@ -74,6 +77,7 @@ export function initializeFriends() {
         const data = await request(`/api/friends/${id}/games`);
         games = data.games;
         document.getElementById('friendLibraryTitle').textContent = `Sammlung von ${data.user.username}`;
+        renderAvatar(libraryAvatar, data.user.username, data.user.avatar_url);
         library.hidden = false;
         list.hidden = true;
         document.getElementById('friendRequestForm').hidden = true;
@@ -93,7 +97,12 @@ export function initializeFriends() {
             if (!entries.length) section.append(node('p', 'Noch keine Einträge.'));
             entries.forEach(friend => {
                 const row = node('div', null, 'friend-row');
-                row.append(node('strong', friend.username));
+                const identity = node('div', null, 'friend-identity');
+                const avatar = node('span', null, 'avatar');
+                avatar.setAttribute('aria-hidden', 'true');
+                renderAvatar(avatar, friend.username, friend.avatar_url);
+                identity.append(avatar, node('strong', friend.username));
+                row.append(identity);
                 if (friend.status === 'accepted') row.append(button('Sammlung ansehen', () => run(() => loadLibrary(friend.id))));
                 if (friend.status === 'pending' && friend.incoming) row.append(button('Annehmen', () => run(async () => {
                     await request(`/api/friends/${friend.id}`, 'PUT', {}); await load();

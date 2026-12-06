@@ -26,6 +26,7 @@ internal data class CollectionDetailPage(val previous: Game?, val next: Game?, v
 
 data class ViewerState(
     val server: String = "", val username: String? = null, val busy: Boolean = false,
+    val administrationOnly: Boolean = false,
     val games: List<Game> = emptyList(), val platforms: List<String> = emptyList(),
     val theme: String = "cinematic", val postersPerRow: Int = 2, val showCoverStatus: Boolean = true,
     val titleInsideCover: Boolean = false,
@@ -35,6 +36,7 @@ data class ViewerState(
     val gameDefaults: GameDefaults = GameDefaults(), val supportsGameDefaults: Boolean = false,
     val supportsWishlist: Boolean = false, val supportsSteamImport: Boolean = false,
     val supportsPlayStation: Boolean = false, val supportsPlayStationTrophyRefresh: Boolean = false,
+    val avatar: AccountAvatar = AccountAvatar(), val avatarPresets: List<AvatarPreset> = emptyList(),
     val defaultsMessage: String? = null,
     val summary: CollectionSummary = CollectionSummary()
 )
@@ -47,7 +49,9 @@ class CollectionViewModel(application: Application, private val savedState: Save
     private val offlineStore = OfflineStore(application)
     private var offline: OfflineCollection? = null
     private var api: ApiClient? = null
-    internal val coverClient: ApiClient? get() = api?.takeIf { sessionVerified && state.connected }
+    internal val coverClient: ApiClient? get() = api?.takeIf {
+        sessionVerified && state.connected && !state.administrationOnly
+    }
 
     private var owner: String? = null
     private var sessionVerified = false
@@ -112,7 +116,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
                 val message = when (error) {
                     is SSLException -> "Das HTTPS-Zertifikat wird nicht als vertrauenswürdig erkannt. Prüfe das Serverzertifikat."
                     is ApiException -> error.message.orEmpty()
-                    is IOException -> "Server nicht erreichbar. Lokal gespeicherte Änderungen bleiben erhalten. Synchronisiere später erneut."
+                    is IOException -> if (state.administrationOnly) "Der Server ist derzeit nicht erreichbar."
+                        else "Server nicht erreichbar. Lokal gespeicherte Änderungen bleiben erhalten. Synchronisiere später erneut."
                     is IllegalStateException -> error.message.orEmpty()
                     else -> "Die Serverantwort konnte nicht verarbeitet werden. Prüfe, ob Server und App aktuell sind."
                 }
@@ -151,43 +156,49 @@ class CollectionViewModel(application: Application, private val savedState: Save
             }
             val session = withContext(Dispatchers.IO) { api!!.session() }
             applySession(session)
-            if (state.username != null) synchronize()
+            if (state.username != null && !state.administrationOnly) synchronize()
         }
     }
 
     private suspend fun applySession(session: JSONObject) {
         val user = session.optJSONObject("user")
+        val capabilities = session.optJSONObject("capabilities")
+        val administrationOnly = capabilities?.optBoolean("admin_control_panel") == true && user?.optBoolean("is_admin") == true
         val nextOwner = user?.let { "${state.server}|${it.getInt("id")}" }
-        if (owner != nextOwner) {
+        if (owner != nextOwner || state.administrationOnly != administrationOnly) {
             steam = SteamImportState()
             playStation = PlayStationImportState()
             closeFriends()
             resetDiscovery()
-            val nextOffline = if (nextOwner == null) null else withContext(Dispatchers.IO) { offlineStore.read(nextOwner) }
+            val nextOffline = if (nextOwner == null || administrationOnly) null
+                else withContext(Dispatchers.IO) { offlineStore.read(nextOwner) }
             searchResults = emptyList()
             filterJob?.cancel(); filter = CollectionFilter(); sort = GameSort.NEWEST; visibleGames = emptyList()
-            editor = EditorState.restoreForOwner(savedState["editor"], savedState["editor_owner"], nextOwner)
+            editor = if (administrationOnly) EditorState()
+                else EditorState.restoreForOwner(savedState["editor"], savedState["editor_owner"], nextOwner)
             if (owner != null) withContext(Dispatchers.IO) { igdbStore.write(emptyList()) }
             owner = nextOwner
             offline = nextOffline
             state = state.copy(games = emptyList(), queue = emptyList(), summary = CollectionSummary())
             // Keep a restored draft while anonymous; release it only after a verified account change or logout.
-            if (nextOwner != null) updateEditor(editor)
+            if (nextOwner != null && !administrationOnly) updateEditor(editor)
         }
-        if (!sessionVerified && nextOwner != null) {
+        if (!sessionVerified && nextOwner != null && !administrationOnly) {
             editor = EditorState.restoreForOwner(savedState["editor"], savedState["editor_owner"], nextOwner)
         }
         sessionVerified = nextOwner != null
         val defaults = GameDefaults.fromJson(user?.optJSONObject("game_defaults"))
         state = state.copy(connected = true, username = user?.text("username"), gameDefaults = defaults,
-            supportsWishlist = session.optJSONObject("capabilities")?.optBoolean("wishlist") == true,
-            supportsSteamImport = session.optJSONObject("capabilities")?.optBoolean("steam_import") == true,
-            supportsPlayStation = session.optJSONObject("capabilities")?.optBoolean("playstation_import") == true,
-            supportsPlayStationTrophyRefresh = session.optJSONObject("capabilities")?.optBoolean("playstation_trophy_refresh") == true,
-            supportsGameDefaults = session.optJSONObject("capabilities")?.optBoolean("game_defaults") == true,
+            administrationOnly = administrationOnly,
+            supportsWishlist = !administrationOnly && capabilities?.optBoolean("wishlist") == true,
+            supportsSteamImport = !administrationOnly && capabilities?.optBoolean("steam_import") == true,
+            supportsPlayStation = !administrationOnly && capabilities?.optBoolean("playstation_import") == true,
+            supportsPlayStationTrophyRefresh = !administrationOnly && capabilities?.optBoolean("playstation_trophy_refresh") == true,
+            supportsGameDefaults = !administrationOnly && capabilities?.optBoolean("game_defaults") == true,
+            avatar = AccountAvatar.fromJson(user), avatarPresets = AvatarPreset.fromSession(session),
             defaultsMessage = null)
-        if (nextOwner != null) preferences.edit { putString("game_defaults:$nextOwner", defaults.json().toString()) }
-        if (nextOwner != null) {
+        if (nextOwner != null && !administrationOnly) {
+            preferences.edit { putString("game_defaults:$nextOwner", defaults.json().toString()) }
             if (offline == null) offline = OfflineCollection(nextOwner, user!!.text("username"))
             preferences.edit { putString("offline_owner", nextOwner) }
             publishOffline()
@@ -205,7 +216,9 @@ class CollectionViewModel(application: Application, private val savedState: Save
         sessionVerified = false
         preferences.edit { remove("offline_owner") }
         state = state.copy(queue = emptyList(), gameDefaults = GameDefaults(), supportsGameDefaults = false,
+            administrationOnly = false,
             supportsSteamImport = false, supportsPlayStation = false, supportsPlayStationTrophyRefresh = false,
+            avatar = AccountAvatar(), avatarPresets = emptyList(),
             defaultsMessage = null)
         filterJob?.cancel(); owner = null; editor = EditorState(); searchResults = emptyList()
         filter = CollectionFilter(); sort = GameSort.NEWEST; visibleGames = emptyList()
@@ -241,7 +254,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         // Always verify the server account before sending any account-bound outbox entry.
         val expectedOwner = owner
         applySession(withContext(Dispatchers.IO) { api!!.session() })
-        if (owner == null || (expectedOwner != null && owner != expectedOwner)) return
+        if (state.administrationOnly || owner == null || (expectedOwner != null && owner != expectedOwner)) return
         val keys = offline?.queue.orEmpty().map { it.write.key }
         for (key in keys) {
             val value = offline ?: return
@@ -353,7 +366,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     fun pickCover(uri: Uri) = action {
         val draft = editor.game?.takeIf { editor.open && editor.editing && editor.pending == null } ?: return@action
         val image = try {
-            withContext(Dispatchers.IO) { prepareCustomCover(getApplication(), uri) }
+            withContext(Dispatchers.IO) { prepareJpeg(getApplication(), uri) }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -364,6 +377,15 @@ class CollectionViewModel(application: Application, private val savedState: Save
 
     private fun requireCoverSupport() {
         check(api?.supportsCustomCovers == true) { "Bitte aktualisiere den Games-Collection-Server, damit eigene Cover gespeichert werden können." }
+    }
+
+    internal fun saveProfileAvatar(change: AvatarChange, saved: () -> Unit) = action {
+        val client = checkNotNull(coverClient?.takeIf { state.avatarPresets.isNotEmpty() }) {
+            "Zum Speichern des Profilbilds bitte mit einem aktuellen Server verbinden."
+        }
+        val avatar = withContext(Dispatchers.IO) { client.saveProfileAvatar(change) }
+        state = state.copy(avatar = avatar)
+        saved()
     }
 
     fun dismissEditor() {
@@ -377,7 +399,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     fun login(username: String, password: String, remember: Boolean) = action {
         val result = withContext(Dispatchers.IO) { api!!.login(username.trim(), password, remember) }
         applySession(result)
-        synchronize()
+        if (!state.administrationOnly) synchronize()
     }
     fun refresh() = action { synchronize() }
 

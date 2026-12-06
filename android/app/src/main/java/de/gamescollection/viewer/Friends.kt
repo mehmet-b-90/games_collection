@@ -6,21 +6,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
-data class Friend(val id: Int, val username: String, val status: String, val incoming: Boolean) {
+data class Friend(val id: Int, val username: String, val status: String, val incoming: Boolean, val avatarUrl: String = "") {
     companion object {
         fun fromJson(json: JSONObject) = Friend(json.getInt("id"), json.getString("username"),
-            json.getString("status"), json.getBoolean("incoming"))
+            json.getString("status"), json.getBoolean("incoming"), json.text("avatar_url"))
     }
 }
 
-data class FriendLibrary(val username: String, val games: List<Game>) {
+data class FriendLibrary(val username: String, val games: List<Game>, val avatarUrl: String = "") {
     companion object {
-        fun fromJson(json: JSONObject) = FriendLibrary(json.getJSONObject("user").getString("username"),
-            json.getJSONArray("games").objects().map(Game::fromJson))
+        fun fromJson(json: JSONObject): FriendLibrary {
+            val user = json.getJSONObject("user")
+            return FriendLibrary(user.getString("username"), json.getJSONArray("games").objects().map(Game::fromJson),
+                user.text("avatar_url"))
+        }
     }
 }
 
@@ -60,7 +64,10 @@ fun FriendsScreen(state: FriendsState, refresh: () -> Unit, invite: (String) -> 
                 items(entries, key = { it.id }) { friend ->
                     OutlinedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(friend.username, style = MaterialTheme.typography.titleMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                ProfileAvatarImage(friend.username, friend.avatarUrl, Modifier.size(36.dp))
+                                Text(friend.username, style = MaterialTheme.typography.titleMedium)
+                            }
                             if (friend.status == "accepted") OutlinedButton(onClick = { view(friend.id) }, enabled = !state.loading) { Text("Sammlung ansehen") }
                             if (friend.status == "pending" && friend.incoming) Button(onClick = { accept(friend.id) }, enabled = !state.loading) { Text("Annehmen") }
                             TextButton(onClick = { if (friend.status == "accepted") removing = friend else remove(friend.id) }, enabled = !state.loading) {
@@ -73,7 +80,10 @@ fun FriendsScreen(state: FriendsState, refresh: () -> Unit, invite: (String) -> 
         } else {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Sammlung von ${library.username}", style = MaterialTheme.typography.titleLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProfileAvatarImage(library.username, library.avatarUrl, Modifier.size(42.dp))
+                        Text("Sammlung von ${library.username}", style = MaterialTheme.typography.titleLarge)
+                    }
                     Text("${library.games.size} Spiele · Nur ansehen", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = closeLibrary, enabled = !state.loading) { Text("Zurück zu Freunden") }
                     FormTextField(query, { query = it }, "Sammlung durchsuchen", Modifier.fillMaxWidth())

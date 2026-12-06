@@ -99,7 +99,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .deku-action { color: #fff; background: #287f56; border-color: #287f56; white-space: nowrap; }
 .deku-action:hover { color: #fff; background: #216a48; border-color: #216a48; transform: translateY(-1px); }
 .profile-button { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 4px 12px 4px 5px; border: 1px solid var(--border); border-radius: 999px; color: var(--text); background: var(--surface); }
-.avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #fff; background: linear-gradient(140deg, var(--accent), #39a6a0); font-weight: 800; }
+.avatar { position: relative; display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; overflow: hidden; border-radius: 50%; color: #fff; background: linear-gradient(140deg, var(--accent), #39a6a0); font-weight: 800; }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 .app-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr); min-height: calc(100vh - 72px); }
 .filter-panel { position: sticky; top: var(--desktop-navigation-height); align-self: start; height: calc(100vh - var(--desktop-navigation-height)); overflow-y: auto; background: var(--bg-soft); border-right: 1px solid var(--border); }
@@ -295,6 +296,7 @@ body.vh-100 .form-check-label { cursor: pointer; }
     .mobile-nav a, .mobile-nav button { display: grid; min-height: 42px; place-items: center; gap: 1px; padding: 2px 5px; border: 0; border-radius: 14px; color: var(--text-muted); background: transparent; text-decoration: none; font-size: .58rem; line-height: 1; transition: color var(--transition), background var(--transition), transform var(--transition); }
     .mobile-nav a:active, .mobile-nav button:active { transform: scale(.96); }
     .mobile-nav span { font-size: 1rem; }.mobile-nav .active { color: var(--accent-strong); background: var(--accent-soft); }
+    .mobile-nav .mobile-avatar { width: 20px; height: 20px; font-size: .68rem; }
     .mobile-add { position: fixed; right: max(18px, calc((100vw - 460px) / 2 + 12px)); bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 1031; display: grid; place-items: center; width: 54px; height: 54px; border: 1px solid color-mix(in srgb, #fff 24%, transparent); border-radius: 50%; color: #fff; background: var(--accent); box-shadow: 0 12px 30px color-mix(in srgb, var(--accent) 42%, transparent); font-size: 1.6rem; }
 }
 
@@ -379,7 +381,9 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 .friends-list > section > p:last-child { margin-bottom: 0; }
 .friend-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 0; }
 .friend-row + .friend-row { border-top: 1px solid var(--border); }
-.friend-row strong { flex: 1 1 160px; overflow-wrap: anywhere; }
+.friend-identity { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.friend-identity h2 { margin: 0; }
+.friend-row .friend-identity { flex: 1 1 160px; }
 #friendLibrary { margin-top: 32px; }
 #friendLibrarySearch { width: 100%; margin: 12px 0; }
 #friendLibraryGrid h3 { font-size: 1rem; margin: 12px 0; overflow-wrap: anywhere; }
@@ -387,11 +391,6 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 #friendLibraryGrid details p { margin-top: 8px; }
 
 /* Extensible administration sections share the active app theme. */
-.server-admin-body { display: grid; gap: 1.5rem; }
-.server-admin-body section + section { border-top: 1px solid var(--border-color, #8885); padding-top: 1.5rem; }
-.server-admin-body h3 { font-size: 1.1rem; }
-.admin-user-controls { min-width: 0; }
-.admin-user-controls input { flex: 1 1 120px; min-width: 0; }
 #adminUserList .fw-bold { overflow-wrap: anywhere; }
 
 /* Account defaults: compact controls and touch-friendly multi-selection. */
@@ -429,6 +428,31 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 .settings-info-list dt { color: var(--text-muted); font-size: .8rem; }
 .settings-info-list dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .settings-info-list a { color: var(--text); text-decoration: underline; }
+
+.profile-avatar-settings { display: grid; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.profile-avatar-heading { display: flex; align-items: center; gap: 12px; }
+.profile-avatar-heading .avatar { width: 56px; height: 56px; font-size: 1.4rem; }
+.profile-avatar-heading h3 { margin: 0; font-size: 1rem; }
+.profile-avatar-heading p { margin: 2px 0 0; font-size: .8rem; color: var(--text-muted); }
+.profile-avatar-options { min-width: 0; margin: 0; padding: 0; border: 0; }
+.profile-avatar-options legend { margin-bottom: 7px; color: var(--text-muted); font-size: .8rem; }
+.profile-avatar-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.profile-avatar-presets label { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 7px 3px; border: 1px solid var(--border); border-radius: 10px; text-align: center; font-size: .73rem; font-weight: 650; cursor: pointer; }
+.profile-avatar-presets label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.profile-avatar-presets label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profile-avatar-presets img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.profile-avatar-presets span { overflow-wrap: anywhere; }
+.profile-avatar-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.profile-avatar-actions button { min-height: 42px; }
+.profile-avatar-actions button:disabled { opacity: .58; cursor: default; }
+.profile-avatar-settings .setting-status { margin: 0; }
+.profile-avatar-settings .setting-status.is-error { color: var(--danger); }
+@media (min-width: 576px) {
+    .profile-avatar-presets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 359px) {
+    .profile-avatar-presets label { font-size: .69rem; }
+}
 
 .steam-settings { display: grid; gap: 10px; padding-block: 14px; border-block: 1px solid var(--border); }
 .steam-settings h3 { margin: 0 0 3px; font-size: 1rem; }
