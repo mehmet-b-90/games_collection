@@ -1,5 +1,9 @@
 # Android-Codeprüfung vom 17.10.2026
 
+## Gemeinsame Versionsnummer – 06.12.2026
+
+Gradle liest den Versionsnamen aus derselben `files/VERSION` wie der Server und gibt ihn über `BuildConfig.VERSION_NAME` an die Info-Ansicht weiter. `testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. APK-Metadaten bestätigen 0.50 / Code 12. Die v2-Signatur wurde verifiziert. Eine Geräte-Sichtprüfung steht aus.
+
 ## Lokaler Stand 0.50 – 06.12.2026
 
 Android 0.50 verwendet VersionCode 12. Release-Build und Lint erfolgreich, 53 JVM-Tests bestanden. Metadaten, Info-Text im APK-Code und v2-Signatur geprüft. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.50-release.apk`. Geräte-Sichtprüfung steht aus.

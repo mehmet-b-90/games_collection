@@ -1,5 +1,15 @@
 # Games Collection – Projektkontext
 
+## Gemeinsame Versionsnummer – 06.12.2026
+
+Der aktuelle lokale Quellcode liegt in `/home/mehmet/Dokumente/ChatGPT/Games Collection` auf `main`. Flask und Gradle lesen die gemeinsame Version **0.50** aus `files/VERSION`. Die Datei gehört zum Quellstand, damit Serverimage und APK beim Build aus demselben Checkout denselben Versionsnamen erhalten. Androids numerischer VersionCode bleibt separat. Für einen Versionswechsel beide Artefakte neu bauen und Info-Anzeige, Admin-Info und APK-Metadaten prüfen.
+
+96 Backendtests mit temporären Datenbanken bestanden. Flask lieferte in Konto- und Admin-Ansicht „Web-Version 0.50“. Das lokal gebaute Podman-Image `localhost/games-collection:0.50-version-check` lieferte beim isolierten Start 0.50 und enthält die aktuelle PlayStation-Vorlage. Android-Release-Tests, Lint und Build erfolgreich. Die APK meldet 0.50 / Code 12 und ihre v2-Signatur wurde verifiziert. Eine Geräte-Sichtprüfung steht aus. Der laufende Dienst aus `/home/mehmet/Container/Games Collection` verwendet auf 7000 und 7001 weiterhin das bisherige Image 0.12. Der Betreiber übernimmt die GitHub-Release-Einträge für 0.50 selbst. Der Quellcode-Push auf `main` kann die reguläre Veröffentlichung der Image-Tags `latest` und `sha-…` auslösen.
+
+## Lokalen PlayStation-Menüpunkt geprüft – 06.12.2026
+
+Der laufende lokale Podman-Container aus dem separaten Compose-Ordner meldet noch **0.12**. Seine Vorlage enthält den dauerhaft sichtbaren Eintrag aus 0.50 noch nicht. Die PSN-Serverkonfiguration ist vorhanden. `/api/session` meldete für `http://127.0.0.1:7000` keine PlayStation-Freigabe und für `http://127.0.0.1:7001` eine Freigabe. Beide Healthchecks waren erfolgreich. Für die dauerhafte Anzeige benötigt der lokale Compose-Dienst ein aus dem aktuellen Projektstand gebautes Image. Die Prüfung war lesend. Der laufende Container wurde nicht ersetzt.
+
 ## Lokaler Stand 0.50 – 06.12.2026
 
 Server/Web und Android auf Betreiberauftrag auf 0.50 angehoben. Der lokale Abschlusscommit umfasst auch den dauerhaft sichtbaren PlayStation-Eintrag. Der auf 0.12 begrenzte IGDB-Nachimport wurde aus UI und API entfernt. Gespeicherte Spielzeiten und der Abruf je Titel sind weiterhin verfügbar. 96 Backendtests bestanden. Die Web-Version wurde im gerenderten Info-Reiter geprüft. PWA-Cache v40.

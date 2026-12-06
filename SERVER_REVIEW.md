@@ -1,5 +1,9 @@
 # Serverprüfung vom 19.10.2026
 
+## Gemeinsame Versionsnummer – 06.12.2026
+
+Flask liest `APP_VERSION` aus `files/VERSION`. 96 Backendtests bestanden. Renderprüfung mit temporärer Datenbank bestätigte „Web-Version 0.50“ an der regulären Oberfläche und unter `/admin`. Das lokal gebaute Podman-Image wurde isoliert auf Versionswert und aktuelle PlayStation-Vorlage geprüft. Eine Aktualisierung des laufenden Compose-Dienstes steht aus.
+
 ## Lokaler Serverstand 0.50 – 06.12.2026
 
 Die befristete Nachimport-Aktion für IGDB-Spielzeiten wurde mit dem Versionssprung aus der Serververwaltung, dem Webmodul und der API entfernt. Gespeicherte Zeitwerte, bestätigte leere Ergebnisse und der bisherige Migrationsbeleg bleiben in SQLite. Die bestehende Abfrage je Titel bleibt verfügbar. PWA-Cache v40.

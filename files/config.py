@@ -1,6 +1,7 @@
 import os
+from pathlib import Path
 
-APP_VERSION = '0.50'
+APP_VERSION = Path(__file__).with_name('VERSION').read_text(encoding='utf-8').strip()
 MAX_PLAYTIME_MINUTES = 59_999_999
 
 PLATFORMS = {

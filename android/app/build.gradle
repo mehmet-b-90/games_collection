@@ -11,6 +11,7 @@ if (releasePropertiesFile.exists()) {
 }
 def signingFields = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']
 def releaseSigningReady = signingFields.every { releaseProperties.getProperty(it)?.trim() }
+def appVersion = providers.fileContents(rootProject.layout.projectDirectory.file('../files/VERSION')).asText.get().trim()
 
 android {
     namespace 'de.gamescollection.viewer'
@@ -21,7 +22,7 @@ android {
         minSdk 26
         targetSdk 36
         versionCode 12
-        versionName '0.50'
+        versionName appVersion
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
 

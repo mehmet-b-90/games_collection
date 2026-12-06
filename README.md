@@ -28,7 +28,7 @@ Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
 - **Profilbild personalisieren** · Unter **Einstellungen → Konto → Profilbild** einen von sechs Gaming-Avataren oder ein eigenes JPEG-, PNG- oder WebP-Bild wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch in Android und ist für bestätigte Freunde sichtbar.
 - **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Die Serververwaltung für Admin-Konten zeigt registrierte Konten, Spiele, Exemplare und Wunschlisteneinträge. Dort lassen sich Benutzer verwalten und konsistente SQLite-Backups exportieren.
 
-Der lokale Web-Stand ist **0.50**. Unter **Einstellungen → Info** steht die Version des verbundenen Webservers. Vor einem Update auf die Exemplarverwaltung den [datenerhaltenden Migrationsweg](docs/EXEMPLARE.md) beachten.
+Die gemeinsame Versionsnummer von Server/Web und Android steht in [files/VERSION](files/VERSION). Beide Builds übernehmen sie automatisch. Unter **Einstellungen → Info** steht die Version des laufenden Webservers. Nach einer Versionsänderung das Serverimage neu bauen und den Container mit diesem Image neu erstellen. Vor einem Update auf die Exemplarverwaltung den [datenerhaltenden Migrationsweg](docs/EXEMPLARE.md) beachten.
 
 Bereits gespeicherte IGDB-Spielzeiten stehen in der Sammlung weiterhin zur Verfügung.
 
