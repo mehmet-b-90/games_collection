@@ -1,4 +1,22 @@
-# Android-Codeprüfung vom 17.10.2026
+# Android-Prüfprotokoll
+
+Die Einträge sind datierte Prüfnachweise. Die GitHub-APK und ihr Abgleich mit dem lokalen Artefakt stehen im [Projektkontext](PROJECT_CONTEXT.md). Die Geräteprüfung in beiden Designs sowie persönliche Import- und Synchronisierungsprüfungen stehen aus.
+
+## Lokaler Versionsstand 0.51 – 07.12.2026
+
+Android liest **0.51** aus `files/VERSION` und verwendet VersionCode **13**. `testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 54 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Versionsname, VersionCode, v2-Signatur und der Text „Android-Version 0.51“ im APK-Code wurden geprüft. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.51-release.apk`. Die Prüfung der Anzeige auf einem Gerät steht aus.
+
+## Quellcodeprüfung und Release-Build – 07.12.2026
+
+Der Editor behält eingegebene Stunden und Minuten, wenn einem bestehenden Spiel eine IGDB-ID zugeordnet wird. Eine lokal gespeicherte Exemplaränderung ist bereits vor der Serverantwort in den Details sichtbar. Beim folgenden Sammlungsabruf werden die offenen Spieldetails mit der aktuellen Spielversion aktualisiert. Ist ein lokaler Titel bereits unter einer Server-ID übernommen worden, schließt die Detailansicht für die alte temporäre ID. Geöffnete Spielentwürfe behalten bei der Aktualisierung ihre Eingaben.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` mit JDK 17 und SDK 36 erfolgreich. 54 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Die APK `android/app/build/outputs/apk/release/Games-Collection-0.50-release.apk` weist 0.50 / Code 12 und eine gültige v2-Signatur auf. ADB meldete kein verbundenes Gerät. Die Sichtprüfung in beiden Designs und die Bedienprüfung der korrigierten Abläufe auf einem Android-Gerät stehen aus.
+
+## Import-Einstellungen und DLC-Editor – 06.12.2026
+
+Beide Importe sind in den Einstellungen regulärer Konten sichtbar. Android liest die Freigaben beim Öffnen neu. Die PlayStation-Anzeige verwendet den optionalen serverseitigen Sperrgrund und zeigt bei älteren Serverantworten einen allgemeinen Hinweis. DLCs lassen sich direkt aus den eigenen Spieldetails im Editor bearbeiten. Bei einem Titel ohne IGDB-ID öffnet „IGDB-Titel zuordnen“ die vorhandene Suche. Nur die ID und der Link werden übernommen. Bekannte leere Kataloge werden ausgeblendet. Ladefehler zeigen einen erneuten Abruf an.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 54 JVM-Tests bestanden, einschließlich IGDB-Zuordnung und DLC-Auswahl nach erneuter Deserialisierung eines Warteschlangeneintrags. Release-Lint meldete 0 Befunde. `aapt` und `apksigner` bestätigen Paket `de.gamescollection.viewer`, Version **0.50 / Code 12** und v2-Signatur. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.50-release.apk`. ADB meldete kein verbundenes Gerät. Die Sichtprüfung in beiden Designs sowie persönliche Import- und Synchronisierungsprüfungen am Gerät stehen aus.
 
 ## Gemeinsame Versionsnummer – 06.12.2026
 

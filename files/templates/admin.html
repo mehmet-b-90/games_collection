@@ -58,6 +58,7 @@
         <span class="admin-nav-label">Serververwaltung</span>
         <a href="#uebersicht" data-admin-nav="uebersicht" aria-current="page">{{ icon('overview') }} Übersicht</a>
         <a href="#benutzer" data-admin-nav="benutzer">{{ icon('users') }} Benutzer</a>
+        <a href="#registrierung" data-admin-nav="registrierung">{{ icon('wishes') }} Registrierung</a>
         <a href="#wartung" data-admin-nav="wartung">{{ icon('database') }} Wartung</a>
     </nav>
 
@@ -132,6 +133,62 @@
             </div>
         </section>
 
+        <section data-admin-view="registrierung" aria-labelledby="adminRegistrationHeading" hidden>
+            <div class="admin-heading"><h1 id="adminRegistrationHeading">Registrierung</h1></div>
+            <div class="admin-registration-status">
+                <p id="adminRegistrationStatus" class="admin-feedback" role="status" hidden></p>
+                <button type="button" class="secondary-action" id="adminRegistrationRetry" hidden>Erneut laden</button>
+            </div>
+            <fieldset id="adminRegistrationFields" class="admin-registration" hidden>
+                <legend class="admin-visually-hidden">Registrierung verwalten</legend>
+                <section class="admin-card">
+                    <h2>Registrierungsmodus</h2>
+                    <form id="adminRegistrationModeForm" class="admin-registration-form">
+                        <label for="adminRegistrationMode">Neue Konten zulassen</label>
+                        <select id="adminRegistrationMode">
+                            <option value="invite">Nur mit Einladungslink</option>
+                            <option value="approval">Nur mit Admin-Freigabe</option>
+                            <option value="both">Einladung oder Freigabe</option>
+                            <option value="open">Offene Registrierung</option>
+                        </select>
+                        <button class="primary-action" type="submit">Speichern</button>
+                    </form>
+                </section>
+                <section class="admin-card admin-registration-card" id="adminInvitePanel" hidden>
+                    <h2>Einladungen</h2>
+                    <form id="adminInviteForm" class="admin-registration-form admin-invite-form">
+                        <div>
+                            <label for="adminInviteLabel">Bezeichnung (optional)</label>
+                            <input id="adminInviteLabel" maxlength="80" placeholder="z. B. Spitzname">
+                        </div>
+                        <div>
+                            <label for="adminInviteDays">Gültigkeit (1–{{ max_invite_days }} Tage)</label>
+                            <input id="adminInviteDays" type="number" inputmode="numeric" min="1" max="{{ max_invite_days }}" step="1" value="{{ default_invite_days }}" required>
+                        </div>
+                        <button class="primary-action" type="submit">Link erstellen</button>
+                    </form>
+                    <p class="admin-feedback" id="adminInviteHint">Jeder Link ist für genau ein Konto gültig.</p>
+                    <div class="admin-registration-form" id="adminInviteResult" hidden>
+                        <label for="adminInviteLink">Einladungslink (wird nur jetzt angezeigt)</label>
+                        <input id="adminInviteLink" type="text" readonly>
+                        <button type="button" class="secondary-action" id="adminInviteCopy">Kopieren</button>
+                    </div>
+                    <p class="admin-feedback" id="adminInviteEmpty" hidden>Keine ungenutzten Einladungen.</p>
+                    <ul id="adminInviteList" class="admin-registration-list"></ul>
+                </section>
+                <section class="admin-card admin-registration-card" id="adminApprovalPanel" hidden>
+                    <h2>Offene Anfragen</h2>
+                    <p class="admin-feedback" id="adminApprovalEmpty" hidden>Keine offenen Registrierungsanfragen.</p>
+                    <ul id="adminApprovalList" class="admin-registration-list"></ul>
+                </section>
+                <section class="admin-card admin-registration-card">
+                    <h2>E-Mail an den Admin</h2>
+                    <p class="admin-feedback" id="adminRegistrationSmtp"></p>
+                    <div><button type="button" class="secondary-action" id="adminRegistrationSmtpTest">Testmail senden</button></div>
+                </section>
+            </fieldset>
+        </section>
+
         <section data-admin-view="wartung" aria-labelledby="adminMaintenanceHeading" hidden>
             <div class="admin-heading">
                 <h1 id="adminMaintenanceHeading">Wartung</h1>
@@ -148,6 +205,13 @@
             </section>
         </section>
     </main>
+
+    <template id="adminRegistrationRow">
+        <li class="admin-registration-row">
+            <div><strong></strong><small></small></div>
+            <div class="admin-registration-actions"></div>
+        </li>
+    </template>
 
     <template id="adminUserRow">
         <article class="admin-user-row">

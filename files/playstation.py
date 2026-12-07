@@ -58,6 +58,14 @@ def secure_connection():
                               or bool(local_port) and request.environ.get('SERVER_PORT') == local_port)
 
 
+def import_blocker():
+    if not enabled():
+        return 'configuration'
+    if not secure_connection():
+        return 'connection'
+    return None
+
+
 def _failure(error, operation):
     log_upstream_failure(f'PlayStation · {operation} fehlgeschlagen', error)
     return PlayStationError(f'PlayStation konnte nicht abgefragt werden ({operation}). Bitte versuche es erneut.')

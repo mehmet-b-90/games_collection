@@ -22,6 +22,7 @@ from files.app import (  # noqa: E402
     get_preferred_age_rating,
 )
 from PIL import Image
+from sqlalchemy import event
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 from files.models import GameWriteReceipt
@@ -652,7 +653,24 @@ class GamesCollectionTestCase(unittest.TestCase):
         game, = alice.get('/api/games').json['games']
         self.assertEqual(game['cover_url'], igdb_cover)
         cover = game['custom_cover_url']
-        response = alice.get(cover)
+        statements = []
+
+        def capture_queries(_connection, _cursor, statement, *_args):
+            statements.append(statement)
+
+        with app.app_context():
+            engine = db.engine
+        event.listen(engine, 'before_cursor_execute', capture_queries)
+        try:
+            self.assertTrue(alice.get('/api/session').json['authenticated'])
+            self.assertFalse(any('game' in statement.lower() and 'user_game_defaults' not in statement.lower()
+                                 for statement in statements), statements)
+            statements.clear()
+            response = alice.get(cover)
+            self.assertFalse(any('game_copy' in statement or 'igdb_addon_catalog' in statement
+                                 or 'play_station_game' in statement for statement in statements), statements)
+        finally:
+            event.remove(engine, 'before_cursor_execute', capture_queries)
         self.assertEqual(response.mimetype, 'image/jpeg')
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         self.assertIn(cover, alice.get('/').get_data(as_text=True))
@@ -984,6 +1002,15 @@ class GamesCollectionTestCase(unittest.TestCase):
                     response = self.client.post('/login', data=credentials)
                     self.assertIn('Falscher Benutzername oder Passwort.', response.get_data(as_text=True))
                 self.assertFalse(self.client.get('/api/session').json['authenticated'])
+
+    def test_login_accepts_registered_username_with_expanding_casefold(self):
+        username = 'ß' * 76  # Valid displayed length, but the normalized key has 152 characters.
+        self.assertEqual(self.register(username).status_code, 302)
+        self.client.post('/logout')
+        self.assertEqual(self.client.post('/login', data={
+            'username': username, 'password': 'password1',
+        }).status_code, 302)
+        self.assertEqual(self.client.get('/api/session').json['user']['username'], username)
 
     def test_native_session_login_logout_and_csrf_rotation(self):
         self.register()

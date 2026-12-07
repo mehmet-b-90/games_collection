@@ -1,5 +1,82 @@
 # Games Collection – Projektkontext
 
+## Lokale Neustartschleife behoben – 07.12.2026
+
+Der neu gestartete Container `93dc72aae3b4` mit Version 0.51 konnte SQLite im leeren lokalen Datenordner nicht anlegen. Unter Rootless-Podman fehlten dem App-Benutzer die Unix-Schreibrechte und SELinux blockierte den Bind-Mount zusätzlich. Der vorhandene Ordner erhielt eine gezielte Freigabe für den gemappten App-Benutzer und das private SELinux-Label des Containers. Die ignorierte lokale Compose-Datei setzt bei einer späteren Neuerstellung das Label mit `:Z`.
+
+Der ursprüngliche Container läuft auf Port 7000. `/health` liefert HTTP 200, SQLite meldet `quick_check=ok` und der Neustartzähler blieb nach der Korrektur unverändert. Die Anwendung hat die neue Datenbank selbst im vorher leeren Ordner angelegt. [Serverprüfung](SERVER_REVIEW.md#lokale-neustartschleife-bei-sqlite-start--07122026)
+
+## Gemeinsame Version 0.51 – 07.12.2026
+
+Auf Betreiberauftrag führen Server/Web und Android die Version **0.51** aus `files/VERSION`. Android verwendet für installierbare Updates VersionCode **13**. Der Arbeitsbaum enthält die zuvor geprüften Korrekturen und die Registrierungsmodi. [Serverprüfung](SERVER_REVIEW.md#lokaler-versionsstand-051--07122026) · [Android-Prüfung](ANDROID_REVIEW.md#lokaler-versionsstand-051--07122026)
+
+Das lokale Prüfimage meldet 0.51 in der Serververwaltung und im Info-Reiter eines regulären Kontos. Gunicorn-Healthcheck und 107 Backendtests bestanden. Für die signierte lokale APK 0.51 / Code 13 bestanden 54 JVM-Tests und Release-Lint. Die Geräteprüfung steht aus. Die Versionsänderung liegt lokal vor.
+
+## Quellcodeprüfung – 07.12.2026
+
+Backend, Web/PWA, Android sowie die Build- und Veröffentlichungskonfiguration wurden im aktuellen Arbeitsbaum geprüft. Sitzung und Coverabruf laden keine unnötigen Sammlungsdaten mehr. Die Web-Anmeldung akzeptiert auch gültige Benutzernamen, deren normalisierte Form durch Unicode-Groß-/Kleinschreibung länger wird. Im Web sind die Aktionen zum Öffnen des Editors an seine Initialisierung gebunden. Die IGDB-Suche verwirft veraltete Treffer und verwendet beim Release-Jahr dieselbe UTC-Grundlage wie Server und Android. Der PWA-Cache steht auf v43.
+
+Android bewahrt ungespeicherte Spielzeit beim Verknüpfen eines IGDB-Titels. Die Spieldetails übernehmen lokal gespeicherte Exemplare sofort und bei der Synchronisierung den neuen Sammlungsstand. Die Docker-Pipeline verwendet für Image und Release-Notizen denselben Commit. Manuelle Wiederholungsbuilds für vorhandene Server-Tags erreichen die Image-Veröffentlichung auch bei Auswahl eines anderen Workflow-Branches.
+
+107 Backendtests im lokalen Prüfimage, Gunicorn-Healthcheck, 54 Android-JVM-Tests, Release-Lint und lokale APK-Signatur erfolgreich. Die Prüfung umfasst die Webbedienung in beiden Designs sowie die lokale Auswertung von Workflow und Compose-Beispielen. Die Korrekturen liegen im Arbeitsbaum. Offen bleiben die Android-Geräteprüfung, persönliche Live-Importe und ein ausgeführter GitHub-Actions-Lauf. [Serverprüfung](SERVER_REVIEW.md#quellcodeprüfung-von-server-web-und-build--07122026) · [Android-Prüfung](ANDROID_REVIEW.md#quellcodeprüfung-und-release-build--07122026)
+
+## Lokale Compose-Konfiguration aus Git entfernen – 07.12.2026
+
+Auf Betreiberauftrag wird `/compose.yaml` in `.gitignore` aufgenommen und ausschließlich aus dem Git-Index entfernt. Die lokale Datei bleibt erhalten. Für die Weitergabe dienen `compose-standalone.yaml.example` und die vom Betreiber korrigierte `compose-combi.yaml.example`. Der Auftrag umfasst die Entfernung der aktiven Konfiguration auf GitHub. Dafür werden nur Ignore-Regel, Index-Löschung und die beiden geprüften Vorlagen übertragen. Andere laufende Änderungen bleiben lokal.
+
+Die Kombi-Vorlage definiert inzwischen `gc_caddy` passend zu ihren Dienstverweisen. Der vorherige README-Korrekturhinweis wurde vom Betreiber entfernt. Übertragen mit `2da104f` (Ignore-Regel und Beispiele) sowie `de7b2a0` (Index-Löschung). Der erste Commit mit expliziter Pfadauswahl hatte die vorgemerkte Löschung nicht übernommen, deshalb wurde sie separat nachgeholt. Push nach `origin/main` erfolgreich. Geprüft: lokale Datei per SHA-256 unverändert, `compose.yaml` ignoriert und nicht mehr versioniert, beide Beispiele versioniert und nicht ignoriert, HEAD entspricht `origin/main`, Diff ohne Formatfehler. Keine Container gestartet.
+
+## Compose-Beispiele in der README – 07.12.2026
+
+Auf Betreiberauftrag ausschließlich einen zusätzlichen README-Abschnitt für `compose-standalone.yaml.example` und `compose-combi.yaml.example` eingefügt. Er beschreibt die Nutzung mit vorhandenem Proxy, den direkten Heimnetzbetrieb und Caddy im gemeinsamen Stack einschließlich Caddyfile, Netzwerken, Ports und HTTPS-Umgebung. Die Kombi-Vorlage verweist an den Diensten auf `gc_caddy`, definiert jedoch `caddy`. Die README nennt die nötige Anpassung in der kopierten Konfiguration. Die Beispieldateien selbst wurden unverändert belassen.
+
+Geprüft: README-Inhalt vor und nach Entfernen des neuen Abschnitts identisch, beide Vorlagenlinks vorhanden und `git diff --check` sauber. Keine Container gestartet und keine Laufzeitprüfung der Vorlagen ausgeführt.
+
+## Aktueller Stand – abgeglichen am 07.12.2026
+
+| Bereich | Verifizierter oder zuletzt dokumentierter Stand |
+| --- | --- |
+| Lokaler Quellstand | `main` mit Server/Web und Android 0.51 aus `files/VERSION`, Android-Code 13. Der lokale Stand umfasst die Registrierungsmodi, Korrekturen für Importhinweise und DLC-Bearbeitung sowie die Ergebnisse der Quellcodeprüfung vom 07.12.2026. Für den lokalen Versionscommit wurden alle 107 Backendtests mit temporären Datenbanken erneut erfolgreich ausgeführt. |
+| GitHub-Quellstand | Zuletzt bestätigter Push am 07.12.2026 bis `de7b2a0` mit den Compose-Änderungen. Version 0.51 bleibt lokal. `origin` ist per SSH konfiguriert. |
+| Direkte Android-APK | [GitHub-Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) seit 06.12.2026 veröffentlicht. Tag auf `6003b1e0138243a1fd34f674fd07b7b13bfd0417`. Der damals abgeglichene SHA-256 des Assets `games-collection-v0.50.apk` lautet `d1ba2a8d2b4257021a92f6322b5a594d384661292f406d9a0b2aeee1e9b40f4d`. |
+| Server-Image | GHCR `:latest` war für AMD64 und ARM64 auf Revision `6003b1e0138243a1fd34f674fd07b7b13bfd0417` veröffentlicht. Index-Digest `sha256:66b6216da2cd528a81e6d3aa4bbfb30035ed21cd28520a74dc2157c1cab0b3ff`. Ein numerischer GHCR-Tag `:0.50` wurde nicht gefunden. Der GitHub-Tag `v0.50` löst den nummerierten Workflow für `server-v*` nicht aus. |
+| Laufende Dienste | Lokaler Compose-Dienst aus dem Projektordner am 07.12.2026 als 0.51 auf Port 7000 verifiziert. Auf dem VPS waren beide persönlichen Importe laut Prüfung vom 06.12.2026 gesperrt. Registry-Abgleich und Bereitstellung auf einem laufenden Dienst sind getrennte Schritte. |
+| Google Play | Zuletzt bestätigt ist der interne Test 0.7 / Code 4. Details und offene Store-Schritte in [Google Play](android/PLAY_STORE.md). |
+
+Offen bleiben die Entscheidung zur Registrierung, die VPS-Konfiguration und persönliche Testimporte sowie die Geräteprüfung in beiden Android-Designs. Die datierten Abschnitte darunter dokumentieren den jeweiligen Arbeits- und Prüfstand. Für diesen Abgleich wurden GitHub-Release, Tag und Branch, GHCR-Manifest und Plattform-Revisionen, der lokale APK-Hash, Quell- und Konfigurationsdateien sowie geänderte Dokumentationslinks und der Diff geprüft. Die funktionalen Prüfergebnisse darunter stammen aus den jeweiligen Sitzungen.
+
+## GitHub-README lokal übernommen – 07.12.2026
+
+Auf Betreiberauftrag `git fetch origin` ausgeführt und `main` per Fast-forward von `6003b1e` auf `b63c7c4` aktualisiert. Der Remote-Commit ändert ausschließlich die README. Die beiden vorbestehenden lokalen README-Anpassungen (Steam-Formulierung und APK-Downloadlink 0.50) wurden mit dem GitHub-Stand konfliktfrei zusammengeführt. Weitere lokale Änderungen erhalten. HEAD und `origin/main` abgeglichen, verbleibenden README-Diff und `git diff --check` geprüft.
+
+## Registrierungsmodi und SMTP – lokal umgesetzt am 07.12.2026
+
+Unter **Serververwaltung → Registrierung** kann der Admin zwischen offener Registrierung, Einladung, Admin-Freigabe und beiden geschützten Wegen gemeinsam wählen. Der Bestand startet weiterhin mit dem offenen Modus, bis der Admin seine Wahl speichert. Beim Erstellen eines Einladungslinks kann der Admin die Gültigkeitsdauer auf 1 bis 30 Tage setzen. Sieben Tage sind vorausgewählt. Einladungen werden zusammen mit der Kontoeinrichtung einmalig eingelöst. Die Admin-Freigabe legt das Konto erst bei Zustimmung an. Android verwendet dieselbe Browserseite.
+
+Die SMTP-Konfiguration liegt in der privaten `.env`. Der Server meldet neue Anfragen an den fest konfigurierten Admin-Empfänger. Die Anfrage wird vor dem Versand gespeichert und bleibt bei Fehlern zur Freigabe oder Wiederholung sichtbar. 105 Backendtests bestanden mit temporären Datenbanken. Der isolierte Gunicorn- und Chromium-Durchlauf bestätigte beide Registrierungswege, die SMTP-Testmail und die Benachrichtigung per STARTTLS mit Anmeldung sowie beide Designs bei 320, 390 und 1366 px. Einrichtung auf dem VPS und Test mit seinem Mailanbieter stehen aus. [Serverbetrieb](docs/SERVER_BETRIEB.md#registrierung-und-smtp) · [Serverprüfung](SERVER_REVIEW.md).
+
+Nachtrag vom 07.12.2026 zur wählbaren Einladungsdauer. Der Server verwendet weiterhin die gespeicherten Ablaufzeitpunkte. Für ältere Admin-Aufrufe ohne Dauer gelten sieben Tage. 106 Backendtests bestanden. Chromium bestätigte den Standardwert, blockierte 31 Tage im Formular und erstellte und nutzte einen Link mit 30 Tagen Gültigkeit. Die Änderung liegt lokal vor.
+
+## Beratung vor der Umsetzung der Registrierungsmodi – 07.12.2026
+
+Die offene Registrierung wurde im lokalen Quellstand geprüft. Für eine private Instanz sind einmalige, befristete Einladungen über die Serververwaltung vorgeschlagen. Für eine öffentlich nutzbare Instanz kommt die Aktivierung per E-Mail infrage. Die Wahl des Registrierungsmodus ist offen. Bestehende Konten und Sammlungen sollen bei einer Umstellung erhalten bleiben. Android öffnet die Registrierung bereits im Browser. Befund, empfohlene Schutzmaßnahmen und Prüfumfang stehen in der [Serverprüfung](SERVER_REVIEW.md).
+
+Der Betreiber bestätigt, dass seine Instanz nur für Freunde und Bekannte gedacht ist. Einladungslinks und Admin-Freigaben kommen für ihn infrage. Bei manuellen Freigaben möchte er längere Wartezeiten vermeiden. Vorschlag für seine Instanz ist ein Einladungslink, der die Freigabe vorwegnimmt. Eine spätere Anfragefunktion könnte den Betreiber aktiv benachrichtigen. Eine Umsetzungsentscheidung steht aus.
+
+## VPS-Importe per SSH geprüft – 06.12.2026
+
+Steam ist inzwischen in `/srv/games_collection/.env` eingetragen. Docker Compose liest den Schlüssel, der laufende Container hat ihn jedoch nicht in seiner Umgebung. Die Datei wurde nach der Erstellung des Containers geändert. Der jüngere Start des bestehenden Containers hat die neuen Variablen nicht übernommen. `STEAM_PUBLIC_URL` fehlt. Für PlayStation fehlen beide PSN-Clientwerte auch in der aufgelösten Compose-Umgebung. `SESSION_COOKIE_SECURE` ist deaktiviert.
+
+Die aktive Caddy-Konfiguration leitet die öffentliche Domain an `games_collection:5000` weiter. Der App-Port ist nur im Docker-Netz erreichbar und `/app/data` bindet das persistente Datenverzeichnis des Projekts ein. Die öffentliche Sitzungs-API meldete beide Importe deaktiviert. Die Prüfung per SSH war lesend. Nach der Ergänzung der Import-Konfiguration muss der App-Container neu erstellt und die öffentliche Freigabe erneut geprüft werden. Details stehen in der [Serverprüfung](SERVER_REVIEW.md).
+
+## Android-Importe und DLC-Bearbeitung – 06.12.2026
+
+Der Produktionsserver aus dem gemeldeten Android-Screenshot antwortete über HTTPS. Die anonyme Sitzung meldete `steam_import=false`, `playstation_import=false` und `game_addons=true`. Steam fehlte in Android durch die bisherige Ausblendung ohne Freigabe. Der Betreiber bestätigte anschließend, dass die Zugangsdaten für Steam und PlayStation auf dem VPS noch fehlen. Damit steht für beide Importe fest, welche Konfiguration zuerst ergänzt werden muss.
+
+Android zeigt beide Importe mit Statushinweisen an und liest die Freigabe beim Öffnen der Einstellungen neu. Der Server meldet für PlayStation jetzt denselben Sperrgrund, den die Import-Routen verwenden. Im DLC-Abschnitt der eigenen Spieldetails gibt es einen direkten Einstieg in den Editor. Bei fehlender IGDB-Zuordnung lässt sich ein Hauptspiel über die vorhandene Suche zuordnen. Die App speichert Zuordnung und Auswahl mit dem Spiel über die bestehende Offline-Warteschlange.
+
+97 Backendtests und 54 Android-JVM-Tests bestanden. Release-Lint meldete 0 Befunde. Die APK **0.50 / Code 12** wurde gebaut und ihre v2-Signatur geprüft. Ein isolierter API-Durchlauf mit temporärer Datenbank hat `Phantom Liberty` live bei IGDB geladen und einem vorher unverknüpften Sammlungstitel zugeordnet sowie die DLC-Auswahl wieder entfernt. Das Exemplar blieb erhalten. Sichtprüfung auf einem Android-Gerät und persönliche Live-Importe stehen aus. Die aktuelle Korrektur liegt lokal vor. Auf dem Produktionsserver müssen die Freigaben für Steam und PlayStation noch eingerichtet bzw. geprüft werden. Siehe [Android-Prüfung](ANDROID_REVIEW.md) und [Serverprüfung](SERVER_REVIEW.md).
+
 ## Gemeinsame Versionsnummer – 06.12.2026
 
 Der aktuelle lokale Quellcode liegt in `/home/mehmet/Dokumente/ChatGPT/Games Collection` auf `main`. Flask und Gradle lesen die gemeinsame Version **0.50** aus `files/VERSION`. Die Datei gehört zum Quellstand, damit Serverimage und APK beim Build aus demselben Checkout denselben Versionsnamen erhalten. Androids numerischer VersionCode bleibt separat. Für einen Versionswechsel beide Artefakte neu bauen und Info-Anzeige, Admin-Info und APK-Metadaten prüfen.
@@ -128,7 +205,7 @@ Bei ausgewählten neuen und vorhandenen Titeln setzt der Server den Status bei p
 
 Die README bündelt die Möglichkeiten jetzt im Abschnitt „Funktionen und Möglichkeiten“, einschließlich DLC-Auswahl, Bibliotheksimport mit Spielzeiten aus Steam und PlayStation sowie PlayStation-Trophäen an Sammlungseinträgen. Einrichtung und alle elf Bildreferenzen bleiben enthalten. Die Einleitung wurde gestrafft und vorhandene Funktionen wie Exemplare, Wunschliste, Spielzeiten, Freunde und Verwaltung in die Übersicht aufgenommen.
 
-Die Aussagen zum Steam-/PlayStation-Import und zur Trophäenanzeige wurden auf ausdrücklichen Beschreibungsauftrag des Betreibers aufgenommen. Im hier vorliegenden Quellbaum wurde keine entsprechende Implementierung gefunden. Die nachfolgenden Machbarkeitsnotizen beschreiben die bisherige lokale Prüfung. Ein funktionaler Nachweis und die Zuordnung zu einer veröffentlichten Version bleiben offen. Geprüft wurden die unveränderten Bildreferenzen, relative Dateiziele und `git diff --check`. Reine Dokumentationsänderung, kein neuer Funktions- oder Buildtest.
+Historischer Zwischenstand vor dem Import-Merge vom 06.12.2026. Die Aussagen zum Steam-/PlayStation-Import und zur Trophäenanzeige wurden auf ausdrücklichen Beschreibungsauftrag des Betreibers aufgenommen. Im hier vorliegenden Quellbaum wurde keine entsprechende Implementierung gefunden. Die nachfolgenden Machbarkeitsnotizen beschreiben die bisherige lokale Prüfung. Ein funktionaler Nachweis und die Zuordnung zu einer veröffentlichten Version bleiben offen. Geprüft wurden die unveränderten Bildreferenzen, relative Dateiziele und `git diff --check`. Reine Dokumentationsänderung, kein neuer Funktions- oder Buildtest.
 
 ## PlayStation-Import – Machbarkeit geprüft am 05.12.2026
 

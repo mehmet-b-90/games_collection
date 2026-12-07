@@ -106,6 +106,24 @@ class OfflineCollectionTest {
         assertFalse(restored.queue.single().write.game.payload().has("igdb_addons"))
     }
 
+    @Test fun linkingAManualGameKeepsItsCollectionDataAndPersistsTheDlcChoice() {
+        val original = game.copy(status = PLAYED_STATUS, rating = 9, playtimeMinutes = 120)
+            .withCopies(listOf(GameCopy("Steam")))
+        val igdb = Game(title = "IGDB-Titel", igdbId = 1942, igdbUrl = "https://www.igdb.com/games/example")
+        val linked = original.withIgdbLink(igdb)
+        assertEquals(original.copy(igdbId = igdb.igdbId, igdbUrl = igdb.igdbUrl), linked)
+        assertEquals(linked, linked.withIgdbLink(igdb.copy(igdbId = 2000)))
+        val addon = GameAddon(12, "Blood and Wine", "expansion", 2016)
+        val draft = linked.copy(igdbAddons = listOf(addon), ownedAddonIds = setOf(addon.id), addonsEdited = true)
+        val queued = collection.copy(games = listOf(original)).enqueue(draft, false)
+        val restored = OfflineCollection.decode(queued.encode())
+        assertEquals(draft, restored.visible().single())
+        val payload = restored.queue.single().write.game.payload()
+        assertEquals(1942, payload.getInt("igdb_id"))
+        assertEquals(12L, payload.getJSONArray("owned_addon_ids").getLong(0))
+        assertFalse(payload.has("playtime_minutes"))
+    }
+
     @Test fun legacyPendingEditKeepsServerDlcSelectionWithoutAddingItToTheRequest() {
         val legacy = game.copy(igdbId = 1942)
         val queued = collection.copy(games = listOf(legacy)).enqueue(legacy.copy(title = "Neuer Titel"), false)

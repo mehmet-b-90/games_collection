@@ -135,6 +135,7 @@ private val EditorialColors = lightColorScheme(
             val selected = model.editor.game.takeIf { model.editor.open }
             val edit = model.editor.editing
             val adding = model.editor.adding && model.editor.open
+            var linkSearchOpen by rememberSaveable(state.server, state.username, selected?.id) { mutableStateOf(false) }
 
             if (state.server.isEmpty()) {
                 ServerScreen(state, onConnect = { address, http -> model.connect(address, http) })
@@ -199,7 +200,10 @@ private val EditorialColors = lightColorScheme(
                                 else DiscoveryScreen(wishlist, model.discovery, state, { model.loadDiscovery(force = true) }, model::addDiscovered)
                             }
                             1 -> StatisticsScreen(state.summary)
-                            else -> ProfileScreen(state, { settingsOpen = true }, { friendsOpen = true }, model::logout, {
+                            else -> ProfileScreen(state, {
+                                settingsOpen = true
+                                model.refreshImportAvailability()
+                            }, { friendsOpen = true }, model::logout, {
                                 model.clearError()
                                 avatarOpen = true
                             })
@@ -227,7 +231,7 @@ private val EditorialColors = lightColorScheme(
                 state, model::setTheme, model::setPostersPerRow, model::setShowCoverStatus,
                 model::setTitleInsideCover, model::saveGameDefaults,
                 { serverDialog = true }, { steamOpen = true }, { playStationOpen = true }, { settingsOpen = false })
-            if (settingsOpen && steamOpen && state.username != null && state.supportsSteamImport) {
+            if (settingsOpen && steamOpen && state.username != null && state.steamImportOffered == true) {
                 SteamDialog(model) { steamOpen = false }
             }
             if (settingsOpen && playStationOpen && state.username != null && state.supportsPlayStation) {
@@ -258,7 +262,13 @@ private val EditorialColors = lightColorScheme(
                 GameDialog(game, state, edit, model.editor.pending != null, model::startEditing,
                     model::dismissEditor, model::changeDraft, model::pickCover, model::save, { model.delete(game) }, model::retryWrite,
                     collectionPage = collectionPage, browse = model::browseCollection, saveCopies = model::saveCopies,
-                    metadataClient = model.coverClient, cacheAddons = model::cacheGameAddons)
+                    metadataClient = model.coverClient, cacheAddons = model::cacheGameAddons,
+                    searchForLink = { model.clearLinkSearch(); linkSearchOpen = true })
+                if (edit && linkSearchOpen && game.igdbId == null) {
+                    SearchDialog(wishlist, state, model.linkSearchResults, model::searchForGameLink,
+                        close = { linkSearchOpen = false; model.clearLinkSearch() },
+                        select = { if (model.linkDraftToIgdb(it)) linkSearchOpen = false }, linkTitle = game.title)
+                }
             }
             state.error?.let { message ->
                 AlertDialog(onDismissRequest = model::clearError, title = { Text("Hinweis") },
@@ -688,31 +698,40 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 ProfileAction("Serveradresse ändern", Icons.Default.Settings, !state.busy, onClick = server)
             }
-            if (state.supportsSteamImport) {
-                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                    ProfileAction("Steam", NativeIcons.Library, !state.busy, onClick = steam)
-                }
+            val steamHint = when {
+                !state.connected -> "Verbinde dich mit dem Server, um Steam zu nutzen."
+                state.steamImportOffered == false -> "Der Steam-Web-API-Schlüssel fehlt in der Serverkonfiguration."
+                state.steamImportOffered == null -> "Dieser Server meldet keine Unterstützung für den Steam-Import."
+                else -> null
             }
-            OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-                ProfileAction("PlayStation", NativeIcons.Library,
-                    state.connected && state.supportsPlayStation && !state.busy, onClick = playStation)
-                val playStationHint = when {
-                    !state.connected -> "Verbinde dich mit dem Server, um PlayStation zu nutzen."
-                    !state.supportsPlayStation ->
-                        "Auf diesem Server derzeit nicht verfügbar. PlayStation benötigt eine eingerichtete Anbindung und eine HTTPS-Verbindung."
-                    else -> null
-                }
-                if (playStationHint != null) {
-                    Text(playStationHint, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            ImportSettingsCard("Steam", steamHint, !state.busy, steam)
+            val playStationHint = when {
+                !state.connected -> "Verbinde dich mit dem Server, um PlayStation zu nutzen."
+                state.supportsPlayStation -> null
+                state.playStationImportBlocker == "configuration" -> "Die PlayStation-Anbindung ist auf diesem Server noch nicht eingerichtet."
+                state.playStationImportBlocker == "connection" && state.server.startsWith("https://") ->
+                    "Der Server erkennt die HTTPS-Verbindung nicht. Prüfe die Konfiguration des Reverse-Proxys und der sicheren Sitzungscookies."
+                state.playStationImportBlocker == "connection" -> "Öffne Games Collection über HTTPS, um PlayStation zu nutzen."
+                state.server.startsWith("https://") -> "Der Server hat PlayStation nicht freigegeben. Prüfe die PlayStation- und HTTPS-Proxy-Konfiguration."
+                else -> "Für PlayStation braucht der Server eine eingerichtete Anbindung und eine HTTPS-Verbindung."
             }
+            ImportSettingsCard("PlayStation", playStationHint, !state.busy, playStation)
             OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 ProfileAction("Info", Icons.Default.Info, true, onClick = { infoOpen = true })
             }
         }
     }
     if (infoOpen) InfoDialog { infoOpen = false }
+}
+
+@Composable private fun ImportSettingsCard(label: String, hint: String?, enabled: Boolean, open: () -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+        ProfileAction(label, NativeIcons.Library, enabled && hint == null, onClick = open)
+        if (hint != null) {
+            Text(hint, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable private fun InfoDialog(close: () -> Unit) {
@@ -760,12 +779,12 @@ private fun statusIcon(status: String): ImageVector = when (status) {
 }
 
 @Composable private fun SearchDialog(wishlist: Wishlist, state: ViewerState, results: List<Game>, search: (String, String, IgdbGameType) -> Unit,
-    close: () -> Unit, select: (Game) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+    close: () -> Unit, select: (Game) -> Unit, linkTitle: String? = null) {
+    var query by rememberSaveable { mutableStateOf(linkTitle.orEmpty()) }
     var year by rememberSaveable { mutableStateOf("") }
-    var gameType by rememberSaveable { mutableStateOf(state.gameDefaults.gameType) }
+    var gameType by rememberSaveable { mutableStateOf(if (linkTitle == null) state.gameDefaults.gameType else IgdbGameType.ALL) }
     var searched by rememberSaveable { mutableStateOf(false) }
-    FullScreenDialog("Spiel hinzufügen", !state.busy, close) {
+    FullScreenDialog(if (linkTitle == null) "Spiel hinzufügen" else "IGDB-Titel zuordnen", !state.busy, close) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Suche nach einem Titel in IGDB.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FormTextField(query, { query = it }, label = "Spieletitel", singleLine = true, enabled = !state.busy, modifier = Modifier.fillMaxWidth())
@@ -780,8 +799,13 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             }
             Text(state.igdbStatus, style = MaterialTheme.typography.bodySmall)
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (searched && results.isEmpty() && !state.busy && state.error == null) Text("Keine Treffer. Ändere die Suche oder lege den Titel manuell an.")
-            TextButton(onClick = { select(Game(title = query.trim())) }, enabled = !state.busy) { Text("Spiel manuell anlegen") }
+            if (searched && results.isEmpty() && !state.busy && state.error == null) {
+                Text(if (linkTitle == null) "Keine Treffer. Ändere die Suche oder lege den Titel manuell an."
+                    else "Keine Treffer. Ändere die Suche oder gib die IGDB-ID ein.")
+            }
+            if (linkTitle == null) {
+                TextButton(onClick = { select(Game(title = query.trim())) }, enabled = !state.busy) { Text("Spiel manuell anlegen") }
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(results, key = { it.igdbId ?: it.title }) { game ->
                     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
@@ -791,7 +815,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                             Column(Modifier.padding(start = 14.dp).weight(1f)) {
                                 Text(game.title, fontWeight = FontWeight.Bold)
                                 Text(game.release, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                WishButton(game, wishlist)
+                                if (linkTitle == null) WishButton(game, wishlist)
                             }
                         }
                     }
@@ -816,7 +840,8 @@ private fun statusIcon(status: String): ImageVector = when (status) {
 @Composable private fun GameDialog(game: Game, state: ViewerState, edit: Boolean, pending: Boolean, startEditing: () -> Unit,
     close: () -> Unit, changeDraft: (Game) -> Unit, pickCover: (Uri) -> Unit, save: (Game) -> Unit, delete: () -> Unit,
     retry: () -> Unit, collectionPage: CollectionDetailPage?, browse: (Int) -> Unit, saveCopies: (Game) -> Unit,
-    metadataClient: ApiClient?, cacheAddons: (Int, Int, ApiClient, List<GameAddon>) -> Unit) {
+    metadataClient: ApiClient?, cacheAddons: (Int, Int, ApiClient, List<GameAddon>) -> Unit,
+    searchForLink: () -> Unit) {
     val context = LocalContext.current
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(pickCover)
@@ -836,10 +861,10 @@ private fun statusIcon(status: String): ImageVector = when (status) {
         else { savingCopy = copies; saveCopies(changed) }
     }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    var hours by rememberSaveable(state.server, state.username, game.id, game.igdbId, game.playtimeMinutes, edit) {
+    var hours by rememberSaveable(state.server, state.username, game.id, game.playtimeMinutes, edit) {
         mutableStateOf(game.playtimeMinutes?.div(60)?.toString().orEmpty())
     }
-    var minutes by rememberSaveable(state.server, state.username, game.id, game.igdbId, game.playtimeMinutes, edit) {
+    var minutes by rememberSaveable(state.server, state.username, game.id, game.playtimeMinutes, edit) {
         mutableStateOf(game.playtimeMinutes?.rem(60)?.toString().orEmpty())
     }
     val invalidMinutes = (minutes.toIntOrNull() ?: 0) > 59
@@ -916,7 +941,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                 GameCopiesList(draft.ownedCopies, editable,
                     add = { copyIndex = -1 }, edit = { copyIndex = it }, remove = { removingCopy = it })
             }
-            val storedAddons = state.games.firstOrNull { it.id == draft.id }?.igdbAddons
+            val storedAddons = state.games.firstOrNull { it.id == draft.id && it.igdbId == draft.igdbId }?.igdbAddons
             val cachedAddons = if (draft.addonsEdited) draft.igdbAddons else storedAddons ?: draft.igdbAddons
             val addons = if (edit) {
                 addonResult?.getOrNull()?.let {
@@ -924,13 +949,26 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                 } ?: cachedAddons.orEmpty()
             } else cachedAddons.orEmpty().filter { it.id in draft.ownedAddonIds }
             val addonMessage = when {
-                edit && addonResult?.isFailure == true -> "DLCs und Erweiterungen konnten nicht aktualisiert werden."
-                edit && addonClient != null && igdbId != null && addonResult == null && cachedAddons == null ->
+                !edit -> null
+                igdbId == null -> "Ordne diesem Spiel einen IGDB-Titel zu, um DLCs und Erweiterungen auszuwählen."
+                !state.connected && cachedAddons == null -> "Verbinde dich mit dem Server, um die DLC-Liste zu laden."
+                state.connected && addonClient == null -> "Der Server unterstützt die DLC-Bearbeitung derzeit nicht."
+                addonResult?.isFailure == true -> (addonResult.exceptionOrNull() as? ApiException)?.message
+                    ?: "DLCs und Erweiterungen konnten nicht geladen werden."
+                addonClient != null && addonResult == null && cachedAddons == null ->
                     "DLCs und Erweiterungen werden geladen …"
                 else -> null
             }
-            gameAddons(addons, draft.ownedAddonIds, edit, editable, addonMessage,
-                retry = if (addonResult?.isFailure == true) ({ addonRetry += 1 }) else null) { id, checked ->
+            val addonAction = when {
+                !edit && draft.igdbId != null && (cachedAddons == null || cachedAddons.isNotEmpty()) ->
+                    "DLCs bearbeiten" to startEditing
+                edit && igdbId == null -> "IGDB-Titel zuordnen" to searchForLink
+                edit && addonResult?.isFailure == true -> "Erneut versuchen" to { addonRetry += 1 }
+                else -> null
+            }
+            gameAddons(addons, draft.ownedAddonIds, edit,
+                enabled = editable && (addonClient != null || !state.connected), message = addonMessage,
+                action = addonAction, actionEnabled = editable) { id, checked ->
                 val selection = if (checked) draft.ownedAddonIds + id else draft.ownedAddonIds - id
                 changeDraft(draft.copy(ownedAddonIds = selection, addonsEdited = true, igdbAddons = addons))
             }

@@ -1,5 +1,5 @@
 .env
-Changelog.txt
+Changelog.md
 data/
 **/__pycache__/
 *.py[cod]
@@ -17,6 +17,4 @@ android/*.jks
 android/*.keystore
 android/signing.properties
 android/keystores/
-
-# Lokale Compose-Konfiguration, Vorlagen bleiben versionierbar
 /compose.yaml

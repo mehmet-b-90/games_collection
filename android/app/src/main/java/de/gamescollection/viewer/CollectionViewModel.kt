@@ -34,8 +34,9 @@ data class ViewerState(
     val igdbStatus: String = "IGDB-Zugang noch nicht eingerichtet. Einmal mit dem Server verbinden.",
     val queue: List<QueuedWrite> = emptyList(),
     val gameDefaults: GameDefaults = GameDefaults(), val supportsGameDefaults: Boolean = false,
-    val supportsWishlist: Boolean = false, val supportsSteamImport: Boolean = false,
+    val supportsWishlist: Boolean = false, val steamImportOffered: Boolean? = null,
     val supportsPlayStation: Boolean = false, val supportsPlayStationTrophyRefresh: Boolean = false,
+    val playStationImportBlocker: String? = null,
     val avatar: AccountAvatar = AccountAvatar(), val avatarPresets: List<AvatarPreset> = emptyList(),
     val defaultsMessage: String? = null,
     val summary: CollectionSummary = CollectionSummary()
@@ -75,6 +76,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
         postersPerRow = preferences.getInt("posters_per_row", 2).coerceIn(1, 3)))
         private set
     var searchResults by mutableStateOf<List<Game>>(emptyList())
+        private set
+    internal var linkSearchResults by mutableStateOf<List<Game>>(emptyList())
         private set
     var editor by mutableStateOf(EditorState())
         private set
@@ -172,7 +175,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
             resetDiscovery()
             val nextOffline = if (nextOwner == null || administrationOnly) null
                 else withContext(Dispatchers.IO) { offlineStore.read(nextOwner) }
-            searchResults = emptyList()
+            searchResults = emptyList(); clearLinkSearch()
             filterJob?.cancel(); filter = CollectionFilter(); sort = GameSort.NEWEST; visibleGames = emptyList()
             editor = if (administrationOnly) EditorState()
                 else EditorState.restoreForOwner(savedState["editor"], savedState["editor_owner"], nextOwner)
@@ -191,9 +194,11 @@ class CollectionViewModel(application: Application, private val savedState: Save
         state = state.copy(connected = true, username = user?.text("username"), gameDefaults = defaults,
             administrationOnly = administrationOnly,
             supportsWishlist = !administrationOnly && capabilities?.optBoolean("wishlist") == true,
-            supportsSteamImport = !administrationOnly && capabilities?.optBoolean("steam_import") == true,
+            steamImportOffered = capabilities?.takeIf { !administrationOnly && it.has("steam_import") }
+                ?.optBoolean("steam_import"),
             supportsPlayStation = !administrationOnly && capabilities?.optBoolean("playstation_import") == true,
             supportsPlayStationTrophyRefresh = !administrationOnly && capabilities?.optBoolean("playstation_trophy_refresh") == true,
+            playStationImportBlocker = session.text("playstation_import_blocker").takeIf { it.isNotEmpty() },
             supportsGameDefaults = !administrationOnly && capabilities?.optBoolean("game_defaults") == true,
             avatar = AccountAvatar.fromJson(user), avatarPresets = AvatarPreset.fromSession(session),
             defaultsMessage = null)
@@ -217,10 +222,11 @@ class CollectionViewModel(application: Application, private val savedState: Save
         preferences.edit { remove("offline_owner") }
         state = state.copy(queue = emptyList(), gameDefaults = GameDefaults(), supportsGameDefaults = false,
             administrationOnly = false,
-            supportsSteamImport = false, supportsPlayStation = false, supportsPlayStationTrophyRefresh = false,
+            steamImportOffered = null, supportsPlayStation = false, supportsPlayStationTrophyRefresh = false,
+            playStationImportBlocker = null,
             avatar = AccountAvatar(), avatarPresets = emptyList(),
             defaultsMessage = null)
-        filterJob?.cancel(); owner = null; editor = EditorState(); searchResults = emptyList()
+        filterJob?.cancel(); owner = null; editor = EditorState(); searchResults = emptyList(); clearLinkSearch()
         filter = CollectionFilter(); sort = GameSort.NEWEST; visibleGames = emptyList()
         if (!preserveDraft) { savedState.remove<String>("editor"); savedState.remove<String>("editor_owner") }
     }
@@ -247,6 +253,14 @@ class CollectionViewModel(application: Application, private val savedState: Save
         val value = offline ?: return
         persist(value.copy(games = games, platforms = result.getJSONArray("platforms").strings(),
             queue = value.queue.filterNot { it.write.key == completedKey }))
+        val details = editor.game?.takeUnless { editor.editing || editor.pending != null }
+        if (details != null) {
+            val current = state.games.firstOrNull { it.id == details.id }
+            // A synced local creation now has a server ID. Close details for the
+            // obsolete negative ID so another edit cannot send a second create.
+            if (current == null) updateEditor(EditorState())
+            else if (current != details) updateEditor(editor.copy(game = current))
+        }
         state = state.copy(connected = true)
     }
 
@@ -350,6 +364,19 @@ class CollectionViewModel(application: Application, private val savedState: Save
         }
     }
     fun changeDraft(game: Game) { if (!state.busy && editor.pending == null) updateEditor(editor.copy(game = game)) }
+    internal fun linkDraftToIgdb(match: Game): Boolean {
+        if (state.busy || editor.pending != null || !editor.open || !editor.editing) return false
+        val draft = editor.game ?: return false
+        val linked = draft.withIgdbLink(match)
+        if (linked == draft) return false
+        if (state.games.any { it.id != draft.id && it.igdbId == linked.igdbId }) {
+            state = state.copy(error = "Dieser IGDB-Titel ist bereits in deiner Sammlung.")
+            return false
+        }
+        changeDraft(linked)
+        clearLinkSearch()
+        return true
+    }
     internal fun cacheGameAddons(id: Int, igdbId: Int, client: ApiClient, options: List<GameAddon>) {
         val value = offline ?: return
         if (coverClient !== client || state.busy) return
@@ -402,6 +429,11 @@ class CollectionViewModel(application: Application, private val savedState: Save
         if (!state.administrationOnly) synchronize()
     }
     fun refresh() = action { synchronize() }
+
+    internal fun refreshImportAvailability() {
+        val client = api ?: return
+        action { applySession(withContext(Dispatchers.IO) { client.session() }) }
+    }
 
     private fun steamAction(importing: Boolean = false, block: suspend (ApiClient) -> Unit) = action {
         steam = steam.copy(error = null)
@@ -580,15 +612,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
         val updated = game.withCopies(game.ownedCopies)
         if (state.connected) api!!.requireGameWriteSupport(updated)
         persist(value.enqueue(updated, deleting = false))
-        updateEditor(editor.copy(game = game, editing = false))
+        updateEditor(editor.copy(game = updated, editing = false))
         if (state.connected) synchronize()
-        val current = state.games.firstOrNull { it.id == game.id }
-        if (current != null) updateEditor(editor.copy(game = current))
-        else if (game.id < 0 && state.queue.none { it.localId == game.id }) {
-            // A synced local creation now has a server ID. Do not keep its obsolete
-            // negative ID open: another edit would otherwise enqueue a second create.
-            updateEditor(EditorState())
-        }
     }
     fun delete(game: Game) { write(PendingGameWrite(game, deleting = true)) }
     fun retryWrite() { editor.pending?.let(::write) }
@@ -645,13 +670,21 @@ class CollectionViewModel(application: Application, private val savedState: Save
         }
     }
 
-    fun search(query: String, year: String, gameType: IgdbGameType = IgdbGameType.ALL) {
+    fun search(query: String, year: String, gameType: IgdbGameType = IgdbGameType.ALL) =
+        searchIgdb(query, year, gameType) { searchResults = it }
+
+    internal fun searchForGameLink(query: String, year: String, gameType: IgdbGameType) =
+        searchIgdb(query, year, gameType) { linkSearchResults = it }
+
+    internal fun clearLinkSearch() { linkSearchResults = emptyList() }
+
+    private fun searchIgdb(query: String, year: String, gameType: IgdbGameType, publish: (List<Game>) -> Unit) {
         if (query.isBlank() || query.trim().length > 200 || (year.isNotEmpty() && (year.toIntOrNull() !in 1900..2100))) {
             state = state.copy(error = "Bitte gib einen Titel (maximal 200 Zeichen) und optional ein gültiges Release-Jahr von 1900 bis 2100 ein.")
             return
         }
         action {
-            searchResults = emptyList()
+            publish(emptyList())
             val cached = cachedIgdb()
             val credentials = if (cached?.valid() == true) cached else prepareIgdb()
             if (credentials == null) {
@@ -660,7 +693,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
             }
             showIgdbExpiry(credentials)
             try {
-                searchResults = withContext(Dispatchers.IO) { igdb.search(credentials, query.trim(), year, gameType) }
+                publish(withContext(Dispatchers.IO) { igdb.search(credentials, query.trim(), year, gameType) })
             } catch (error: CancellationException) { throw error }
             catch (error: IgdbException) {
                 if (error.expired) {

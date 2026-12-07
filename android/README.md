@@ -1,16 +1,28 @@
 # Games Collection für Android
 
-### PlayStation-Import im lokalen Feature-Branch
+[Direkte GitHub-APK 0.50](https://github.com/mehmet-b-90/games_collection/releases/download/v0.50/games-collection-v0.50.apk) · [Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) · [Google Play](PLAY_STORE.md)
 
-**Profil → Einstellungen → PlayStation** bleibt für reguläre Benutzerkonten sichtbar. Bei fehlender Verbindung oder Serverfreigabe erscheint dort ein Hinweis. Sobald der Server den Import freigibt, führt der Eintrag zur Vorschau. Die Sony-Anmeldung und die Seite mit dem Sitzungscode öffnen sich im Systembrowser. Der Import übernimmt bestätigte PS4-/PS5-Exemplare und zuordenbare Aktivitäten. Wähle je Titel, ob eine abweichende eigene Spielzeit übernommen werden soll. Die App synchronisiert zuerst wartende Sammlungsänderungen und lädt anschließend die bestätigte Sammlung erneut. Trophäenfortschritt und gemeldete PSN-Zeit funktionieren aus dem Offline-Bestand. Einzelne Trophäen werden beim Öffnen online geladen. [Server-Konfiguration](../README.md#2-konfiguration-anlegen).
+Die direkte APK vom 06.12.2026 verwendet VersionCode 12. Die Funktionsbeschreibung bezieht sich auf den aktuellen Quellstand. Die nach dem Release-Tag dokumentierten Korrekturen an den Importhinweisen und am DLC-Editor benötigen einen Build aus dem neueren Arbeitsstand. [Projektkontext](../PROJECT_CONTEXT.md)
+
+### Bibliotheksimporte
+
+Unter **Profil → Einstellungen** stehen **Steam** und **PlayStation** für reguläre Konten. Die App prüft beim Öffnen die Serverfreigaben. Bei Steam erscheint ein Hinweis, wenn der Server keinen Web-API-Schlüssel meldet. Bei PlayStation kann ein aktueller Server fehlende PSN-Konfiguration oder eine fehlende HTTPS-Erkennung melden. Hinter einem Reverse-Proxy muss dieser HTTPS an die Anwendung weitergeben. [Server-Konfiguration](../README.md#2-konfiguration-anlegen).
+
+Verknüpfe Steam im Systembrowser mit demselben Games-Collection-Konto. Kehre zur App zurück, öffne die Vorschau und wähle die zu importierenden Titel aus.
+
+Die Sony-Anmeldung und die Seite mit dem Sitzungscode öffnen sich im Systembrowser. Der Import übernimmt bestätigte PS4-/PS5-Exemplare und zuordenbare Aktivitäten. Wähle je Titel, ob eine abweichende eigene Spielzeit übernommen werden soll. Die App synchronisiert zuerst wartende Sammlungsänderungen und lädt anschließend die bestätigte Sammlung erneut. Trophäenfortschritt und gemeldete PSN-Zeit funktionieren aus dem Offline-Bestand. Einzelne Trophäen werden beim Öffnen online geladen.
 
 **Trophäen aktualisieren** gleicht dort den Trophäenstand für vorhandene PlayStation-Exemplare ab. Falls der PSN-Zugang abgelaufen ist, fragt der Dialog nach einem neuen Sitzungscode.
 
-### Wunschliste (lokaler Stand vom 21.11.2026)
+### DLCs und Erweiterungen
+
+Öffne in der eigenen Sammlung die Spieldetails und tippe unter **DLCs und Erweiterungen** auf **DLCs bearbeiten**. Aktiviere oder deaktiviere die Kästchen und bestätige mit **Speichern**. Wurde ein Spiel manuell angelegt oder ohne IGDB-Treffer importiert, wähle im Spieleditor zuerst **IGDB-Titel zuordnen**. Zuordnung und DLC-Auswahl werden gemeinsam gespeichert. Für den ersten Katalogabruf ist eine Verbindung zu einem Server mit DLC-Unterstützung nötig. Bereits geladene Optionen können offline bearbeitet und später synchronisiert werden.
+
+### Wunschliste
 
 In der IGDB-Suche oder unter **Entdecken** auf **Auf die Wunschliste** tippen und den Termin für die gewünschte Plattform und Region wählen. **Entdecken → Wunschliste** zeigt die kontoweite Liste. Änderungen benötigen eine Serververbindung. Beim Öffnen prüft die App auf neu erschienene Titel. Für zusätzliche Systemmeldungen die Android-Benachrichtigungsberechtigung erteilen.
 
-### Exemplare (lokaler Stand vom 10.11.2026, noch nicht veröffentlicht)
+### Exemplare
 
 Unter **Spieldetails → Mein Besitz** einzelne Exemplare hinzufügen, bearbeiten und entfernen: Plattform, Digital/Physisch und optionale Ausgabe. Der Titel bleibt eine Karte, Status und Bewertung gelten gemeinsam. In der Detailansicht speichert „Exemplar speichern“ lokal über die Offline-Warteschlange; im Spieleditor zunächst „Übernehmen“, danach das Spiel speichern. Filter verbinden Plattform und Format je Exemplar. Details und Updateablauf: [Exemplare und Datenmigration](../docs/EXEMPLARE.md).
 
@@ -22,26 +34,25 @@ Unter **Profil → Einstellungen** Titeltyp der Suche, Format, Status und mehrer
 
 Gradle übernimmt den Versionsnamen aus [files/VERSION](../files/VERSION). Unter **Profil → Einstellungen → Info** steht die Versionsnummer des installierten Builds.
 
-**Android 0.9 / VersionCode 8 (02.11.2026) veröffentlicht.** [Release Notes](https://github.com/mehmet-b-90/games_collection/releases/tag/android-v0.9). Die signierte GitHub-APK ist veröffentlicht; den verifizierten Abschluss dokumentiert `../PROJECT_CONTEXT.md`. Der Play-Test bleibt bei 0.7 / Code 4.
 
 
 ### Entdecken (seit Version 0.8)
 
-Seit Version 0.8 bietet die App **Entdecken → Aktuell beliebt**. Dafür muss der Server ebenfalls diesen Stand mit `/api/discover` enthalten; bei einem älteren Server erscheint ein Aktualisierungshinweis. Die native Sammlung bleibt getrennt. Hinzufügen übernimmt IGDB-Metadaten in den vorhandenen Editor, während eigene Bewertung und Besitzplattformen von dir gewählt werden. Die Rangliste wird nur im Arbeitsspeicher gehalten; ein neuer Abruf benötigt die Serververbindung. Die direkte GitHub-APK 0.9 / Code 8 ist veröffentlicht; der Play-Test bleibt separat bei 0.7 / Code 4.
+Seit Version 0.8 bietet die App **Entdecken → Aktuell beliebt**. Dafür muss der Server ebenfalls diesen Stand mit `/api/discover` enthalten; bei einem älteren Server erscheint ein Aktualisierungshinweis. Die native Sammlung bleibt getrennt. Hinzufügen übernimmt IGDB-Metadaten in den vorhandenen Editor, während eigene Bewertung und Besitzplattformen von dir gewählt werden. Die Rangliste wird nur im Arbeitsspeicher gehalten; ein neuer Abruf benötigt die Serververbindung.
 
 Die Android-App besitzt eine eigenständige native Oberfläche mit Kotlin, Jetpack Compose und Material 3. Es wird keine WebView verwendet. Über eine JSON-API verbindet sie sich mit deiner selbst gehosteten Games Collection und nutzt dieselben Benutzerkonten und dieselbe Datenbank wie die Webanwendung.
 
 ## Funktionen
 
-Lokale Korrektur vom 01.11.2026 (noch nicht in der veröffentlichten GitHub-APK): Nach Auswahl eines Titels führt „Zurück“ aus dem Editor wieder zu „Spiel hinzufügen“. Suchtext, Jahr, Titeltyp und Treffer bleiben erhalten; das gilt auch für „Spiel manuell anlegen“. Erfolgreiches Speichern beendet den Ablauf wie bisher nach dauerhafter lokaler Übernahme, gegebenenfalls mit ausstehender Synchronisierung. Die Suche selbst lässt sich weiterhin über „Zurück“ verlassen.
+Nach Auswahl eines Titels führt „Zurück“ aus dem Editor wieder zu „Spiel hinzufügen“. Suchtext, Jahr, Titeltyp und Treffer bleiben erhalten; das gilt auch für „Spiel manuell anlegen“. Erfolgreiches Speichern beendet den Ablauf wie bisher nach dauerhafter lokaler Übernahme, gegebenenfalls mit ausstehender Synchronisierung. Die Suche selbst lässt sich weiterhin über „Zurück“ verlassen.
 
-- Freunde und Anfragen über das Profil: gegenseitige Sammlungseinsicht nach Annahme, Titelsuche, Anfragenverwaltung und Freundschaft beenden (lokaler unveröffentlichter Stand; aktualisierter Server erforderlich)
+- Freunde und Anfragen über das Profil: gegenseitige Sammlungseinsicht nach Annahme, Titelsuche, Anfragenverwaltung und Freundschaft beenden (aktualisierter Server erforderlich)
 - Unter **Profil → Profilbild ändern** einen Gaming-Avatar oder ein Bild aus der System-Fotoauswahl wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch im Web. Dafür braucht die App einen Server mit `profile_avatars` und eine Onlineverbindung.
 - Native Anmeldung, Abmeldung und optional „Eingeloggt bleiben“
 - Sammlung mit Cover-Raster, Titelsuche und Sortierung
 - Spieldetails in der eigenen Sammlung ab 0.10 unterstützen Wischgesten. Der nächste oder vorige Titel der gefilterten und sortierten Liste gleitet schon während der Geste herein. Kurze Züge federn zurück. Unter der Karte stehen Pfeile und Listenposition. Am Listenende bleibt der aktuelle Titel geöffnet.
-- Eigene Cover über **Cover wählen** aus der System-Fotoauswahl (lokaler Stand, aktualisierter Server erforderlich). Vorschau und **Standardcover** stehen im Editor bereit. Die Auswahl kann offline gespeichert und später synchronisiert werden.
-- Status direkt über den Button oben auf dem Cover ändern (lokaler Stand 0.9): antippen, „Nicht gespielt“, „Gespielt“ oder „Abgebrochen“ auswählen; offline lokal gespeichert und später synchronisiert
+- Eigene Cover über **Cover wählen** aus der System-Fotoauswahl (aktualisierter Server erforderlich). Vorschau und **Standardcover** stehen im Editor bereit. Die Auswahl kann offline gespeichert und später synchronisiert werden.
+- Status direkt über den Button oben auf dem Cover ändern: antippen, „Nicht gespielt“, „Gespielt“ oder „Abgebrochen“ auswählen; offline lokal gespeichert und später synchronisiert
 - Filter nach Plattform, Status, Format, Engine, Altersfreigabe und Mindestbewertung
 - Native Statistik mit Anzahl und Prozentwerten
 - Spieldetails, Bearbeiten und Löschen mit Sicherheitsabfrage
@@ -64,7 +75,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Die Datenbank im eingebundenen Verzeichnis `data/` bleibt erhalten. Der lokale Server ergänzt beim Start die Tabelle `friendship` für gegenseitige Freigaben und, falls noch nicht vorhanden, `game_write_receipt` für bestätigte Spieländerungen; bestehende Tabellen und Spiele werden nicht umgebaut oder gelöscht. Sichere bestehende Daten vor einem Serverupdate wie üblich. Neue Zugangsdaten sind nicht erforderlich.
+Die Datenbank im eingebundenen Verzeichnis `data/` bleibt erhalten. Der Server legt beim Start fehlende Tabellen an und führt die vorgesehenen Datenmigrationen aus. Dazu gehören die Übernahme bisheriger Besitzdaten in einzelne Exemplare und die eng begrenzte Bereinigung der Sammlung des bestehenden Admin-Kontos. Beachte die [Update- und Backupanleitung](../README.md#updates-und-backups). Neue Zugangsdaten sind nicht erforderlich.
 
 Der aktuelle Android-Quellstand benötigt zum Speichern und Löschen die vom Server gemeldete Capability `idempotent_game_writes`. Fehlt sie, fordert die App ein Serverupdate an. Bestehende Browser- und ältere Android-Clients ohne Vorgangskennung bleiben für verlustfrei darstellbare Spiele kompatibel; komplexe Exemplarangaben sind gegen alte Besitzschreibvorgänge geschützt. Für die automatische Datenübernahme vor diesem Update den [Migrationsweg](../docs/EXEMPLARE.md#update-für-die-beiden-aktuellen-nutzer) beachten.
 
@@ -76,11 +87,11 @@ Für lokale Serveränderungen siehe [Lokal aus dem Quellcode bauen](../docs/SERV
 
 Seit Android 0.8.1 steht unter dem Release-Jahr der IGDB-Suche das Dropdown **Titeltyp**. Standard ist **Alle Typen**; auswählbar sind Spielevollversion, DLC, Erweiterung, Bundle, eigenständige Erweiterung, Mod, Episode, Season, Remake, Remaster, erweiterte Spielversion, Portierung, Fork, Paket/Add-on und Update. Titel, Jahr und Typ werden gemeinsam bei IGDB gefiltert. Die Einordnung stammt von IGDB; beispielsweise kann auch eine Sonderedition als Spielevollversion gelten. Der Filter benötigt kein Serverupdate und speichert keinen Titeltyp am Sammlungseintrag.
 
-Die folgenden Schritte betreffen die direkte APK-Installation. Zusätzlich läuft seit **20.10.2026** ein interner Google-Play-Test für Version **0.7 / Code 4**. Die App ist damit noch nicht öffentlich im Store. Ausgewählte Tester treten über den [Teilnahme-Link](https://play.google.com/apps/internaltest/4701398512557136843) mit ihrem eingetragenen Google-Konto bei und öffnen danach den angebotenen Store-Link. Bei der ersten Veröffentlichung kann die Verfügbarkeit mehrere Stunden dauern. Status, Fehlerdiagnose und nächste Schritte: [PLAY_STORE.md](PLAY_STORE.md).
+Die folgenden Schritte betreffen die direkte APK-Installation. Zusätzlich läuft seit **20.10.2026** laut zuletzt bestätigtem Stand ein interner Google-Play-Test für Version **0.7 / Code 4**. Eine öffentliche Store-Veröffentlichung ist nicht bestätigt. Ausgewählte Tester treten über den [Teilnahme-Link](https://play.google.com/apps/internaltest/4701398512557136843) mit ihrem eingetragenen Google-Konto bei und öffnen danach den angebotenen Store-Link. Bei der ersten Veröffentlichung kann die Verfügbarkeit mehrere Stunden dauern. Status, Fehlerdiagnose und nächste Schritte: [PLAY_STORE.md](PLAY_STORE.md).
 
 Play- und bisherige Release-APKs haben unterschiedliche Signaturen; vor einem Wechsel den [Hinweis unten](#google-play-und-bisherige-release-apks) lesen.
 
-1. Die [APK für Android-Version 0.9 herunterladen](https://github.com/mehmet-b-90/games_collection/releases/download/android-v0.9/games_collection-v0.9.apk) und auf dem Smartphone öffnen. Bei einem aktuellen eigenen Build verwende die signierte Release-APK aus `app/build/outputs/apk/release/`. Hinweise zum Wechsel von der bisherigen Debug-Signatur stehen unten. Android fragt gegebenenfalls, ob die verwendete Browser- oder Datei-App APKs installieren darf.
+1. Die [APK für Android-Version 0.50 herunterladen](https://github.com/mehmet-b-90/games_collection/releases/download/v0.50/games-collection-v0.50.apk) und auf dem Smartphone öffnen. Bei einem aktuellen eigenen Build verwende die signierte Release-APK aus `app/build/outputs/apk/release/`. Hinweise zum Wechsel von der bisherigen Debug-Signatur stehen unten. Android fragt gegebenenfalls, ob die verwendete Browser- oder Datei-App APKs installieren darf.
 2. Games Collection öffnen und deine Serveradresse eingeben, beispielsweise `https://games.example.org` oder für lokale Tests `http://192.168.178.20:7000`.
 3. Bei HTTP die Option „HTTP für lokale Tests zulassen“ aktivieren. Ohne Protokollangabe ergänzt die App beim Verbinden automatisch `http://`, wenn die Option aktiviert ist, andernfalls `https://`. Ein ausdrücklich eingegebenes Protokoll bleibt erhalten; `http://` benötigt weiterhin die Freigabe. HTTPS ist für den regulären Betrieb empfohlen.
 4. Mit deinem bestehenden Games-Collection-Konto anmelden.
@@ -90,8 +101,6 @@ Unter „Profil → Einstellungen“ lassen sich Design, Posteranzahl pro Reihe 
 Unter **Profil → Einstellungen → Darstellung auf diesem Gerät → Spieltitel in der Sammlung** wählst du **Unter dem Cover** (Standard) oder **Im Cover**. Die Einstellung gilt für beide Designs und bleibt nach einem Neustart oder Serverwechsel auf dem Gerät erhalten. Besitzplattformen und Exemplarzahl stehen jeweils unter dem Cover.
 
 Beim Serverwechsel werden die bisherigen Anmelde-Cookies gelöscht; melde dich am neuen Server erneut an. Der Knopf `↻` lädt die Sammlung erneut.
-
-Der Downloadlink verweist auf Version 0.9 (`android-v0.9`, VersionCode 8), einschließlich Freundschaften, direktem Statuswechsel auf dem Cover und korrigierter Hinzufügen-Navigation. Das vom Betreiber hochgeladene Asset heißt `games_collection-v0.9.apk`. Hinweise zum Signaturwechsel beachten. Änderungen und Voraussetzungen stehen in den GitHub Release Notes.
 
 Das Smartphone muss den Server erreichen können, etwa im gleichen WLAN oder über ein VPN. `localhost` verweist auf dem Smartphone auf das Smartphone selbst. Im Android-Emulator ist der Hostrechner normalerweise unter `10.0.2.2` erreichbar. Die Anwendung erwartet die Serveradresse ohne Unterpfad, da die Webanwendung absolute Routen verwendet.
 
@@ -227,4 +236,4 @@ Android speichert diese Zugangsdaten zusammen mit Server/Konto und Ablaufzeit AE
 
 Bei erfolgreicher Synchronisierung beschafft die App den Zugang, wenn er fehlt oder weniger als einen Tag Restlaufzeit hat. Der Server kann dabei denselben noch gültigen Token liefern; er ersetzt abgelaufene bzw. bei der Ausgabe als widerrufen erkannte Tokens. Bei einem IGDB-401 verwirft Android den Token, ohne den Sammlungs-Login abzumelden. Erneut suchen oder synchronisieren, sobald der Server erreichbar ist. Ohne gültigen Token und ohne Serververbindung bleibt manuelles Anlegen möglich.
 
-Für die neue Funktion müssen Server und Android aktualisiert werden. Kein separater Cloud-Dienst erforderlich. Die lokale APK ist kein GitHub-Release; es erfolgte kein Deployment des laufenden Servers.
+Für die direkte IGDB-Suche braucht die Android-App einen passenden Sammlungsserver. Ein separater Cloud-Dienst ist dafür nicht erforderlich.

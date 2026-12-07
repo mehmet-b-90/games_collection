@@ -8,7 +8,7 @@ from ..igdb import get_igdb_credentials
 from ..database import api_error
 from ..game_defaults import get_defaults
 from ..models import User
-from ..playstation import enabled as playstation_enabled, secure_connection
+from ..playstation import import_blocker
 from ..validation import normalize_username
 
 session_bp = Blueprint('session', __name__, url_prefix='/api')
@@ -19,7 +19,8 @@ def session_response():
     if current_user.is_authenticated:
         user = {**current_user.to_dict(), **avatar_for(current_user.id), 'ui_theme': current_user.ui_theme,
                 'game_defaults': get_defaults(current_user.id)}
-    playstation = playstation_enabled() and secure_connection()
+    playstation_blocker = import_blocker()
+    playstation = playstation_blocker is None
     response = jsonify({
         'api_version': 1,
         'capabilities': {'idempotent_game_writes': True, 'friendships': True, 'custom_covers': True,
@@ -29,6 +30,7 @@ def session_response():
                          'game_addons': True, 'profile_avatars': True, 'admin_control_panel': True},
         'authenticated': user is not None,
         'user': user,
+        'playstation_import_blocker': playstation_blocker,
         'avatar_presets': avatar_presets() if user is not None else [],
         'csrf_token': generate_csrf(),
     })

@@ -1,5 +1,7 @@
 # Weitere Controller-Varianten
 
+Historische Entwürfe vom 20.10.2026. Die später gewählte Variante 5 und die aktuellen Exportpfade stehen im [Branding-Leitfaden](../../brand/README.md).
+
 Mit dem integrierten Imagegen-Tool am 20.10.2026 aus dem freigegebenen ersten Entwurf als Bildreferenz erzeugt. Keine bestehenden Icons ersetzt.
 
 - `04-controller-coverfaecher.png`: nahe am Original, überarbeitete Konturen und Cover-Anordnung.

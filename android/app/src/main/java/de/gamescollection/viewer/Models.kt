@@ -40,6 +40,10 @@ data class Game(
     fun withCopies(values: List<GameCopy>) = copy(copies = values, platforms = values.map { it.platform }.distinct(),
         format = values.firstOrNull()?.format ?: "Digital")
 
+    internal fun withIgdbLink(match: Game): Game = if (igdbId == null && match.igdbId != null) {
+        copy(igdbId = match.igdbId, igdbUrl = match.igdbUrl)
+    } else this
+
     fun payload() = JSONObject().apply {
         put("title", title); put("cover_url", cover); put("release_date", release)
         put("developer", developer); put("publisher", publisher); put("game_engine", engine)

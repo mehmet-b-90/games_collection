@@ -25,14 +25,17 @@ games_bp = Blueprint('games', __name__, url_prefix='/api')
 def game_cover(game_id, digest):
     if game_id > 2**63 - 1:
         return api_error('Cover nicht gefunden.', 404)
-    game = db.session.get(Game, game_id)
-    if game is not None and game.user_id != current_user.id:
-        friendship = pair_with(game.user_id)
-        if friendship is None or friendship.status != 'accepted':
-            game = None
-    if game is None or game.custom_cover is None or game.custom_cover.digest != digest:
+    record = db.session.execute(db.select(GameCover, Game.user_id).join(Game).where(
+        GameCover.game_id == game_id, GameCover.digest == digest,
+    )).one_or_none()
+    if record is None:
         return api_error('Cover nicht gefunden.', 404)
-    return Response(game.custom_cover.data, mimetype='image/jpeg',
+    cover, owner_id = record
+    if owner_id != current_user.id:
+        friendship = pair_with(owner_id)
+        if friendship is None or friendship.status != 'accepted':
+            return api_error('Cover nicht gefunden.', 404)
+    return Response(cover.data, mimetype='image/jpeg',
                     headers={'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin'})
 
 

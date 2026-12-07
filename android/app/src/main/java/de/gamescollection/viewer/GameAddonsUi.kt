@@ -21,8 +21,9 @@ internal suspend fun loadGameAddons(client: ApiClient, id: Int): Result<List<Gam
 }
 
 internal fun LazyListScope.gameAddons(addons: List<GameAddon>, owned: Set<Long>, editing: Boolean,
-    enabled: Boolean, message: String?, retry: (() -> Unit)?, toggle: (Long, Boolean) -> Unit) {
-    if (addons.isEmpty() && message == null) return
+    enabled: Boolean, message: String?, action: Pair<String, () -> Unit>?, actionEnabled: Boolean,
+    toggle: (Long, Boolean) -> Unit) {
+    if (addons.isEmpty() && message == null && action == null) return
     item(key = "addons-heading") {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("DLCs und Erweiterungen", style = MaterialTheme.typography.titleMedium)
@@ -32,8 +33,8 @@ internal fun LazyListScope.gameAddons(addons: List<GameAddon>, owned: Set<Long>,
             }
             if (message != null) {
                 Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (retry != null) TextButton(onClick = retry, enabled = enabled) { Text("Erneut versuchen") }
             }
+            action?.let { (label, run) -> TextButton(onClick = run, enabled = actionEnabled) { Text(label) } }
         }
     }
     items(addons.chunked(12), key = { "addons:${it.first().id}" }) { group ->

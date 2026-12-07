@@ -267,6 +267,28 @@ class PlayStationImportTest(unittest.TestCase):
         self.assertFalse(self.client.get('/api/session').json['capabilities']['playstation_import'])
         self.assertEqual(self.api('/api/playstation/preview', {'npsso': CODE}).status_code, 503)
 
+    def test_android_session_reports_the_playstation_blocker(self):
+        direct = 'https://library.example.test'
+        proxied = 'http://library.example.test'
+        forwarded = {'X-Forwarded-Proto': 'https'}
+        peer = {'REMOTE_ADDR': '10.89.0.2'}
+        for secure_cookie, base_url, headers, blocker in (
+            (False, direct, {}, None),
+            (False, proxied, forwarded, 'connection'),
+            (True, proxied, {}, 'connection'),
+            (True, proxied, forwarded, None),
+        ):
+            with self.subTest(secure_cookie=secure_cookie, base_url=base_url, headers=headers):
+                self.app.config['SESSION_COOKIE_SECURE'] = secure_cookie
+                data = self.client.get('/api/session', base_url=base_url, headers=headers, environ_overrides=peer).json
+                self.assertEqual(data['playstation_import_blocker'], blocker)
+                self.assertEqual(data['capabilities']['playstation_import'], blocker is None)
+                self.assertEqual(data['capabilities']['playstation_trophy_refresh'], blocker is None)
+        self.app.config['PLAYSTATION_CLIENT_SECRET'] = ''
+        data = self.client.get('/api/session', base_url=direct).json
+        self.assertEqual(data['playstation_import_blocker'], 'configuration')
+        self.assertFalse(data['capabilities']['playstation_import'])
+
     def test_upstream_purchase_filter_and_paginated_trophy_shape(self):
         from files.playstation import PlayStationClient, play_minutes
 

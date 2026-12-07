@@ -160,7 +160,7 @@ export function resetForm() {
     document.getElementById('modalTitle').innerText = 'Neues Spiel hinzufügen';
 }
 
-export function openGameDetails(game) {
+function openGameDetails(game) {
     clearWishAction();
     document.getElementById('gameSaveBtn').textContent = 'Speichern';
     set('gameId', game.id); set('gameVersion', game.version); set('titleInput', game.title);
@@ -183,7 +183,7 @@ export function openGameDetails(game) {
     updateDekuDealsLink(game.title || '');
     document.getElementById('deleteBtn').classList.remove('d-none');
     document.getElementById('modalTitle').innerText = 'Spiel bearbeiten';
-    new bootstrap.Modal(document.getElementById('gameModal')).show();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('gameModal')).show();
 }
 
 export async function saveGame() {
@@ -257,6 +257,21 @@ export function initializeGameModal() {
     mobileLayout.addEventListener('change', updateSectionOrder);
     initializeCopies();
     initializeAddons();
+    for (const button of document.querySelectorAll('button[data-bs-target="#gameModal"]')) {
+        button.addEventListener('click', resetForm);
+        button.disabled = false;
+    }
+    const grid = document.getElementById('gameGrid');
+    grid.addEventListener('click', event => {
+        const card = event.target.closest('.game-card');
+        if (card) openGameDetails(JSON.parse(card.dataset.game));
+    });
+    grid.addEventListener('keydown', event => {
+        const card = event.target;
+        if (!card.matches('.game-card') || !['Enter', ' '].includes(event.key)) return;
+        event.preventDefault();
+        openGameDetails(JSON.parse(card.dataset.game));
+    });
     document.getElementById('statusSelect').addEventListener('change', updatePlaytimeVisibility);
     const input = document.getElementById('coverFileInput');
     document.getElementById('chooseCoverBtn').addEventListener('click', () => {

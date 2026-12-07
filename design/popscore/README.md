@@ -1,15 +1,15 @@
 # Aktuell beliebt – Umsetzung und Entwurfshistorie
 
-## Aktueller Stand – 24.10.2026
+## Freigabe und Erstumsetzung – 24.10.2026
 
 Der Betreiber hat die Gestaltung bestätigt und präzisiert: **ausschließlich unter Entdecken**, in Web und Android. Diese Entscheidung ist umgesetzt; die untenstehenden Varianten beschreiben die frühere Entwurfsphase und sind keine offenen Auswahlfragen mehr.
 
 - Coverraster mit PopScore-Rang, Genre, IGDB-Bewertung, „In Sammlung“ und „+ Hinzufügen“ in beiden Designs. Keine beliebten Titel auf der Sammlungsseite.
 - Gemeinsames `GET /api/discover` (Anmeldung erforderlich), bis zu 100 Titel nach IGDB Visits. Täglicher Cache im Serverprozess, Fehler-Backoff 60 Sekunden, gekennzeichnete Ersatzdaten bis sieben Tage. Serverneustart verwirft Cache. Die Live-Abfrage hat 100 Titel geliefert; Reihenfolge unterscheidet sich von der IGDB-Startseite.
 - Editor wiederverwendet, keine automatische persönliche Bewertung und keine automatisch gewählten Besitzplattformen. Keine zusätzlichen Entdecken-Plattformfilter umgesetzt; die Chips gehörten nur zur alternativen Entwurfsskizze.
-- Web-Desktop und mobile Webansicht (390 px) in beiden Designs geprüft. Testkonto und Schreibtest ausschließlich in temporärer Container-Datenbank. Aktuelle Screenshots: `web-cinematic.png`, `web-editorial.png`, `web-mobile-cinematic.png`, `web-mobile-editorial.png`.
+- Web-Desktop und mobile Webansicht (390 px) in beiden Designs geprüft. Testkonto und Schreibtest ausschließlich in temporärer Container-Datenbank. Screenshots der Erstumsetzung: `web-cinematic.png`, `web-editorial.png`, `web-mobile-cinematic.png`, `web-mobile-editorial.png`.
 - 44 Backendtests und 34 Android-JVM-Tests bestanden, Release-Lint ohne Befunde, signierte Release-APK gebaut/verifiziert. Android-Gerätesichtprüfung offen. Details in den Reviewdateien.
-- Übergabe am 24.10.2026 beauftragt: Commit/Push auf `feature/popscore` und Server-Release `docker-v0.8` / Image `:0.8`; Workflow-Erfolg separat prüfen. Android bleibt 0.7 / Code 4 ohne APK-/Play-Veröffentlichung. Gerätetest offen. Aktueller Servercode ist Voraussetzung für den neuen Android-Bereich.
+- Übergabe am 24.10.2026 beauftragt: Commit/Push auf `feature/popscore` und Server-Release `docker-v0.8` / Image `:0.8`; Workflow-Erfolg separat prüfen. Android blieb in dieser Übergabe bei 0.7 / Code 4. Den heutigen Stand führt der [Projektkontext](../../PROJECT_CONTEXT.md). Gerätetest offen. Aktueller Servercode ist Voraussetzung für den neuen Android-Bereich.
 
 ## Historie: Auftrag und Stand vor Auswahl
 

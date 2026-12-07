@@ -6,7 +6,7 @@ Games Collection verwaltet deine Videospielesammlung auf einem eigenen Server. D
 
 Die Webanwendung ist im Browser nutzbar und als Web-App installierbar. Die native Android-App bietet zusätzlich eine Offline-Sammlung mit späterer Synchronisierung deiner Änderungen. Beide Oberflächen stehen in **Cinematic Dark** und **Editorial Shelf** zur Verfügung.
 
-Der lokale Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
+Der Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
 
 Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStation** und auf Android unter **Profil → Einstellungen → PlayStation**. Der Menüpunkt bleibt für reguläre Benutzerkonten sichtbar. Die Aktionen sind bei eingerichteter PlayStation-Anbindung über HTTPS oder im zugelassenen lokalen Testbetrieb verfügbar. Andernfalls steht der Grund direkt unter den Schaltflächen. Die Vorschau zeigt aktive digitale PS4-/PS5-Käufe und zuordenbare Aktivitäten für vorhandene PlayStation-Exemplare. Bestätige die Auswahl und entscheide bei abweichenden Zeiten pro Titel, ob die bisherige eigene Spielzeit ersetzt werden soll. Die PlayStation-Zeit und der Trophäenfortschritt erscheinen in den Spieldetails der eigenen Sammlung. PlayStation-Plus-Zugänge werden beim Kaufimport ausgelassen. Einzelne Trophäen werden beim ersten Öffnen online geladen.
 
@@ -54,7 +54,24 @@ Optional kannst du den [Steam-Web-API-Schlüssel für deine Server-Domain](https
 
 Optional kannst du den PlayStation-Import mit `PLAYSTATION_CLIENT_ID` und `PLAYSTATION_CLIENT_SECRET` auf dem Server aktivieren. Benötigt werden die Client-Daten des in der verlinkten Community-Dokumentation beschriebenen PSN-App-Tokenflusses. Beide Werte gehören in die private Serverumgebung. Bei TLS-Terminierung am Reverse-Proxy muss dieser `X-Forwarded-Proto` selbst auf `https` setzen und der einzige öffentliche Einstieg zum Container sein. Setze dort auch `SESSION_COOKIE_SECURE=true`. Der Dialog führt zur Anmeldung bei Sony und zur Abfrage des Sitzungscodes im selben Browser. Den NPSSO-Code nur im Dialog des eigenen Servers eingeben. Der Server verwirft den NPSSO-Code nach dem einmaligen Abruf. Ein kurzlebiger verschlüsselter Zugriffstoken ermöglicht bis zum Ablauf der Vorschau das erstmalige Abrufen einzelner Trophäen. Die öffentliche PSN-Schnittstelle für diesen Import wird von Sony nicht dokumentiert. [PSN-Anmeldefluss](https://psn-api.achievements.app/authentication/authenticating-manually) · [Token-Austausch der Community-Bibliothek](https://github.com/achievements-app/psn-api/blob/main/src/authenticate/exchangeAccessCodeForAuthTokens.ts)
 
-Für lokale Serverumgebungen bleibt `SESSION_COOKIE_SECURE=false`. Für den öffentlichen Betrieb stelle HTTPS über einen Reverse-Proxy bereit und setze `SESSION_COOKIE_SECURE=true`. Der Container benötigt Schreibzugriff auf `./data` (standardmäßig UID/GID `1000:1000`). Auf SELinux-Systemen kann für den Bind-Mount `./data:/app/data:Z` nötig sein.
+Für lokale Serverumgebungen bleibt `SESSION_COOKIE_SECURE=false`. Für den öffentlichen Betrieb stelle HTTPS über einen Reverse-Proxy bereit und setze `SESSION_COOKIE_SECURE=true`. Die App läuft **im Container** standardmäßig mit UID/GID `1000:1000` und benötigt Schreibzugriff auf `./data`. Rootless-Podman kann auf dem Host andere IDs für diesen Benutzer verwenden. Auf SELinux-Systemen kann für den Bind-Mount `./data:/app/data:Z` nötig sein. [Datenbankzugriff bei Startfehlern prüfen](docs/SERVER_BETRIEB.md#sqlite-startfehler-beim-bind-mount).
+
+### Compose-Beispiele
+
+Zwei Vorlagen stehen zur Auswahl. Kopiere die passende Datei als `compose.yaml` in dein Installationsverzeichnis neben `.env`. Sichere eine dort bereits vorhandene Compose-Konfiguration vor dem Ersetzen. Die Dateien mit der Endung `.example` werden von Compose erst mit ausdrücklicher Dateiauswahl oder nach dem Umbenennen verwendet.
+
+- [compose-standalone.yaml.example](compose-standalone.yaml.example) betreibt Games Collection hinter einem bereits vorhandenen Reverse-Proxy. Passe den externen Netzwerknamen `caddy` an dein bestehendes Docker-/Podman-Netzwerk an und verbinde den Proxy mit diesem Netzwerk. Sein Ziel ist `games_collection:5000`. Für einen Betrieb im Heimnetz ohne Proxy entferne den Netzwerkverweis am Dienst und den abschließenden `networks`-Block. Aktiviere stattdessen die auskommentierte Portfreigabe `7000:5000`.
+- [compose-combi.yaml.example](compose-combi.yaml.example) startet Games Collection gemeinsam mit Caddy. Caddy veröffentlicht die Ports 80 und 443 sowie 443/UDP. Games Collection ist intern über `games_collection:5000` erreichbar. Caddys Zertifikate und Zustand bleiben in den Volumes `caddy_data` und `caddy_config` erhalten.
+
+Für die Kombi-Variante lege außerdem `conf/Caddyfile` an. Ersetze die Beispieldomain durch deine Domain, richte deren DNS auf den Server aus und mache die Ports 80 und 443 von außen erreichbar.
+
+```caddyfile
+spiele.example.org {
+    reverse_proxy games_collection:5000
+}
+```
+
+Der Ordner `conf/` wird nach `/etc/caddy`, der optionale Ordner `site/` nach `/srv` eingebunden. Für HTTPS setze in `.env` `SESSION_COOKIE_SECURE=true` und bei Steam-Nutzung `STEAM_PUBLIC_URL` auf dieselbe öffentliche Adresse. Prüfe die ausgewählte Konfiguration vor dem Start mit `docker compose config --quiet`. Bei Podman verwende entsprechend `podman compose` auch für die nachfolgenden Startbefehle. Hinter Caddy öffnest du die konfigurierte HTTPS-Domain, bei direkter Portfreigabe die Serveradresse mit dem gewählten Host-Port.
 
 ### 3. Starten und Konto anlegen
 
@@ -66,6 +83,10 @@ docker compose ps
 
 Compose lädt `ghcr.io/mehmet-b-90/games_collection:latest`. Öffne [http://localhost:7000](http://localhost:7000) direkt auf dem Server oder verwende von einem anderen Gerät die erreichbare Serveradresse. Das erste registrierte Konto erhält Administratorrechte. Mit dem neuen Control Panel öffnet dieses Konto direkt die Serververwaltung. Lege für eine persönliche Sammlung ein separates Benutzerkonto an. Die SQLite-Datenbank bleibt in `./data/database.db` erhalten.
 
+### Registrierung und Benachrichtigungen
+
+Unter **Serververwaltung → Registrierung** kannst du neue Konten per Einladungslink, per Admin-Freigabe oder über beide Wege zulassen. Bis du einen Modus speicherst, bleibt die Registrierung offen. Für jeden Einladungslink kannst du eine Gültigkeit von 1 bis 30 Tagen wählen. Sieben Tage sind vorausgewählt. Einladungen funktionieren einmal und können widerrufen werden. Anträge bleiben bis zur Freigabe ohne Anmeldemöglichkeit. SMTP benachrichtigt dich bei neuen Anfragen und lässt sich im Control Panel mit einer Testmail prüfen. Die Einrichtung steht im [Serverbetrieb](docs/SERVER_BETRIEB.md#registrierung-und-smtp).
+
 ### Updates und Backups
 
 Synchronisiere vor einem Update ausstehende Änderungen der regulären Konten. Erstelle anschließend ein konsistentes Datenbank-Backup. Der Export liegt im Control Panel unter **Serververwaltung → Wartung → Backup herunterladen**, im bisherigen Verwaltungsdialog unter **Datenbank exportieren**. Verwende beim Update dieselbe `.env` und dasselbe `data/`-Verzeichnis weiter. Wenn die neue Version veröffentlicht ist, aktualisiere den Dienst mit `docker compose pull` und `docker compose up -d`. Prüfe danach `/health`, die Admin-Anmeldung und die Sammlung eines regulären Kontos.
@@ -74,7 +95,7 @@ Beim ersten Start mit dem Control Panel entfernt die Migration nur vorhandene Sa
 
 ## Android-App installieren
 
-1. Die signierte Android-App als APK (unter Releases) herunterladen und auf einem Gerät mit Android 8.0 oder neuer installieren.
+1. Die [signierte Android-APK 0.50](https://github.com/mehmet-b-90/games_collection/releases/download/v0.50/games-collection-v0.50.apk) herunterladen und auf einem Gerät mit Android 8.0 oder neuer installieren.
 2. In der App die vom Smartphone erreichbare URL deines Games-Collection-Servers eingeben und dich mit deinem Web-Konto anmelden.
 
 [Android-Anleitung und APK-Build](android/README.md) · [Interner Google-Play-Test](android/PLAY_STORE.md)

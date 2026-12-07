@@ -6,14 +6,19 @@ import shutil
 import sqlite3
 import tempfile
 import time
+from secrets import token_urlsafe
+from uuid import UUID, uuid4
 
-from flask import Blueprint, send_file
+from flask import Blueprint, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
+from sqlalchemy.dialects.sqlite import insert
 
-from ..database import api_error, log_exception
+from ..database import api_error, commit_changes, log_exception
 from ..extensions import db
-from ..models import Game, GameCopy, User, Wish
+from ..models import Game, GameCopy, RegistrationInvite, RegistrationPolicy, RegistrationRequest, User, Wish
+from ..registration import (DEFAULT_INVITE_DAYS, MAX_INVITE_DAYS, REGISTRATION_MODES, get_policy, mail_settings,
+                            notify_registration_request, send_registration_mail, token_digest)
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/api/admin')
 
@@ -42,6 +47,104 @@ def overview():
     )
     totals = dict(db.session.execute(statement).mappings().one())
     return {**totals, 'copies': totals['digital'] + totals['physical']}
+
+
+@admin_bp.route('/registration', methods=['GET', 'PUT'])
+def registration():
+    if request.method == 'PUT':
+        data = request.get_json(silent=True)
+        if (not isinstance(data, dict) or set(data) != {'mode'} or not isinstance(data['mode'], str)
+                or data['mode'] not in REGISTRATION_MODES):
+            return api_error('Unbekannter Registrierungsmodus.')
+        statement = insert(RegistrationPolicy).values(id=1, mode=data['mode'])
+        db.session.execute(statement.on_conflict_do_update(index_elements=['id'], set_={'mode': statement.excluded.mode}))
+        return commit_changes() or {'mode': data['mode']}
+
+    policy = get_policy()
+    active_invites = db.select(RegistrationInvite.id, RegistrationInvite.label, RegistrationInvite.expires_at).where(
+        RegistrationInvite.expires_at > int(time.time()),
+    ).order_by(RegistrationInvite.expires_at.desc())
+    pending = db.select(RegistrationRequest.id, RegistrationRequest.username, RegistrationRequest.created_at,
+                        RegistrationRequest.mail_status).order_by(RegistrationRequest.created_at, RegistrationRequest.id)
+    return {'mode': policy.mode if policy else 'open', 'smtp_ready': mail_settings() is not None,
+            'invites': [{**row, 'id': str(UUID(row['id']))} for row in db.session.execute(active_invites).mappings()],
+            'requests': [{**row, 'id': str(UUID(row['id']))} for row in db.session.execute(pending).mappings()]}
+
+
+@admin_bp.post('/registration/invites')
+def create_registration_invite():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or set(data) - {'label', 'valid_days'} or not isinstance(data.get('label'), str):
+        return api_error('Eine Bezeichnung als Text wird erwartet.')
+    label = data['label'].strip()
+    if len(label) > 80:
+        return api_error('Die Bezeichnung darf höchstens 80 Zeichen lang sein.')
+    valid_days = data.get('valid_days', DEFAULT_INVITE_DAYS)
+    if type(valid_days) is not int or not 1 <= valid_days <= MAX_INVITE_DAYS:
+        return api_error(f'Die Gültigkeit muss in ganzen Tagen zwischen 1 und {MAX_INVITE_DAYS} liegen.')
+    now = int(time.time())
+    token = token_urlsafe(32)
+    db.session.execute(db.delete(RegistrationInvite).where(RegistrationInvite.expires_at <= now))
+    policy = get_policy()
+    if policy is None or 'invite' not in REGISTRATION_MODES[policy.mode]:
+        db.session.rollback()
+        return api_error('Aktiviere Einladungen im Registrierungsmodus.', 409)
+    expires_at = now + valid_days * 86400
+    invite_id = uuid4()
+    db.session.add(RegistrationInvite(id=invite_id.hex, token_digest=token_digest(token), label=label, expires_at=expires_at))
+    error = commit_changes()
+    if error:
+        return error
+    return {'id': str(invite_id), 'path': f'{url_for("auth.register", weg="einladung")}#{token}', 'expires_at': expires_at}, 201
+
+
+@admin_bp.delete('/registration/invites/<uuid:invite_id>')
+def revoke_registration_invite(invite_id):
+    result = db.session.execute(db.delete(RegistrationInvite).where(RegistrationInvite.id == invite_id.hex))
+    if not result.rowcount:
+        db.session.rollback()
+        return api_error('Diese Einladung ist nicht mehr verfügbar.', 404)
+    return commit_changes() or {'status': 'revoked'}
+
+
+@admin_bp.post('/registration/requests/<uuid:pending_id>/<decision>')
+def decide_registration_request(pending_id, decision):
+    if decision not in {'approve', 'reject'}:
+        return api_error('Unbekannte Aktion.', 404)
+    pending = db.session.execute(db.delete(RegistrationRequest).where(RegistrationRequest.id == pending_id.hex).returning(
+        RegistrationRequest.username, RegistrationRequest.username_key, RegistrationRequest.password,
+    )).one_or_none()
+    if pending is None:
+        db.session.rollback()
+        return api_error('Diese Anfrage wurde bereits bearbeitet.', 404)
+    if decision == 'approve':
+        db.session.add(User(username=pending.username, username_key=pending.username_key,
+                            password=pending.password, is_admin=False))
+    return commit_changes('Der Benutzername ist bereits vergeben. Die Anfrage kann abgelehnt werden.') or {'status': decision}
+
+
+@admin_bp.post('/registration/requests/<uuid:pending_id>/notify')
+def retry_registration_mail(pending_id):
+    if db.session.get(RegistrationRequest, pending_id.hex) is None:
+        return api_error('Diese Anfrage wurde bereits bearbeitet.', 404)
+    status = notify_registration_request(pending_id.hex, mail_settings())
+    if status == 'unavailable':
+        return api_error('SMTP ist auf dem Server nicht vollständig konfiguriert.', 409)
+    if status == 'skipped':
+        return api_error('Die Nachricht wurde bereits gesendet oder gerade versucht. Bitte lade die Liste später erneut.', 409)
+    if status == 'failed':
+        return api_error('Die E-Mail konnte nicht gesendet werden. Prüfe die SMTP-Konfiguration.', 502)
+    return {'status': 'sent'}
+
+
+@admin_bp.post('/registration/smtp-test')
+def test_registration_smtp():
+    settings = mail_settings()
+    if settings is None:
+        return api_error('SMTP ist auf dem Server nicht vollständig konfiguriert.', 409)
+    if not send_registration_mail(settings, test=True):
+        return api_error('Die Testmail konnte nicht gesendet werden. Prüfe SMTP-Zugangsdaten und Verschlüsselung.', 502)
+    return {'status': 'sent'}
 
 
 @admin_bp.post('/backup')

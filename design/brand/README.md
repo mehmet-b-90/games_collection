@@ -20,7 +20,7 @@ python tools/export_icons.py
 
 Vorgaben: [Google Play](https://developer.android.com/distribute/google-play/resources/icon-design-specifications), [adaptive Android-Icons](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive).
 
-Die lokale Integration ist keine Veröffentlichung. Store-Upload und eine gegebenenfalls gewünschte Änderung eines GitHub-Profil-/Organisationsbilds sind separat auszuführen. Vorhandene veröffentlichte APKs und AABs behalten ihr bisheriges Icon bis zu einer neuen Veröffentlichung. Versionsnummern und Tags wurden für diesen Icon-Auftrag nicht verändert.
+Die folgenden Hinweise zur Integration und Prüfung beziehen sich auf den Icon-Auftrag vom 20.10.2026. Den heutigen Veröffentlichungsstand führt der [Projektkontext](../../PROJECT_CONTEXT.md). Store-Upload und eine gegebenenfalls gewünschte Änderung eines GitHub-Profil-/Organisationsbilds sind separat auszuführen. Vorhandene veröffentlichte APKs und AABs behalten ihr bisheriges Icon bis zu einer neuen Veröffentlichung. Versionsnummern und Tags wurden für diesen Icon-Auftrag nicht verändert.
 
 ## Verifikation am 20.10.2026
 

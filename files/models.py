@@ -14,10 +14,39 @@ class User(UserMixin, db.Model):
     password = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, nullable=False, default=False)
     ui_theme = db.Column(db.String(20), nullable=False, default='cinematic', server_default='cinematic')
-    games = db.relationship('Game', backref='owner', lazy='selectin', cascade='all, delete-orphan', passive_deletes=True)
+    games = db.relationship('Game', backref='owner', cascade='all, delete-orphan', passive_deletes=True)
 
     def to_dict(self):
         return {'id': self.id, 'username': self.username, 'is_admin': self.is_admin}
+
+
+class RegistrationPolicy(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    mode = db.Column(db.String(12), nullable=False)
+    request_window = db.Column(db.Integer, nullable=False, default=0)
+    request_count = db.Column(db.Integer, nullable=False, default=0)
+    __table_args__ = (
+        db.CheckConstraint('id = 1'),
+        db.CheckConstraint("mode IN ('open', 'invite', 'approval', 'both')"),
+    )
+
+
+class RegistrationInvite(db.Model):
+    id = db.Column(db.String(32), primary_key=True)
+    token_digest = db.Column(db.String(64), unique=True, nullable=False)
+    label = db.Column(db.String(80), nullable=False)
+    expires_at = db.Column(db.Integer, index=True, nullable=False)
+
+
+class RegistrationRequest(db.Model):
+    id = db.Column(db.String(32), primary_key=True)
+    username = db.Column(db.String(150), nullable=False)
+    username_key = db.Column(db.String(150), unique=True, nullable=False)
+    password = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.Integer, nullable=False)
+    mail_attempt_at = db.Column(db.Integer, nullable=False, default=0)
+    mail_status = db.Column(db.String(11), nullable=False, default='pending')
+
 
 class UserGameDefaults(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)

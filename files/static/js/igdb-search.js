@@ -7,18 +7,30 @@ let timeout;
 let controller;
 let requestSequence = 0;
 
-export function selectGame(game, results = document.getElementById('searchResults')) {
-    if (!selectAddonGame(game.id)) return;
+function hideResults(results) {
     clearTimeout(timeout);
     controller?.abort();
     controller = undefined;
     requestSequence += 1;
+    results.replaceChildren();
+    results.style.display = 'none';
+}
+
+function releaseYear(game) {
+    return Number.isFinite(game.first_release_date)
+        ? new Date(game.first_release_date * 1000).getUTCFullYear() || ''
+        : '';
+}
+
+export function selectGame(game, results = document.getElementById('searchResults')) {
+    if (!selectAddonGame(game.id)) return;
+    hideResults(results);
     const set = (id, value = '') => { document.getElementById(id).value = value; };
-    const releaseYear = game.first_release_date ? new Date(game.first_release_date * 1000).getFullYear() : '';
+    const year = releaseYear(game);
     set('titleInput', game.name);
     setCoverUrl(game.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${game.cover.image_id}.jpg` : '');
-    set('releaseYearSearch', releaseYear);
-    set('releaseInput', releaseYear);
+    set('releaseYearSearch', year);
+    set('releaseInput', year);
     set('igdbIdInput', game.id || '');
     refreshIgdbPlaytime(game.id, game.igdb_playtime);
     set('igdbUrlInput', game.url || '');
@@ -35,7 +47,6 @@ export function selectGame(game, results = document.getElementById('searchResult
         slot.hidden = false;
     }
     updateDekuDealsLink(game.name || '');
-    results.style.display = 'none';
 }
 
 function renderResults(games, results) {
@@ -50,8 +61,8 @@ function renderResults(games, results) {
         image.style.cssText = 'width:40px;height:56px;object-fit:cover;border-radius:4px';
         const title = document.createElement('span');
         title.className = 'fw-bold text-white';
-        const year = game.first_release_date ? ` (${new Date(game.first_release_date * 1000).getFullYear()})` : '';
-        title.textContent = `${game.name || ''}${year}`;
+        const year = releaseYear(game);
+        title.textContent = `${game.name || ''}${year ? ` (${year})` : ''}`;
         button.append(image, title);
         button.addEventListener('click', () => selectGame(game, results));
         results.append(button);
@@ -64,27 +75,17 @@ export function initializeIgdbSearch() {
     const yearInput = document.getElementById('releaseYearSearch');
     const typeInput = document.getElementById('gameTypeSearch');
     const results = document.getElementById('searchResults');
-    document.getElementById('gameModal').addEventListener('hidden.bs.modal', () => {
-        clearTimeout(timeout);
-        controller?.abort();
-        requestSequence += 1;
-        results.replaceChildren();
-        results.style.display = 'none';
-    });
+    document.getElementById('gameModal').addEventListener('hide.bs.modal', () => hideResults(results));
     const scheduleSearch = () => {
-        clearTimeout(timeout);
-        controller?.abort();
-        controller = undefined;
-        const sequence = ++requestSequence;
+        hideResults(results);
+        const sequence = requestSequence;
         const query = input.value.trim();
         const releaseYear = yearInput.value.trim();
         const gameType = typeInput.value === '' ? null : Number(typeInput.value);
         if (!query || (!/^\d+$/.test(query) && query.length < 3)) {
-            results.style.display = 'none';
             return;
         }
         if (releaseYear && (!/^\d{4}$/.test(releaseYear) || Number(releaseYear) < 1900 || Number(releaseYear) > 2100)) {
-            results.style.display = 'none';
             return;
         }
         timeout = setTimeout(async () => {
@@ -108,6 +109,6 @@ export function initializeIgdbSearch() {
     yearInput.addEventListener('input', scheduleSearch);
     typeInput.addEventListener('change', scheduleSearch);
     document.addEventListener('click', event => {
-        if (!event.target.closest('.editor-fields')) results.style.display = 'none';
+        if (!event.target.closest('.editor-fields')) hideResults(results);
     });
 }

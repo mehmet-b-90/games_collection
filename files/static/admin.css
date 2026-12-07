@@ -193,6 +193,24 @@
 .admin-dialog .admin-feedback { margin-top: 10px; }
 .admin-dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 7px; margin-top: 16px; }
 .admin-shell .admin-delete-link { margin-right: auto; color: var(--admin-danger); background: transparent; }
+.admin-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.admin-registration-status:not(:has(p[hidden], p:empty)) { margin-bottom: 12px; }
+.admin-registration { display: grid; gap: 12px; border: 0; min-width: 0; padding: 0; margin: 0; }
+.admin-registration-card { display: grid; gap: 10px; }
+.admin-registration-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 9px; align-items: end; }
+.admin-invite-form { grid-template-columns: minmax(0, 1fr) minmax(9rem, 11rem) auto; }
+.admin-invite-form > div { display: grid; gap: 6px; min-width: 0; }
+.admin-registration h2 + .admin-registration-form { margin-top: 10px; }
+.admin-registration-form label { grid-column: 1 / -1; color: var(--text-muted); font-size: .88rem; }
+.admin-registration-form :is(input, select) {
+    width: 100%; min-width: 0; min-height: 44px; padding: 6px 9px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text);
+}
+.admin-registration-list { list-style: none; margin: 0; padding: 0; }
+.admin-registration-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); }
+.admin-registration-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.admin-registration-row small { display: block; color: var(--text-muted); }
+.admin-registration-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 [data-ui-theme="editorial"] .admin-nav { flex-direction: row; align-items: center; padding: 4px clamp(14px, 3vw, 40px); border-right: 0; border-bottom: 1px solid var(--border); }
 [data-ui-theme="editorial"] .admin-nav-label { margin: 0 14px 0 0; }
 
@@ -208,6 +226,11 @@
     [data-ui-theme="editorial"] .admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 510px) {
+    .admin-invite-form { grid-template-columns: minmax(0, 1fr); }
+    .admin-invite-form button { justify-self: start; }
+    .admin-shell .admin-nav { flex-wrap: wrap; padding-inline: 8px; }
+    .admin-shell .admin-nav a { gap: 4px; padding-inline: 6px; font-size: .82rem; }
+    .admin-shell .admin-nav .admin-icon { width: 14px; height: 14px; }
     .admin-heading { margin-bottom: 15px; }
     .admin-panels { grid-template-columns: minmax(0, 1fr); }
     .admin-task { grid-template-columns: auto minmax(0, 1fr); }
@@ -222,9 +245,9 @@
     .admin-user-row:has(.admin-user-note:not([hidden])) .admin-user-games { display: none; }
 }
 @media (max-width: 380px) {
-    .admin-shell .admin-nav { gap: 3px; padding-inline: 10px; }
-    .admin-nav a { gap: 4px; padding-inline: 6px; font-size: .82rem; }
-    .admin-nav .admin-icon { width: 14px; height: 14px; }
+    .admin-shell .admin-nav { gap: 3px; }
+    .admin-registration-form { grid-template-columns: minmax(0, 1fr); }
+    .admin-registration-form button { justify-self: start; }
     #adminUserForm .admin-dialog-actions { display: grid; grid-template-columns: auto auto; }
     .admin-shell .admin-delete-link { grid-column: 1 / -1; justify-self: end; margin: 0; }
 }

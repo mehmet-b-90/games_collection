@@ -1,5 +1,7 @@
 # Games Collection – Icon-Entwürfe
 
+Historische Entwürfe vom 20.10.2026. Die später gewählte Variante 5 und die aktuellen Exportpfade stehen im [Branding-Leitfaden](../../brand/README.md).
+
 Erstellt am 20.10.2026 mit dem integrierten Imagegen-Tool (kein CLI/API-Fallback).
 
 1. `01-controller-sammelkarten.png`: Controller mit Sammelkarten, dunkler Hintergrund und Violett/Cyan.

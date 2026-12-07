@@ -1,5 +1,7 @@
 # Games Collection – Bestandsaufnahme vom 23.10.2026
 
+**Historisches Protokoll.** Für den heutigen Quell-, Remote- und Veröffentlichungsstand gilt der [Projektkontext](../PROJECT_CONTEXT.md). Aussagen zu Remote-Protokoll, lokalen Änderungen, Versionen und Prüfungen unten beziehen sich auf den 23.10.2026.
+
 **Nachtrag vom selben Tag:** Der Betreiber hat `.env` für lokale Tests wiederhergestellt; Vorhandensein und Git-Ignorierung wurden bestätigt, Zugangswerte nicht ausgegeben oder live geprüft. Außerdem bestätigt er erneut den bereits veröffentlichten internen Google-Play-Test. Die nachstehende Bestandsaufnahme beschreibt den zuvor ermittelten Zustand; aktueller Fortschritt und der verbindliche Auftrag zur fortlaufenden Markdown-Dokumentation stehen in `../PROJECT_CONTEXT.md` und `../AGENTS.md`.
 
 ## Ausgangslage und Repository

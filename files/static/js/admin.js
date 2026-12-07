@@ -15,6 +15,9 @@ const ownForm = byId('adminOwnForm');
 let selectedUser;
 let usersRequest = 0;
 let loadingOverview = false;
+const registrationUrl = '/api/admin/registration';
+const registrationFields = byId('adminRegistrationFields');
+const registrationTime = new Intl.DateTimeFormat('de-DE', {dateStyle: 'medium', timeStyle: 'short'});
 
 function feedback(id, message, error = false) {
     const element = byId(id);
@@ -91,6 +94,96 @@ async function loadUsers(successMessage = '') {
     }
 }
 
+function registrationRow(title, subtitle, actions) {
+    const row = byId('adminRegistrationRow').content.firstElementChild.cloneNode(true);
+    row.querySelector('strong').textContent = title;
+    row.querySelector('small').textContent = subtitle;
+    for (const [label, action, confirmMessage] of actions) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary-action';
+        button.textContent = label;
+        button.setAttribute('aria-label', `${title} – ${label}`);
+        button.addEventListener('click', () => {
+            if (!confirmMessage || window.confirm(confirmMessage)) action();
+        });
+        row.querySelector('.admin-registration-actions').append(button);
+    }
+    return row;
+}
+
+async function loadRegistration() {
+    const state = await responseJson(await apiFetch(registrationUrl), 'Die Registrierung konnte nicht geladen werden.');
+    byId('adminRegistrationMode').value = state.mode;
+    const offersInvites = ['invite', 'both'].includes(state.mode);
+    const offersApproval = ['approval', 'both'].includes(state.mode);
+    byId('adminInvitePanel').hidden = !offersInvites && !state.invites.length;
+    byId('adminInviteForm').hidden = !offersInvites;
+    byId('adminInviteHint').textContent = offersInvites
+        ? 'Jeder Link ist für genau ein Konto gültig.'
+        : 'Einladungen können im aktuellen Modus nicht eingelöst werden.';
+    byId('adminInviteEmpty').hidden = Boolean(state.invites.length);
+    byId('adminApprovalPanel').hidden = !offersApproval && !state.requests.length;
+    byId('adminApprovalEmpty').hidden = Boolean(state.requests.length);
+    byId('adminRegistrationSmtp').textContent = state.smtp_ready
+        ? 'SMTP ist konfiguriert. Neue Anfragen lösen eine E-Mail aus.'
+        : 'SMTP ist nicht eingerichtet. Anfragen bleiben im Control Panel sichtbar. Hinterlege die Zugangsdaten in der Serverkonfiguration (.env).';
+    byId('adminRegistrationSmtpTest').disabled = !state.smtp_ready;
+    byId('adminInviteList').replaceChildren(...state.invites.map(invite => {
+        const title = invite.label || 'Einladung';
+        const subtitle = `Gültig bis ${registrationTime.format(invite.expires_at * 1000)}`;
+        return registrationRow(title, subtitle, [['Widerrufen', () => {
+            changeRegistration(async () => {
+                const response = await apiFetch(`${registrationUrl}/invites/${invite.id}`, {method: 'DELETE'});
+                await responseJson(response, 'Einladung konnte nicht widerrufen werden.');
+                if (byId('adminInviteResult').dataset.inviteId === invite.id) clearInviteResult();
+            }, 'Einladung widerrufen.');
+        }, 'Diese Einladung widerrufen?']]);
+    }));
+    const mailLabels = {sent: 'E-Mail gesendet', failed: 'E-Mail-Versand fehlgeschlagen', pending: 'E-Mail ausstehend'};
+    byId('adminApprovalList').replaceChildren(...state.requests.map(pending => {
+        const requestUrl = `${registrationUrl}/requests/${pending.id}`;
+        const act = (action, success) => changeRegistration(
+            () => writeJson(`${requestUrl}/${action}`, 'POST', {}, 'Die Aktion ist fehlgeschlagen.'), success
+        );
+        const actions = [
+            ['Freigeben', () => act('approve', 'Konto freigegeben.')],
+            ['Ablehnen', () => act('reject', 'Anfrage abgelehnt.'), 'Diese Anfrage ablehnen?'],
+        ];
+        if (state.smtp_ready && pending.mail_status !== 'sent') {
+            actions.push(['E-Mail versuchen', () => act('notify', 'E-Mail gesendet.')]);
+        }
+        return registrationRow(pending.username,
+            `${registrationTime.format(pending.created_at * 1000)} · ${mailLabels[pending.mail_status]}`, actions);
+    }));
+    registrationFields.hidden = false;
+}
+
+async function changeRegistration(action, message, refresh = true) {
+    if (registrationFields.disabled) return;
+    registrationFields.disabled = true;
+    byId('adminRegistrationRetry').hidden = true;
+    feedback('adminRegistrationStatus', 'Wird verarbeitet …');
+    let updated = false;
+    try {
+        if (action) {
+            await action();
+            updated = true;
+        }
+        if (refresh) await loadRegistration();
+        feedback('adminRegistrationStatus', message);
+    } catch (error) {
+        feedback('adminRegistrationStatus', updated ? `${message} ${error.message}` : error.message, true);
+        byId('adminRegistrationRetry').hidden = false;
+    } finally { registrationFields.disabled = false; }
+}
+
+function clearInviteResult() {
+    byId('adminInviteResult').hidden = true;
+    byId('adminInviteLink').value = '';
+    delete byId('adminInviteResult').dataset.inviteId;
+}
+
 function activeSection() {
     const hash = window.location.hash.slice(1);
     return nav.some(link => link.dataset.adminNav === hash) ? hash : 'uebersicht';
@@ -108,6 +201,8 @@ function showSection() {
     });
     if (section === 'uebersicht') loadOverview();
     if (section === 'benutzer') loadUsers();
+    if (section === 'registrierung') changeRegistration(null, '');
+    else clearInviteResult();
 }
 
 function showDeleteForm(deleting) {
@@ -259,6 +354,43 @@ async function exportDatabase(event) {
 
 byId('adminOverviewRetry').addEventListener('click', loadOverview);
 byId('adminUsersRetry').addEventListener('click', () => loadUsers());
+byId('adminRegistrationRetry').addEventListener('click', () => changeRegistration(null, ''));
+byId('adminRegistrationModeForm').addEventListener('submit', event => {
+    event.preventDefault();
+    changeRegistration(() => writeJson(registrationUrl, 'PUT', {
+        mode: byId('adminRegistrationMode').value,
+    }, 'Registrierungsmodus konnte nicht gespeichert werden.'), 'Registrierungsmodus gespeichert.');
+});
+byId('adminInviteForm').addEventListener('submit', event => {
+    event.preventDefault();
+    changeRegistration(async () => {
+        const invite = await writeJson(`${registrationUrl}/invites`, 'POST', {
+            label: byId('adminInviteLabel').value,
+            valid_days: byId('adminInviteDays').valueAsNumber,
+        }, 'Einladung konnte nicht erstellt werden.');
+        if (activeSection() === 'registrierung') {
+            byId('adminInviteLink').value = new URL(invite.path, window.location.origin).href;
+            byId('adminInviteResult').dataset.inviteId = invite.id;
+            byId('adminInviteResult').hidden = false;
+        }
+        byId('adminInviteLabel').value = '';
+    }, 'Einladungslink erstellt.');
+});
+byId('adminInviteCopy').addEventListener('click', async () => {
+    const link = byId('adminInviteLink');
+    try {
+        await navigator.clipboard.writeText(link.value);
+        feedback('adminRegistrationStatus', 'Einladungslink kopiert.');
+    } catch {
+        link.focus();
+        link.select();
+        feedback('adminRegistrationStatus', 'Der Link ist markiert und kann manuell kopiert werden.');
+    }
+});
+byId('adminRegistrationSmtpTest').addEventListener('click', () => {
+    changeRegistration(() => writeJson(`${registrationUrl}/smtp-test`, 'POST', {}, 'SMTP-Test fehlgeschlagen.'),
+        'Testmail an den konfigurierten Admin-Empfänger gesendet.', false);
+});
 byId('adminBackToEdit').addEventListener('click', () => showDeleteForm(false));
 byId('adminBackupBtn').addEventListener('click', exportDatabase);
 window.addEventListener('hashchange', showSection);

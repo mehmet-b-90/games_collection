@@ -1,14 +1,12 @@
 # Games Collection auf Google Play
 
-**31.10.2026 – separate GitHub-Veröffentlichung 0.8.1 / Code 6 abgeschlossen:** signierte direkte APK unter `android-v0.8.1` veröffentlicht und Asset-Digest geprüft, kein AAB-/Play-Upload. Der zuletzt bestätigte Play-Test bleibt 0.7 / Code 4. Verifizierter GitHub-Abschluss siehe `../PROJECT_CONTEXT.md`.
-
-**25.10.2026 – separate GitHub-Veröffentlichung:** Android 0.8 / Code 5 wird als direkt signierte APK unter `android-v0.8` bereitgestellt. Kein Upload an Play; die folgenden Play-Angaben zu 0.7 / Code 4 bleiben der zuletzt bestätigte Stand.
+**Direkte GitHub-APK:** [Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) vom 06.12.2026, VersionCode 12. Der zuletzt bestätigte Play-Test bleibt 0.7 / Code 4. Die GitHub-Veröffentlichung sagt nichts über einen Play-Upload aus. Quellen zum Release-Abgleich stehen im [Projektkontext](../PROJECT_CONTEXT.md).
 
 Stand: **20.10.2026**. Der interne Test ist aktiv. Eine öffentliche Produktionsveröffentlichung und ein geschlossener Test sind noch nicht bestätigt.
 
 **Betreiberbestätigung vom 23.10.2026:** Die Android-App wurde bereits über Play Console als interner Test veröffentlicht. Dies bestätigt den dokumentierten Teststand; keine erneute Console-Prüfung, kein neuer Upload und keine Bestätigung einer öffentlichen Produktion in dieser Sitzung.
 
-## Aktueller Stand
+## Zuletzt bestätigter Play-Stand
 
 | Punkt | Bestätigter Stand |
 | --- | --- |
@@ -22,7 +20,7 @@ Stand: **20.10.2026**. Der interne Test ist aktiv. Eine öffentliche Produktions
 | Installation | Betreiber bestätigt erfolgreichen Download der Testversion über Google Play; das anfängliche „Nicht gefunden“ ist behoben. Funktionsprüfung noch offen |
 | Nächster Schritt | Store-Icon und Screenshots ergänzen sowie Funktionen auf dem Gerät prüfen |
 
-Der GitHub-Download unter `android-v0.7` bleibt separat bestehen. Während dieses Play-Vorgangs wurden weder GitHub-Release noch vorhandene Tags oder Assets geändert. Es gab keinen Commit oder Push. Ein aktiver interner Test bedeutet keine öffentliche Play-Store-Veröffentlichung.
+Der Eintrag dokumentiert den ersten internen Test vom Oktober 2026. Die aktuelle direkte APK steht im oben verlinkten GitHub-Release.
 
 ## Links zur Fortsetzung
 

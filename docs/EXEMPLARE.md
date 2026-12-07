@@ -1,6 +1,6 @@
 # Einzelne Exemplare pro Spiel
 
-Lokaler Quellstand vom 10.11.2026, noch keine Veröffentlichung dieser Erweiterung. Server/Web bleiben 0.10, Android 0.10 / Code 9. Eine vorhandene veröffentlichte Version mit derselben Nummer enthält diese lokalen Änderungen nicht automatisch.
+Die seit dem 10.11.2026 entwickelte Exemplarfunktion ist im veröffentlichten 0.50-Quellstand enthalten. Den verfügbaren Server- und Android-Stand führt der [Projektkontext](../PROJECT_CONTEXT.md).
 
 ## Bedienung
 
@@ -31,9 +31,9 @@ Der Betreiber hat am 10.11.2026 bestätigt: Derzeit nutzen er und sein Schwager 
 2. Konsistentes Datenbank-Backup über Serververwaltung erstellen und außerhalb des Servers sichern. Zusätzlich Serverkonfiguration und private Android-Signierung wie bisher sichern. [Backup und Wiederherstellung](SERVER_BETRIEB.md#datenbank-sichern-und-wiederherstellen).
 3. Update zunächst mit einer Kopie des Backups und dem neuen Serverstand prüfen. Danach alle alten Serverinstanzen, die auf die produktive Datenbank schreiben, stoppen. Den neuen Server mit demselben Datenverzeichnis und derselben Konfiguration starten; nicht parallel mit alten Serverprozessen betreiben. Keine leere Datenbank anlegen.
 4. Startlogs und `/health` prüfen; anschließend Anmeldung, Anzahl der Spiele und einige Exemplare in beiden Konten kontrollieren. Die Migration erfolgt beim Start automatisch, ohne gesonderten SQL-Befehl.
-5. Beide Android-Apps aktualisieren und offene Webseiten neu laden. Neue Exemplarschreibvorgänge benötigen die Server-Capability `game_copies`. Der aktuelle PWA-Cache ist v14.
+5. Beide Android-Apps aktualisieren und offene Webseiten neu laden. Neue Exemplarschreibvorgänge benötigen die Server-Capability `game_copies`.
 
-Es wurde kein Produktivupdate ausgeführt. Für lokale Builds siehe [Serverbetrieb](SERVER_BETRIEB.md#lokal-aus-dem-quellcode-bauen). Ein späterer Veröffentlichungsauftrag muss Versionen und Android-VersionCode separat festlegen.
+Die Updatefolge gilt für jede Installation, deren Datenbank noch das frühere Besitzmodell verwendet. Lokale Builds beschreibt der [Serverbetrieb](SERVER_BETRIEB.md#lokal-aus-dem-quellcode-bauen).
 
 ## Kleine Absicherung für den Übergang
 

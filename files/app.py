@@ -48,7 +48,7 @@ def create_app():
     @application.after_request
     def response_headers(response):
         response.headers['X-Request-ID'] = request_id()
-        if request.blueprint == 'steam':
+        if request.blueprint == 'steam' or request.endpoint == 'auth.register':
             response.headers['Referrer-Policy'] = 'no-referrer'
         if request.path.startswith('/api/') or response.status_code >= 400 or request.blueprint == 'steam' or request.endpoint in {
             'main.index', 'main.admin_panel', 'auth.login', 'auth.register',

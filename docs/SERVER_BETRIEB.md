@@ -4,11 +4,11 @@ Die Ersteinrichtung steht in der [Projekt-README](../README.md#server-mit-docker
 
 ## Exemplare: Update vom bisherigen Besitzmodell
 
-Der lokale Quellstand vom 10.11.2026 ergänzt eine transaktionale Datenmigration zu einzelnen Exemplaren. Vor dem Update synchronisieren, konsistent sichern, alte Serverinstanzen stoppen und den neuen Server mit demselben Datenverzeichnis starten. [Übernahme, Clientwechsel und Rollbackgrenzen](EXEMPLARE.md). Noch keine Veröffentlichung oder Produktivumstellung.
+Der Server ergänzt beim ersten Start mit Exemplarfunktion eine transaktionale Datenmigration zu einzelnen Exemplaren. Vor dem Update synchronisieren, konsistent sichern, alte Serverinstanzen stoppen und den neuen Server mit demselben Datenverzeichnis starten. [Übernahme, Clientwechsel und Rollbackgrenzen](EXEMPLARE.md).
 
 ## Festes Server-Image verwenden
 
-Für eine feste veröffentlichte Version im Compose-Eintrag `image:` einen vorhandenen Tag wie `ghcr.io/mehmet-b-90/games_collection:0.9` setzen. Vor Updates den gewünschten Tag und die Hinweise im jeweiligen [Server-Release](https://github.com/mehmet-b-90/games_collection/releases) prüfen.
+Für eine feste veröffentlichte Version im Compose-Eintrag `image:` einen vorhandenen Tag wie `ghcr.io/mehmet-b-90/games_collection:0.9` setzen. Für 0.50 ist der geprüfte Image-Digest im [Projektkontext](../PROJECT_CONTEXT.md) dokumentiert. Er kann im Compose-Eintrag als `ghcr.io/mehmet-b-90/games_collection@sha256:…` fixiert werden.
 
 ## Lokal aus dem Quellcode bauen
 
@@ -42,9 +42,26 @@ docker compose logs --since=30m games_collection
 
 Im Log nach der gemeldeten ID suchen. Datenbankfehler liefern HTTP 503; Schreibkonflikte liefern 409 und erfordern einen erneuten Abruf des Datensatzes. SQL-Parameter werden in Datenbank-Tracebacks ausgeblendet. Die Ergebnisse und Grenzen der aktuellen Prüfung stehen in [SERVER_REVIEW.md](../SERVER_REVIEW.md).
 
+### SQLite-Startfehler beim Bind-Mount
+
+Bricht Gunicorn beim Start mit `unable to open database file` ab, prüfe zuerst, welches Hostverzeichnis nach `/app/data` eingebunden ist und ob es die erwartete `database.db` enthält. Der App-Benutzer braucht Schreibzugriff auf die Datenbank und ihren Ordner, weil SQLite auch WAL- und SHM-Dateien anlegt. Bei Rootless-Podman zeigt `podman unshare ls -ldn ./data` die Eigentümer-IDs im Podman-Namensraum. Für einen neuen Datenordner kann eine lokale Compose-Konfiguration `userns_mode: "keep-id"` verwenden, wenn Host-Benutzer und App dieselbe UID und GID haben. Bei bestehenden Daten zuerst die Benutzerzuordnung zur vorhandenen Datei prüfen.
+
+Bei aktivem SELinux zusätzlich `ls -ldZ ./data` prüfen. Für einen Datenordner, der ausschließlich zu diesem Container gehört, lässt `./data:/app/data:Z` Podman das private SELinux-Label beim Erstellen des Containers setzen. Die Unix-Schreibrechte müssen ebenfalls passen. Ob Gunicorn nach dem Start bereit ist, zeigt `/health`.
+
+## Registrierung und SMTP
+
+Melde dich als Admin an und speichere unter **Serververwaltung → Registrierung** den gewünschten Modus. Die offene Registrierung ist der bisherige Standard und bleibt auswählbar. Bestehende Konten können sich in jedem Modus anmelden. Android öffnet die Registrierungsseite weiterhin im Systembrowser.
+
+- **Einladung.** Wähle eine Gültigkeit zwischen 1 und 30 Tagen. Sieben Tage sind vorausgewählt. Erstelle den Link und kopiere ihn, solange er angezeigt wird. Er kann innerhalb der gewählten Frist einmal eingelöst werden. Unter „Einladungen“ siehst du die Ablaufzeit und kannst ungenutzte Links widerrufen. Erstelle den Link über die Serveradresse, die der Empfänger tatsächlich erreichen kann.
+- **Admin-Freigabe.** Interessenten tragen Benutzername und Passwort ein. In „Offene Anfragen“ kannst du die Registrierung freigeben oder ablehnen. Erst die Freigabe legt das reguläre Konto an. Konfiguriertes SMTP sendet eine Nachricht an den Admin. Nach einem Versandfehler bleibt die Anfrage in der Liste, von wo aus du die Nachricht erneut versuchen kannst.
+
+Trage für Benachrichtigungen in der privaten `.env` `SMTP_HOST`, `SMTP_FROM` (Absender) und `SMTP_ADMIN_TO` (Admin-Empfänger) ein. Für einen SMTP-Login setze `SMTP_USERNAME` und `SMTP_PASSWORD` gemäß den Vorgaben des Mailanbieters. `SMTP_SECURITY=starttls` nutzt standardmäßig Port 587, `SMTP_SECURITY=ssl` standardmäßig Port 465. `SMTP_PORT` überschreibt den Standardport. Der Server prüft das TLS-Zertifikat. Ein vom Anbieter vorgesehenes App-Passwort gehört in `SMTP_PASSWORD`.
+
+Erstelle nach einer Änderung der `.env` den App-Container neu (`docker compose up -d --force-recreate games_collection`) und klicke in der Serververwaltung auf **Testmail senden**. Kontrolliere den Eingang im Admin-Postfach. Die SQLite-Sicherung enthält auch offene Anfragen mit ihren Passwort-Hashes und Hashes der Einladungen. Die SMTP-Zugangsdaten liegen in der Serverumgebung.
+
 ## Datenbank sichern und wiederherstellen
 
-Administratoren öffnen im Web über das Zahnrad die **Serververwaltung**. Dort stehen **Datenbank exportieren** und die **Benutzerverwaltung** gemeinsam bereit. Der Export erstellt im laufenden Betrieb einen konsistenten SQLite-Snapshot und lädt `Games-Collection-Backup-<Datum>_<Zeit>_UTC.db` herunter. Prüfe nach dem Download, dass die Datei tatsächlich gespeichert wurde.
+Administratoren öffnen im Web **Serververwaltung → Wartung → Backup herunterladen**. In älteren Versionen heißt die Aktion **Datenbank exportieren**. Der Export erstellt im laufenden Betrieb einen konsistenten SQLite-Snapshot und lädt `Games-Collection-Backup-<Datum>_<Zeit>_UTC.db` herunter. Prüfe nach dem Download, dass die Datei tatsächlich gespeichert wurde.
 
 Das Backup enthält sämtliche Konten (einschließlich Passwort-Hashes), Sammlungen, Besitzplattformen, Exemplare, Migrationsbelege, Freundschaften, eigene Cover und Vorgangsbelege. Geschützt und getrennt vom VPS aufbewahren. `.env`, Server-/Proxykonfiguration und sonstige Dateien außerhalb der Datenbank müssen separat gesichert werden. Der Download ist nicht verschlüsselt; für produktiven Fernzugriff HTTPS verwenden.
 

@@ -5,7 +5,7 @@ from flask_login import current_user, login_required
 from ..database import api_error, commit_changes
 from ..extensions import db
 from ..import_support import PREVIEW_TOKEN_PATTERN
-from ..playstation import MAX_TITLES, PLATFORMS, TROPHY_ID, PlayStationError, enabled, secure_connection
+from ..playstation import MAX_TITLES, PLATFORMS, TROPHY_ID, PlayStationError, import_blocker
 from ..playstation_import import CONFLICT, apply_preview, prepare_preview, refresh_trophies, trophy_details
 
 playstation_bp = Blueprint('playstation', __name__, url_prefix='/api/playstation')
@@ -13,9 +13,10 @@ playstation_bp = Blueprint('playstation', __name__, url_prefix='/api/playstation
 
 @playstation_bp.before_request
 def check_configuration():
-    if not enabled():
+    blocker = import_blocker()
+    if blocker == 'configuration':
         return api_error('Der PlayStation-Import ist auf diesem Server noch nicht eingerichtet.', 503)
-    if not secure_connection():
+    if blocker == 'connection':
         return api_error('Für den PlayStation-Import ist eine HTTPS-Verbindung erforderlich.', 403)
 
 

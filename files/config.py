@@ -38,4 +38,11 @@ def configure_app(app):
         PLAYSTATION_CLIENT_ID=os.environ.get('PLAYSTATION_CLIENT_ID', '').strip(),
         PLAYSTATION_CLIENT_SECRET=os.environ.get('PLAYSTATION_CLIENT_SECRET', ''),
         PLAYSTATION_LOCAL_HTTP_PORT=os.environ.get('PLAYSTATION_LOCAL_HTTP_PORT', '').strip(),
+        SMTP_HOST=os.environ.get('SMTP_HOST', '').strip(),
+        SMTP_PORT=os.environ.get('SMTP_PORT', '').strip(),
+        SMTP_SECURITY=os.environ.get('SMTP_SECURITY', 'starttls').strip().lower(),
+        SMTP_USERNAME=os.environ.get('SMTP_USERNAME', '').strip(),
+        SMTP_PASSWORD=os.environ.get('SMTP_PASSWORD', ''),
+        SMTP_FROM=os.environ.get('SMTP_FROM', '').strip(),
+        SMTP_ADMIN_TO=os.environ.get('SMTP_ADMIN_TO', '').strip(),
     )

@@ -30,7 +30,7 @@
         </div>
 
         <div class="topbar-actions">
-            <button class="primary-action desktop-action" type="button" data-bs-toggle="modal" data-bs-target="#gameModal" onclick="resetForm()">
+            <button class="primary-action desktop-action" type="button" data-bs-toggle="modal" data-bs-target="#gameModal" disabled>
                 <span>＋</span> Spiel hinzufügen
             </button>
             <button class="profile-button" type="button" onclick="openAccountModal(true)" title="Kontoeinstellungen">
@@ -151,8 +151,7 @@
                     data-status="{{ game.status or '' }}"
                     data-copies='{{ game.copies|tojson }}' data-age-rating="{{ game.age_rating or '' }}"
                     data-rating="{{ game.rating if game.rating is not none else '' }}"
-                    onclick='openGameDetails({{ game|tojson }})'
-                    onkeydown='if(event.target === this && (event.key === "Enter" || event.key === " ")){event.preventDefault();openGameDetails({{ game|tojson }})}'>
+                    data-game='{{ game|tojson }}'>
                     <div class="cover-frame">
                         {% if game.custom_cover_url or game.cover_url %}
                         <img src="{{ game.custom_cover_url or game.cover_url }}" class="game-cover" alt="Cover von {{ game.title }}" onerror="this.src='https://via.placeholder.com/300x400?text=Kein+Cover'">
@@ -184,7 +183,7 @@
                 <div class="empty-state">
                     <span>🎮</span><h2>Deine Sammlung wartet</h2>
                     <p>Füge dein erstes Spiel hinzu und baue deine persönliche Bibliothek auf.</p>
-                    <button class="primary-action" data-bs-toggle="modal" data-bs-target="#gameModal" onclick="resetForm()">＋ Spiel hinzufügen</button>
+                    <button class="primary-action" type="button" data-bs-toggle="modal" data-bs-target="#gameModal" disabled>＋ Spiel hinzufügen</button>
                 </div>
                 {% endfor %}
             </div>
@@ -232,7 +231,7 @@
         </main>
     </div>
 
-    <button class="mobile-add" type="button" data-bs-toggle="modal" data-bs-target="#gameModal" onclick="resetForm()" aria-label="Spiel hinzufügen">＋</button>
+    <button class="mobile-add" type="button" data-bs-toggle="modal" data-bs-target="#gameModal" aria-label="Spiel hinzufügen" disabled>＋</button>
     <nav class="mobile-nav" aria-label="Mobile Navigation">
         <a data-view="collection" class="active" href="#collectionTop" aria-current="page"><span>▦</span>Sammlung</a>
         <a href="#discover" data-view="discover"><span>◇</span>Entdecken</a>
