@@ -1,0 +1,36 @@
+services:
+  caddy:
+    image: caddy:latest
+    restart: unless-stopped
+    volumes:
+      - ./conf:/etc/caddy
+      - ./site:/srv
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - gc_caddy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+
+  games_collection:
+    image: ghcr.io/mehmet-b-90/games_collection:latest
+    container_name: games_collection
+    restart: unless-stopped
+    volumes:
+      - "./data:/app/data"
+    networks:
+      - gc_caddy
+    expose:
+      - "5000"
+    env_file:
+      - ".env"
+
+volumes:
+ caddy_data:
+ caddy_config:
+
+networks:
+  gc_caddy:
+    name: gc_caddy

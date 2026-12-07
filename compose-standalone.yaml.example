@@ -1,0 +1,25 @@
+services:
+  games_collection:
+    image: ghcr.io/mehmet-b-90/games_collection:latest
+    container_name: games_collection
+    restart: unless-stopped
+    volumes:
+      - "./data:/app/data"
+    networks:
+      # Ändere die Bezeichnung auf das bestehende Docker/Podman-Netzwerk ab. Falls GC nur im Heimnetz betrieben wird,
+      # kann die Direkive "networks" weggelassen werden. Dafür muss dann ein Port vom Host an den Container gebunden werden.
+      - caddy
+    expose:
+      - "5000"
+    # Falls GC nur im Heimnetz ohne Reverse-Proxy betrieben wird, muss der Container an ein Port des Hosts gebunden werden.
+    # <Host>:<Container> der Port auf dem Host kann frei gewählt werden.
+    # ports:
+      # - "7000:5000"
+    env_file:
+      - ".env"
+
+# Ändere die Bezeichnung auf das bestehende Docker/Podman-Netzwerk ab. Falls GC nur im Heimnetz betrieben wird,
+# kann der networks-Block weggelasen werden.
+networks:
+  caddy:
+    external: true

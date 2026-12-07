@@ -17,3 +17,6 @@ android/*.jks
 android/*.keystore
 android/signing.properties
 android/keystores/
+
+# Lokale Compose-Konfiguration, Vorlagen bleiben versionierbar
+/compose.yaml
