@@ -20,6 +20,28 @@ class User(UserMixin, db.Model):
         return {'id': self.id, 'username': self.username, 'is_admin': self.is_admin}
 
 
+class Imprint(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    enabled = db.Column(db.Boolean, nullable=False)
+    first_name = db.Column(db.String(120), nullable=False)
+    last_name = db.Column(db.String(120), nullable=False)
+    address = db.Column(db.String(800), nullable=False)
+    email = db.Column(db.String(254), nullable=False)
+    phone = db.Column(db.String(80), nullable=False)
+    __table_args__ = (
+        db.CheckConstraint('id = 1'),
+        db.CheckConstraint("NOT enabled OR (first_name <> '' AND last_name <> '' AND address <> '' "
+                           "AND (email <> '' OR phone <> ''))"),
+    )
+
+
+class PrivacyPolicy(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    enabled = db.Column(db.Boolean, nullable=False)
+    markdown = db.Column(db.Text, nullable=False)
+    __table_args__ = (db.CheckConstraint('id = 1'),)
+
+
 class RegistrationPolicy(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     mode = db.Column(db.String(12), nullable=False)

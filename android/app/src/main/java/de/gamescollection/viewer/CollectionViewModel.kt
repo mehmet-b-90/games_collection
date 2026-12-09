@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -27,6 +28,7 @@ internal data class CollectionDetailPage(val previous: Game?, val next: Game?, v
 data class ViewerState(
     val server: String = "", val username: String? = null, val busy: Boolean = false,
     val administrationOnly: Boolean = false,
+    val privacyEnabled: Boolean = false, val imprintEnabled: Boolean = false,
     val games: List<Game> = emptyList(), val platforms: List<String> = emptyList(),
     val theme: String = "cinematic", val postersPerRow: Int = 2, val showCoverStatus: Boolean = true,
     val titleInsideCover: Boolean = false,
@@ -57,6 +59,13 @@ class CollectionViewModel(application: Application, private val savedState: Save
     private var owner: String? = null
     private var sessionVerified = false
     private var friendsJob: Job? = null
+    private val friendNotifications = FriendNotifications(application)
+    private var friendRequestRevision = 0
+    private var supportsFriendRequests by mutableStateOf(false)
+    internal val friendNotificationAccount: String?
+        get() = owner.takeIf { supportsFriendRequests && coverClient != null }
+    internal var incomingFriendCount by mutableIntStateOf(0)
+        private set
     var friends by mutableStateOf(FriendsState())
         private set
     internal var steam by mutableStateOf(SteamImportState())
@@ -171,6 +180,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         if (owner != nextOwner || state.administrationOnly != administrationOnly) {
             steam = SteamImportState()
             playStation = PlayStationImportState()
+            resetFriendNotifications()
             closeFriends()
             resetDiscovery()
             val nextOffline = if (nextOwner == null || administrationOnly) null
@@ -190,9 +200,11 @@ class CollectionViewModel(application: Application, private val savedState: Save
             editor = EditorState.restoreForOwner(savedState["editor"], savedState["editor_owner"], nextOwner)
         }
         sessionVerified = nextOwner != null
+        supportsFriendRequests = !administrationOnly && capabilities?.optBoolean("friendships") == true
         val defaults = GameDefaults.fromJson(user?.optJSONObject("game_defaults"))
         state = state.copy(connected = true, username = user?.text("username"), gameDefaults = defaults,
-            administrationOnly = administrationOnly,
+            administrationOnly = administrationOnly, privacyEnabled = session.optBoolean("privacy_enabled"),
+            imprintEnabled = session.optBoolean("imprint_enabled"),
             supportsWishlist = !administrationOnly && capabilities?.optBoolean("wishlist") == true,
             steamImportOffered = capabilities?.takeIf { !administrationOnly && it.has("steam_import") }
                 ?.optBoolean("steam_import"),
@@ -213,6 +225,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     private suspend fun resetAccount(preserveDraft: Boolean = false) {
         steam = SteamImportState()
         playStation = PlayStationImportState()
+        resetFriendNotifications()
         closeFriends()
         resetDiscovery()
         withContext(Dispatchers.IO) { igdbStore.write(emptyList()) }
@@ -430,7 +443,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     }
     fun refresh() = action { synchronize() }
 
-    internal fun refreshImportAvailability() {
+    internal fun refreshServerSettings() {
         val client = api ?: return
         action { applySession(withContext(Dispatchers.IO) { client.session() }) }
     }
@@ -708,21 +721,67 @@ class CollectionViewModel(application: Application, private val savedState: Save
             }
         }
     }
+    private fun resetFriendNotifications() {
+        owner?.let(friendNotifications::clear)
+        incomingFriendCount = 0
+        supportsFriendRequests = false
+    }
+
+    private fun updateFriendNotifications(account: String, entries: List<Friend>) {
+        val requests = entries.filter { it.incoming && it.status == "pending" }.map { it.id.toString() }.toSet()
+        incomingFriendCount = requests.size
+        friendNotifications.update(account, requests)
+    }
+
+    internal suspend fun checkFriendRequests() {
+        val account = friendNotificationAccount ?: return
+        val client = coverClient ?: return
+        if (state.busy || friends.loading) return
+        val revision = friendRequestRevision
+        try {
+            val entries = withContext(Dispatchers.IO) { client.friends() }
+            if (account == friendNotificationAccount && client === coverClient && !state.busy &&
+                revision == friendRequestRevision) {
+                updateFriendNotifications(account, entries)
+                if (friends.loaded && friends.error == null) friends = friends.copy(friends = entries)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: ApiException) {
+            if (error.status in listOf(401, 403) && account == friendNotificationAccount &&
+                client === coverClient && !state.busy && revision == friendRequestRevision) {
+                incomingFriendCount = 0
+                friendNotifications.clear(account)
+            }
+        } catch (_: IOException) {
+            // A temporary network error does not change the last confirmed state.
+        } catch (_: org.json.JSONException) {
+            // An incomplete response is not an authoritative empty request list.
+        }
+    }
+
     fun closeFriends() {
+        friendRequestRevision++
         friendsJob?.cancel()
         friendsJob = null
         friends = FriendsState()
     }
 
-    private fun friendsAction(block: suspend (ApiClient) -> FriendsState) {
+    private fun friendsAction(updateRequests: Boolean = true, block: suspend (ApiClient) -> FriendsState) {
         if (state.busy || friends.loading || owner == null) return
         val client = api ?: return
         val requestedOwner = owner
+        friendRequestRevision++
         friends = friends.copy(loading = true, error = null, message = null, library = null)
         friendsJob = viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { block(client) }
-                if (owner == requestedOwner && api === client) friends = result
+                if (owner == requestedOwner && api === client) {
+                    friends = result
+                    if (updateRequests && requestedOwner == friendNotificationAccount && requestedOwner != null) {
+                        updateFriendNotifications(requestedOwner, result.friends)
+                    }
+                }
             } catch (error: CancellationException) { throw error }
             catch (error: Exception) {
                 if (owner == requestedOwner && api === client) friends = friends.copy(loading = false, library = null,
@@ -753,7 +812,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     }
     fun showFriendLibrary(id: Int) {
         val entries = friends.friends
-        friendsAction { FriendsState(friends = entries, loaded = true, library = it.friendLibrary(id)) }
+        friendsAction(updateRequests = false) { FriendsState(friends = entries, loaded = true, library = it.friendLibrary(id)) }
     }
 
     private fun resetDiscovery() {

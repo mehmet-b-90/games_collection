@@ -1,0 +1,11 @@
+{% extends "legal.html" %}
+{% block title %}Impressum{% endblock %}
+{% block content %}
+        <article>
+            <h1>Impressum</h1>
+            <address class="postal-address">{{ notice.first_name }} {{ notice.last_name }}
+{{ notice.address }}</address>
+            {% if notice.email %}<p>E-Mail-Adresse {{ notice.email }}</p>{% endif %}
+            {% if notice.phone %}<p>Telefonnummer {{ notice.phone }}</p>{% endif %}
+        </article>
+{% endblock %}

@@ -54,6 +54,8 @@ Gilt für das gesamte Repository. Abgeglichen am 07.12.2026. Technische Bestands
 - Admins wählen in der Serververwaltung offene Registrierung, Einladungslink, Admin-Freigabe oder beide geschützten Wege. Ohne gespeicherten Modus gilt der bisherige offene Ablauf. Einladungen sind widerrufbar und einmalig einlösbar. Beim Erstellen wählt der Admin 1 bis 30 ganze Tage, vorausgewählt sind sieben. Nur der Hash des Einladungscodes wird gespeichert, die Einlösung und Kontoeinrichtung sind atomar. Android nutzt dieselbe Registrierungsseite im Browser.
 - Anfragen sind bis zur Freigabe keine Konten. Freigabe legt ein reguläres Konto an, Ablehnung entfernt die Anfrage. SMTP benachrichtigt ausschließlich die konfigurierte Admin-Adresse. Zugangsdaten bleiben in der privaten Serverumgebung. Testmail und Wiederholung bei fehlgeschlagenem Versand stehen in der Serververwaltung zur Verfügung. Ein SMTP-Fehler darf die bereits gespeicherte Anfrage nicht verlieren.
 
+- Bei veröffentlichter Datenschutzerklärung muss im Registrierungsformular die aktuelle Fassung lesbar sein und ihre Kenntnisnahme bestätigt werden. Alle Registrierungswege prüfen das serverseitig unter derselben Transaktion wie die Konto- oder Anfrageerstellung. Bei Änderung der Fassung vor dem Absenden erneut bestätigen lassen. Bei deaktivierter Erklärung entfällt die Bestätigung.
+
 ## Steam-Import seit Freigabe am 05.12.2026
 
 - Web unter Einstellungen → Konto → Steam, Android unter Profil → Einstellungen → Steam. Steam OpenID verknüpft das eigene Steam-Konto. Die Android-Anmeldung verwendet im Systembrowser dasselbe Games-Collection-Konto. Nur der Server verwendet `STEAM_WEB_API_KEY`.
@@ -82,11 +84,17 @@ Gilt für das gesamte Repository. Abgeglichen am 07.12.2026. Technische Bestands
 
 - Eigene Sammlung seit Auftrag vom 21.11.2026: Unter jedem Cover stehen Besitzplattformen als Text und die Anzahl der Exemplare in einer eigenen Zeile. Plattformlogos entfallen auf den Web-Sammlungskarten auf Desktop und Mobil. Web unter Einstellungen → Darstellung und Android unter Profil → Einstellungen bieten „Spieltitel in der Sammlung“ mit „Unter dem Cover“ (Standard) und „Im Cover“. Eine lokal gespeicherte Auswahl pro Browser bzw. Gerät gilt jeweils für Cinematic Dark und Editorial Shelf.
 
+- Die Datenschutzerklärung wird vom jeweiligen Instanzbetreiber unter Serververwaltung → Datenschutz & Impressum als Markdown eingegeben oder aus einer UTF-8-Datei geladen. Text und Schalter kontenübergreifend für die Instanz in SQLite speichern. Standard aus, beim Ausschalten Text erhalten. Nur bei Veröffentlichung ist die Erklärung unter `/datenschutz` ohne Anmeldung erreichbar und in Web-Anmeldung und Android unter Einstellungen → Info verlinkt.
+
+- Das Impressum wird im selben Reiter unter Datenschutz gepflegt und unabhängig veröffentlicht. Bei Veröffentlichung sind Vorname, Nachname, Adresse und mindestens E-Mail-Adresse oder Telefonnummer erforderlich. Bei deaktiviertem Impressum den Entwurf erhalten. Nur bei Veröffentlichung `/impressum` ohne Anmeldung bereitstellen und in der Web-Anmeldung rechts der Datenschutzerklärung sowie in Android unter Einstellungen → Info unterhalb der Datenschutzerklärung verlinken.
+
 - Android führt „Info“ als eigenen Eintrag unter Profil → Einstellungen. Beide Clients zeigen Projektlogo, Entwickler, GitHub, Lizenzangabe und IGDB als Quelle. Seit dem Auftrag vom 10.11.2026 muss unter „Info“ dauerhaft die jeweilige Version sichtbar sein. Bei Versionsänderungen `files/VERSION` aktualisieren und die Anzeige aus dem neu gebauten Serverimage sowie dem Android-Build prüfen. Eine konkrete Projektlizenz erst nach Festlegung durch den Betreiber angeben.
 
 - Standardwerte seit Auftrag vom 06.11.2026: Titeltyp für die Suche, Format, Status und Besitzplattformen in Web und Android einstellbar. Kontoweite Synchronisierung zwischen Web und Android am 06.11.2026 ausdrücklich vom Betreiber bestätigt; Android mit Server-/Konto-Cache offline. Nur neue Spiele vorbelegen; vorhandene Spiele/Entwürfe nicht überschreiben. IGDB-verfügbare Plattformen bleiben von Besitzplattformen getrennt.
 
 - Android-Spieldetails seit Auftrag vom 06.11.2026: In der eigenen Sammlung folgt die Detailkarte der horizontalen Geste, während die Nachbarkarte gleichzeitig ins Bild gleitet. Kurze Gesten federn zurück. Pfeile und Positionsanzeige unterhalb der Karte. Die aktuelle Filterung und Sortierung bestimmen die Reihenfolge. Kein Umbruch an den Listenenden. Im Editor und bei offenen Vorgängen bleibt die Wisch-Navigation gesperrt.
+
+- Web-Spieledialog seit Auftrag vom 08.12.2026: Mobil horizontal zwischen den sichtbaren, sortierten Sammlungstiteln wischen, wobei die Nachbarkarte bereits während der Geste hereingleitet. Ab 992 px seitliche Pfeile außerhalb des Dialogs gemäß Screenshot. Listenenden begrenzen die Navigation. Vor dem Verwerfen ungespeicherter Eingaben beim Wechsel nachfragen, während Speichern und Coververarbeitung sperren.
 
 - Eigene Cover seit Auftrag vom 06.11.2026 im Spieleditor beider Clients anbieten. Android verwendet die System-Fotoauswahl, Web die Dateiauswahl. Vorschau und „Standardcover“ erhalten. Eigene Cover mit der Spieländerung speichern und nur Eigentümern sowie bestätigten Freunden ausliefern. Die IGDB-Adresse bleibt als Standard erhalten.
 
@@ -123,6 +131,8 @@ Gilt für das gesamte Repository. Abgeglichen am 07.12.2026. Technische Bestands
 - Filter verbinden Plattform und Format am selben Exemplar. Spielanzahl und Bewertungsdurchschnitt zählen Titel, Plattform-/Formatdiagramme zählen Exemplare. Kontoweite Standardwerte erzeugen nur bei neuen Spielen je Vorgabeplattform ein Exemplar.
 
 ## Code und Datenkonsistenz
+
+- Android meldet seit 09.12.2026 neue eingehende Freundschaftsanfragen über einen eigenen Systemkanal und zeigt die Anzahl offener Anfragen im Profil. Beim Öffnen und solange die App im Vordergrund ist über die bestehende Freundschafts-API prüfen. Meldungen je Server und Konto entdoppeln und beim Konto-/Serverwechsel ausblenden. Die Berechtigung lässt sich unter „Freunde und Anfragen“ erteilen.
 
 - Freundschaften seit Auftrag vom 01.11.2026: Anfrage über genauen Benutzernamen, gegenseitiger Lesezugriff auf die gesamte gespeicherte Sammlung erst nach Annahme durch den Empfänger. Offene Anfragen geben nichts frei; Entfernen entzieht beiden den Zugriff für weitere Abrufe. Kein Schreibzugriff auf fremde Spiele und kein öffentliches Benutzerverzeichnis. Fremde Sammlungen nicht in Android-Offline-Sammlung/Warteschlange übernehmen; beim Schließen/Konto-/Serverwechsel verwerfen. Neue Tabelle `friendship` ist eine additive Schemaergänzung, kein Umbau bestehender Tabellen.
 

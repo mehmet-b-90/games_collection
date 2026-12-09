@@ -550,6 +550,115 @@ class GamesCollectionTestCase(unittest.TestCase):
             finally:
                 db.engine.dispose()
 
+    def test_imprint_publication_validates_contacts_and_is_independent_of_privacy(self):
+        admin = self.admin_client()
+        self.register()
+        player = self.client
+        visitor = app.test_client()
+        settings = '/api/admin/imprint'
+        contact = {'enabled': True, 'first_name': ' Ada ', 'last_name': 'Lovelace',
+                   'address': '<Beispielstraße> 1\r\n12345 Beispielstadt', 'email': '', 'phone': '+49 30 123456'}
+        app.config['WTF_CSRF_ENABLED'] = True
+        admin_headers = {'X-CSRFToken': admin.get('/api/session').json['csrf_token']}
+        player_headers = {'X-CSRFToken': player.get('/api/session').json['csrf_token']}
+
+        self.assertEqual(visitor.get(settings).status_code, 401)
+        self.assertEqual(player.get(settings).status_code, 403)
+        self.assertEqual(player.put(settings, json=contact, headers=player_headers).status_code, 403)
+        self.assertEqual(admin.put(settings, json=contact).status_code, 400)
+        self.assertFalse(admin.get(settings).json['enabled'])
+        self.assertEqual(visitor.get('/impressum').status_code, 404)
+        self.assertNotIn(b'href="/impressum"', visitor.get('/login').data)
+        for changes in ({'first_name': ' '}, {'last_name': ''}, {'address': ''}, {'phone': ''},
+                        {'email': 'unvollständig'}, {'phone': 'abc'}, {'phone': None}, {'enabled': 1},
+                        {'unexpected': True}):
+            with self.subTest(changes=changes):
+                response = admin.put(settings, json={**contact, **changes}, headers=admin_headers)
+                self.assertEqual(response.status_code, 400)
+
+        saved = admin.put(settings, json=contact, headers=admin_headers).json
+        self.assertEqual(saved, {**contact, 'first_name': 'Ada', 'address': contact['address'].replace('\r\n', '\n')})
+        self.assertEqual(admin.get(settings).json, saved)
+        public = visitor.get('/impressum')
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(public.headers['Cache-Control'], 'no-store')
+        self.assertIn('Ada Lovelace', public.text)
+        self.assertIn('&lt;Beispielstraße&gt; 1\n12345 Beispielstadt', public.text)
+        self.assertIn(saved['phone'], public.text)
+        self.assertNotIn('E-Mail-Adresse', public.text)
+        session = visitor.get('/api/session')
+        self.assertTrue(session.json['imprint_enabled'])
+        self.assertFalse(session.json['privacy_enabled'])
+        self.assertNotIn(saved['phone'], session.text)
+        self.assertIn(b'href="/impressum"', visitor.get('/login').data)
+        self.assertNotIn(b'href="/datenschutz"', visitor.get('/login').data)
+        self.assertNotIn(b'authPrivacyAccepted', visitor.get('/register').data)
+
+        privacy = {'enabled': True, 'markdown': '# Datenschutzerklärung'}
+        self.assertEqual(admin.put('/api/admin/privacy', json=privacy, headers=admin_headers).status_code, 200)
+        for path in ('/login', '/register'):
+            page = visitor.get(path).text
+            self.assertLess(page.index('href="/datenschutz"'), page.index('href="/impressum"'))
+        email_only = {**saved, 'email': 'ada@example.org', 'phone': ''}
+        self.assertEqual(admin.put(settings, json=email_only, headers=admin_headers).json, email_only)
+        self.assertIn('ada@example.org', visitor.get('/impressum').text)
+        self.assertNotIn('Telefonnummer', visitor.get('/impressum').text)
+
+        draft = {**email_only, 'enabled': False}
+        self.assertEqual(admin.put(settings, json=draft, headers=admin_headers).json, draft)
+        self.assertEqual(admin.get(settings).json, draft)
+        self.assertEqual(visitor.get('/impressum').status_code, 404)
+        self.assertEqual(visitor.get('/datenschutz').status_code, 200)
+        session = visitor.get('/api/session').json
+        self.assertFalse(session['imprint_enabled'])
+        self.assertTrue(session['privacy_enabled'])
+        self.assertNotIn(b'href="/impressum"', visitor.get('/login').data)
+
+    def test_privacy_policy_publication_requires_admin_and_csrf_and_preserves_draft(self):
+        admin = self.admin_client()
+        self.register()
+        player = self.client
+        visitor = app.test_client()
+        settings = '/api/admin/privacy'
+        policy = {'enabled': True, 'markdown': '# Datenschutz\n\n<script>alert(1)</script>'}
+        app.config['WTF_CSRF_ENABLED'] = True
+        admin_headers = {'X-CSRFToken': admin.get('/api/session').json['csrf_token']}
+        player_headers = {'X-CSRFToken': player.get('/api/session').json['csrf_token']}
+
+        self.assertEqual(visitor.get(settings).status_code, 401)
+        self.assertEqual(player.get(settings).status_code, 403)
+        self.assertEqual(player.put(settings, json=policy, headers=player_headers).status_code, 403)
+        self.assertEqual(admin.put(settings, json=policy).status_code, 400)
+        self.assertEqual(admin.get(settings).json, {'enabled': False, 'markdown': ''})
+        self.assertNotIn(b'href="/datenschutz"', visitor.get('/login').data)
+        self.assertEqual(visitor.get('/datenschutz').status_code, 404)
+        for invalid in (
+            {'enabled': True, 'markdown': '   '},
+            {'enabled': 1, 'markdown': 'Text'},
+            {'enabled': False, 'markdown': 'x' * 50_001},
+            {**policy, 'extra': True},
+        ):
+            self.assertEqual(admin.put(settings, json=invalid, headers=admin_headers).status_code, 400)
+
+        self.assertEqual(admin.put(settings, json=policy, headers=admin_headers).json, policy)
+        self.assertIn(b'data-admin-nav="datenschutz"', admin.get('/admin').data)
+        for path in ('/login', '/register'):
+            self.assertIn(b'href="/datenschutz"', visitor.get(path).data)
+        public = visitor.get('/datenschutz')
+        self.assertEqual(public.status_code, 200)
+        self.assertEqual(public.headers['Cache-Control'], 'no-store')
+        self.assertIn(b'<h1>Datenschutz</h1>', public.data)
+        self.assertIn(b'&lt;script&gt;', public.data)
+        self.assertNotIn(b'<script>', public.data)
+        self.assertTrue(visitor.get('/api/session').json['privacy_enabled'])
+
+        draft = {**policy, 'enabled': False}
+        self.assertEqual(admin.put(settings, json=draft, headers=admin_headers).json, draft)
+        self.assertEqual(admin.get(settings).json, draft)
+        self.assertFalse(visitor.get('/api/session').json['privacy_enabled'])
+        self.assertEqual(visitor.get('/datenschutz').status_code, 404)
+        self.assertNotIn(b'href="/datenschutz"', visitor.get('/login').data)
+
     def test_admin_backup_permissions_and_csrf(self):
         self.assertEqual(self.client.post('/api/admin/backup').status_code, 401)
         self.register('Other')

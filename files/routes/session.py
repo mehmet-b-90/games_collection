@@ -7,8 +7,10 @@ from ..avatars import avatar_for, avatar_presets
 from ..igdb import get_igdb_credentials
 from ..database import api_error
 from ..game_defaults import get_defaults
+from ..imprint import imprint_enabled
 from ..models import User
 from ..playstation import import_blocker
+from ..privacy import privacy_enabled
 from ..validation import normalize_username
 
 session_bp = Blueprint('session', __name__, url_prefix='/api')
@@ -28,6 +30,8 @@ def session_response():
                          'steam_import': bool(current_app.config['STEAM_WEB_API_KEY']),
                          'playstation_import': playstation, 'playstation_trophy_refresh': playstation,
                          'game_addons': True, 'profile_avatars': True, 'admin_control_panel': True},
+        'privacy_enabled': privacy_enabled(),
+        'imprint_enabled': imprint_enabled(),
         'authenticated': user is not None,
         'user': user,
         'playstation_import_blocker': playstation_blocker,

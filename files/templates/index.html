@@ -160,7 +160,7 @@
                         {% endif %}
                         <div class="cover-status" data-game-id="{{ game.id }}" data-version="{{ game.version }}">
                             <span class="cover-status-icon" aria-hidden="true"></span>
-                            <select aria-label="Status von {{ game.title }} ändern">
+                            <select autocomplete="off" aria-label="Status von {{ game.title }} ändern">
                                 {% for status in ['Gespielt', 'Nicht gespielt', 'Abgebrochen'] %}<option value="{{ status }}" {% if game.status == status %}selected{% endif %}>{{ {"Gespielt": "✔︎", "Nicht gespielt": "✕", "Abgebrochen": "⊘"}[status] }} {{ status }}</option>{% endfor %}
                             </select>
                         </div>

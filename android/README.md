@@ -18,6 +18,12 @@ Die Sony-Anmeldung und die Seite mit dem Sitzungscode öffnen sich im Systembrow
 
 Öffne in der eigenen Sammlung die Spieldetails und tippe unter **DLCs und Erweiterungen** auf **DLCs bearbeiten**. Aktiviere oder deaktiviere die Kästchen und bestätige mit **Speichern**. Wurde ein Spiel manuell angelegt oder ohne IGDB-Treffer importiert, wähle im Spieleditor zuerst **IGDB-Titel zuordnen**. Zuordnung und DLC-Auswahl werden gemeinsam gespeichert. Für den ersten Katalogabruf ist eine Verbindung zu einem Server mit DLC-Unterstützung nötig. Bereits geladene Optionen können offline bearbeitet und später synchronisiert werden.
 
+### Freundschaftsanfragen
+
+Unter **Profil → Freunde und Anfragen** kannst du **Benachrichtigungen erlauben**, falls Android die Berechtigung verlangt. Bei neuen eingehenden Anfragen erscheint eine Systemmeldung. Tippe darauf, um direkt zu den Anfragen zu wechseln. Die Anzahl offener Anfragen steht auch ohne Berechtigung im Profil.
+
+Die App prüft beim Öffnen, bei der Rückkehr zur App und alle 30 Sekunden im Vordergrund, sofern der Server erreichbar ist. Nach einer Zeit im Hintergrund werden offene Anfragen beim nächsten Öffnen erkannt.
+
 ### Wunschliste
 
 In der IGDB-Suche oder unter **Entdecken** auf **Auf die Wunschliste** tippen und den Termin für die gewünschte Plattform und Region wählen. **Entdecken → Wunschliste** zeigt die kontoweite Liste. Änderungen benötigen eine Serververbindung. Beim Öffnen prüft die App auf neu erschienene Titel. Für zusätzliche Systemmeldungen die Android-Benachrichtigungsberechtigung erteilen.

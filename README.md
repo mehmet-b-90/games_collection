@@ -18,6 +18,7 @@ Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
 ## Funktionen und Möglichkeiten
 
 - **Sammlung verwalten** · Spiele mit Status, persönlicher Bewertung und eigenen Covern erfassen. Einzelne Exemplare mit Besitzplattform, Digital-/Physisch-Format und optionaler Ausgabe verwalten.
+- **Zwischen Titeln wechseln** · Im mobilen Web-Spieledialog nach links oder rechts wischen, auf Desktop die seitlichen Pfeile nutzen. Die Reihenfolge folgt der gefilterten und sortierten Sammlung. Vor dem Verwerfen ungespeicherter Änderungen erscheint eine Rückfrage.
 - **Spiele suchen und entdecken** · Spieldaten und Cover über IGDB suchen, beliebte Titel unter **Entdecken** ansehen und Spiele auf der eigenen Wunschliste vormerken.
 - **DLCs und Erweiterungen auswählen** · Zugehörige DLCs und Erweiterungen im Spieleditor auswählen und den Besitz direkt beim Hauptspiel speichern.
 - **Bibliotheken importieren** · Spiele aus der Steam- und PlayStation-Bibliothek in Games Collection importieren. Dabei werden auch die Spielzeiten übernommen.

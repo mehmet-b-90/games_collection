@@ -31,6 +31,16 @@ Der Eintrag dokumentiert den ersten internen Test vom Oktober 2026. Die aktuelle
 
 Die Console-Links benötigen Berechtigungen im Entwicklerkonto; der Teilnahme-Link ist für die ausgewählten Tester bestimmt. Für den geschlossenen Test den dann in dessen Track angezeigten Link verwenden.
 
+## Datensicherheit für Android 0.55 – Prüfung am 09.12.2026
+
+Quellprüfung von Android-Manifest, eingebundenen Bibliotheken, Anmeldung, Sammlung, Bild-Uploads, IGDB-Suche, Freundschaften und Importen. Der Formularentwurf beginnt mit „Ja“ zur Datenerhebung. Konto-ID und Benutzername werden für Anmeldung und Kontoverwaltung übertragen. Sammlung, Wunschliste, Bewertungen, Spielzeit, Freundschaftsbeziehungen und freiwillige Bild-Uploads sind weitere Datenflüsse. Die Android-Titelsuche sendet den Suchbegriff direkt per HTTPS an IGDB. Steam- und Sony-Datenflüsse gesondert bewerten, insbesondere die optionale Sony-Kaufbibliothek. Die Quellprüfung fand kein Werbe-, Analyse- oder Crash-Reporting-SDK. SMTP-Registrierungshinweise enthalten keine Bewerberdaten.
+
+Der Play-Build 0.55 kann nach ausdrücklicher Freigabe Benutzerdaten über HTTP an den eingestellten Server senden. Eine pauschale Verschlüsselungszusage ist deshalb für diesen Build nicht belegt. Weitergaben pro Datentyp prüfen. Besonders relevant sind IGDB, die Importdienste, die Freigabe unter Freunden und frei gewählte Instanzen, deren Betreiber Dritte sein können. Anwendbarkeit von Googles Ausnahme für erwartete, vom Nutzer ausgelöste Weitergaben anhand des jeweiligen Ablaufs bewerten. Tatsächliche IP-/Diagnoseprotokolle und ihre Verarbeitung durch Betreiber und Hoster wurden nicht verifiziert.
+
+Die Android-Registrierung und Kontoverwaltung öffnen den Browser. Reguläre Konten können dort unter Einstellungen → Konto gelöscht werden. Für das Play-Formular ist zusätzlich ein öffentlicher und gut auffindbarer Link mit einem konkreten Löschweg erforderlich. Eine für das Formular geeignete öffentliche URL wurde bei dieser Quellprüfung nicht bestätigt. Keine Werte in Play Console gespeichert oder eingereicht. [Datensicherheit](https://support.google.com/googleplay/android-developer/answer/10787469?hl=de) · [Kontolöschung](https://support.google.com/googleplay/android-developer/answer/13327111?hl=de)
+
+Am 10.12.2026 wurde die [Hilfeseite zur Kontolöschung](../docs/KONTO_LOESCHEN.md) für die spätere Veröffentlichung vorbereitet. Nach dem GitHub-Push die gerenderte Datei auf `main` ohne Anmeldung auf Erreichbarkeit prüfen. Für die eigene Testinstanz bei Bedarf einen bestätigten öffentlichen Löschkontakt ergänzen.
+
 ## Signierung und Vertriebswege
 
 Der Betreiber hat ausdrücklich entschieden, **einen von Google verwalteten App-Signaturschlüssel** zu verwenden. Die fehlende direkte Updatekompatibilität mit bisherigen lokal signierten Release-APKs wurde akzeptiert. Nach Speichern und Neuladen in Play Console bestätigt:
@@ -45,6 +55,12 @@ Vor einem bewussten Wechsel von der bisherigen APK zur Play-Version sämtliche O
 **Abgebrochener Import:** Zunächst war die verschlüsselte Übernahme des bisherigen privaten Schlüssels über Googles PEPK-Werkzeug erlaubt. Die Downloads von PEPK und öffentlichem Verschlüsselungsschlüssel lieferten über die Browsersteuerung keine zugänglichen Dateien. Anschließend entschied der Betreiber für den Google-Schlüssel und beauftragte das Entfernen des leeren Ordners `android/.toolchain/play-signing/`. Dieser Ordner ist entfernt. Es wurde kein privater Schlüssel exportiert oder übertragen; der Import ist nicht fortzusetzen.
 
 **Automatischer Installationsschutz:** In Play Console aktiviert, nicht von uns deaktiviert. Der angezeigte Hinweis kündigt eine Installationsquellenprüfung und Aufforderung zum Download über Google Play bei anderen Quellen an. Auswirkungen auf die parallele APK-Verteilung über GitHub sind vor weiteren Veröffentlichungen zu klären.
+
+## App-Bundle 0.55 für den geschlossenen Test – 09.12.2026
+
+Der lokale Build `./gradlew --offline --no-daemon bundleRelease` erzeugte `app/build/outputs/bundle/release/app-release.aab` aus dem Arbeitsbaum. `bundletool validate` und der Manifestabgleich bestätigten Paket `de.gamescollection.viewer`, Version 0.55 und VersionCode 14. `jarsigner` bestätigte die Signatur mit den bereits vom früheren Bundle bekannten Warnungen. Der Zertifikatfingerabdruck stimmt mit dem dokumentierten Uploadzertifikat überein. SHA-256 des AAB: `4b7bd44e4bd28796cfc34c1aa0aff210a41b4255c88c788bb925784398c55fc7`.
+
+Vorgeschlagener interner Release-Name: `0.55 (14) – Geschlossener Test`. Upload, Prüfung des VersionCodes in Play Console und Freigabe des geschlossenen Tests durch den Betreiber stehen aus.
 
 ## Build, Quellstand und Prüfungen
 
@@ -134,7 +150,7 @@ Voraussetzungen: Android 8.0 oder neuer, ein erreichbarer kompatibler Games-Coll
 
 1. Download des internen Tests ist laut Betreiber erfolgreich. Beide Designs, Anmeldung, Serverwechsel, Offline-Warteschlange, Konflikte und Synchronisierung auf echten Geräten prüfen.
 2. Länder, Zielgruppe und Store-Kategorie festlegen. App ist auf Wunsch des Betreibers kostenlos; der Wechsel zu kostenpflichtig ist nach kostenloser Veröffentlichung nicht mehr möglich.
-3. Öffentliche Datenschutzerklärung mit tatsächlichem Betreiber, Kontakt und korrekten Datenflüssen bereitstellen und in der App verlinken oder anzeigen. Im Projekt bislang nicht gefunden. Selbst gehosteter Server, lokale Daten und direkte IGDB-Verbindungen berücksichtigen.
+3. Die Datenschutzerklärung der zuständigen Instanz unter **Serververwaltung → Datenschutz & Impressum** erstellen und veröffentlichen. Die öffentliche URL in der Play Console hinterlegen. Android zeigt den Button unter Einstellungen → Info, wenn der Server die Veröffentlichung meldet.
 4. Datensicherheitsformular wahrheitsgemäß ausfüllen; Kontolöschungsanforderungen und Weblink prüfen. Kontoverwaltung über den Browser ist bereits vorhanden; keine pauschale Behauptung „keine Datenerhebung“ übernehmen.
 5. Support-Kontakt, Store-Symbol, Feature-Grafik und geeignete Screenshots vorbereiten. Vorhandene Projekt-Screenshots nicht ungeprüft als Store-Assets übernehmen; private Daten entfernen und Store-Anforderungen prüfen.
 6. Für Googles Prüfung einen erreichbaren Demo-Server, separates Testkonto und vollständige englische Zugangsanleitung bereitstellen. Keine Hauptkonto-Zugangsdaten oder Secrets in Markdown/Git ablegen.

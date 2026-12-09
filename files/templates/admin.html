@@ -24,6 +24,7 @@
         <symbol id="admin-icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
         <symbol id="admin-icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
         <symbol id="admin-icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="admin-icon-shield" viewBox="0 0 24 24"><path d="M12 22c5-2 8-5 8-10V5l-8-3-8 3v7c0 5 3 8 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
         <symbol id="admin-icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     </svg>
 
@@ -59,6 +60,7 @@
         <a href="#uebersicht" data-admin-nav="uebersicht" aria-current="page">{{ icon('overview') }} Übersicht</a>
         <a href="#benutzer" data-admin-nav="benutzer">{{ icon('users') }} Benutzer</a>
         <a href="#registrierung" data-admin-nav="registrierung">{{ icon('wishes') }} Registrierung</a>
+        <a href="#datenschutz" data-admin-nav="datenschutz">{{ icon('shield') }} Datenschutz &amp; Impressum</a>
         <a href="#wartung" data-admin-nav="wartung">{{ icon('database') }} Wartung</a>
     </nav>
 
@@ -187,6 +189,72 @@
                     <div><button type="button" class="secondary-action" id="adminRegistrationSmtpTest">Testmail senden</button></div>
                 </section>
             </fieldset>
+        </section>
+
+        <section data-admin-view="datenschutz" aria-labelledby="adminPrivacyHeading" hidden>
+            <div class="admin-heading">
+                <h1 id="adminPrivacyHeading">Datenschutz &amp; Impressum</h1>
+            </div>
+            <div class="admin-load-state">
+                <p id="adminPrivacyStatus" class="admin-feedback" role="status" hidden></p>
+                <button type="button" class="secondary-action" id="adminPrivacyRetry" hidden>Erneut laden</button>
+            </div>
+            <form id="adminPrivacyForm" class="admin-card admin-publication" hidden>
+                <fieldset id="adminPrivacyFields">
+                    <h2>Datenschutz</h2>
+                    <label class="admin-publication-toggle">
+                        <input id="adminPrivacyEnabled" type="checkbox" role="switch">
+                        Datenschutzerklärung veröffentlichen
+                    </label>
+                    <label for="adminPrivacyFile">Markdown-Datei laden (optional)</label>
+                    <input id="adminPrivacyFile" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain">
+                    <label for="adminPrivacyMarkdown">Datenschutzerklärung (Markdown)</label>
+                    <textarea id="adminPrivacyMarkdown" rows="14" maxlength="{{ max_privacy_markdown }}"
+                        aria-describedby="adminPrivacyHint"></textarea>
+                    <small id="adminPrivacyHint">Bei Veröffentlichung ist die Erklärung ohne Anmeldung sichtbar.</small>
+                    <div class="admin-publication-actions">
+                        <button class="primary-action" type="submit">Speichern</button>
+                        <a id="adminPrivacyLink" href="{{ url_for('auth.privacy') }}" hidden>Veröffentlichte Erklärung öffnen</a>
+                    </div>
+                </fieldset>
+            </form>
+            <div class="admin-imprint">
+                <form id="adminImprintForm" class="admin-card admin-publication" aria-labelledby="adminImprintHeading" hidden>
+                    <fieldset id="adminImprintFields">
+                        <h2 id="adminImprintHeading">Impressum</h2>
+                        <label class="admin-publication-toggle">
+                            <input type="checkbox" name="enabled" role="switch">
+                            Impressum veröffentlichen
+                        </label>
+                        <small id="adminImprintHint">Für die Veröffentlichung brauchst du Vor- und Nachname, eine Adresse
+                            und mindestens eine E-Mail-Adresse oder Telefonnummer. Die Angaben sind dann ohne Anmeldung sichtbar.</small>
+                        <div class="admin-imprint-fields" aria-describedby="adminImprintHint">
+                            {% for name, (label, maximum) in imprint_fields.items() %}
+                            <div{% if name == 'address' %} class="admin-imprint-address"{% endif %}>
+                                <label for="adminImprint-{{ name }}">{{ label }}</label>
+                                {% if name == 'address' %}
+                                <textarea id="adminImprint-{{ name }}" name="{{ name }}" maxlength="{{ maximum }}" rows="3"
+                                    autocomplete="street-address" data-imprint-required></textarea>
+                                {% else %}
+                                <input id="adminImprint-{{ name }}" name="{{ name }}" maxlength="{{ maximum }}"
+                                    type="{{ {'email': 'email', 'phone': 'tel'}.get(name, 'text') }}"
+                                    autocomplete="{{ {'first_name': 'given-name', 'last_name': 'family-name', 'email': 'email', 'phone': 'tel'}[name] }}"
+                                    {% if name in ('first_name', 'last_name') %}data-imprint-required{% endif %}>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="admin-publication-actions">
+                            <button class="primary-action" type="submit">Impressum speichern</button>
+                            <a id="adminImprintLink" href="{{ url_for('auth.imprint') }}" hidden>Veröffentlichtes Impressum öffnen</a>
+                        </div>
+                    </fieldset>
+                </form>
+                <div class="admin-load-state">
+                    <p id="adminImprintStatus" class="admin-feedback" role="status" hidden></p>
+                    <button type="button" class="secondary-action" id="adminImprintRetry" hidden>Erneut laden</button>
+                </div>
+            </div>
         </section>
 
         <section data-admin-view="wartung" aria-labelledby="adminMaintenanceHeading" hidden>

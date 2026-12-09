@@ -22,13 +22,14 @@ export function initializeCoverStatus() {
         }
     });
     document.querySelectorAll('.cover-status').forEach(control => {
+        const savedStatus = control.closest('.game-card').dataset.status;
         const select = control.querySelector('select');
         const icon = control.querySelector('.cover-status-icon');
-        icon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${paths[select.value]}</svg>`;
+        select.value = savedStatus;
+        icon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${paths[savedStatus]}</svg>`;
         // Keep card activation separate from the native, keyboard-accessible picker.
         ['click', 'keydown', 'keyup'].forEach(type => control.addEventListener(type, event => event.stopPropagation()));
         select.addEventListener('change', async () => {
-            const previous = control.closest('.game-card').dataset.status;
             select.disabled = true;
             try {
                 const response = await apiFetch(`/api/games/${control.dataset.gameId}`, {
@@ -38,7 +39,7 @@ export function initializeCoverStatus() {
                 await responseJson(response, 'Der Status konnte nicht gespeichert werden.');
                 location.reload();
             } catch (error) {
-                select.value = previous;
+                select.value = savedStatus;
                 alert(error.message);
                 select.disabled = false;
                 select.focus();

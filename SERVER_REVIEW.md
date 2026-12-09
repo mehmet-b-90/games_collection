@@ -2,6 +2,34 @@
 
 Die Einträge sind datierte Prüfnachweise. Der [Projektkontext](PROJECT_CONTEXT.md) führt den verifizierten Registry-Stand und die zuletzt beobachteten Laufzeitstände. Registrierung und VPS-Importe sind in den jüngsten Prüfungen unten dokumentiert.
 
+## Breite der Web-Registrierung – 10.12.2026
+
+Firefox maß bei geöffneter Datenschutzerklärung 358 px bei 390 px Ansichtsbreite, 400 px bei 991 px und 500 px ab 992 px. Die Anmeldebox maß bei 390 und 1366 px Ansichtsbreite weiterhin 358 beziehungsweise 400 px. Alle geprüften Ansichten passten horizontal in das Browserfenster. Der Desktop-Screenshot bei 1366 px wurde visuell geprüft. Alle zehn Registrierungstests bestanden.
+
+## Server/Web 0.55 – 09.12.2026
+
+110 Backendtests mit temporären Datenbanken bestanden. Das lokale Podman-Image `localhost/games-collection:0.55-version-check` wurde gebaut. Darin lieferten der Flask-Healthcheck HTTP 200 und die gerenderten Ansichten `/` und `/admin` jeweils „Web-Version 0.55“. Der isolierte Test verwendete eine temporäre Datenbank.
+
+## Erneuter SQLite-Startfehler mit Rootless-Podman – 08.12.2026
+
+Der neu erstellte Container `a05cb3c4f212` meldete `unable to open database file`, Gunicorn-Exitcode 3 und mindestens 90 Neustarts. Der tatsächliche Mount verwendete das zum Container passende private SELinux-Label. Der leere Hostordner `data` hatte Modus 755 ohne zusätzliche ACL. In der Standardzuordnung war der Host-Eigentümer im Container UID 0, während die App mit UID/GID 1000 lief. Die am 07.12. am damaligen Ordner gesetzte ACL war am aktuellen Ordner nicht vorhanden.
+
+Dasselbe Image konnte mit `--userns=keep-id` und `:Z` in einem frischen Testverzeichnis schreiben und den SQLite-WAL-Modus verwenden. Für den lokalen App-Dienst wurde `userns_mode: "keep-id"` in der ignorierten `compose.yaml` ergänzt. Nur der App-Container wurde neu erstellt, ohne Build oder Pull. Image und Bind-Mount wurden vor und nach der Umstellung abgeglichen. Der Ordner war unmittelbar vorher leer.
+
+Am neuen Container `c8128409f5a6` mit Version 0.51 wurden App- und Mount-UID/GID `1000:1000`, das private SELinux-Label, HTTP 200 für `/health` und `/login`, SQLite `quick_check=ok` und WAL geprüft. `database.db` gehört dem lokalen Host-Benutzer. Der Neustartzähler blieb bei 0. [Rootless-Podman und Bind-Mounts](docs/SERVER_BETRIEB.md#sqlite-startfehler-beim-bind-mount)
+
+## Kartenwechsel im Web-Spieledialog – 08.12.2026
+
+Neue Navigation im bestehenden Spieleeditor, mobil als ziehbare Karte mit Nachbarvorschau und ab 992 px mit Pfeilen neben dem Dialog. Filter- und Sortierreihenfolge bleiben maßgeblich. Eine Rückfrage schützt ungespeicherte Eingaben. Asynchrone IGDB-Suchen werden beim Titelwechsel abgebrochen, Zusatzabschnitte nach dem Einrasten geladen. PWA-Cache v45.
+
+Chromium-Durchlauf mit temporärer SQLite-Datenbank erfolgreich. Beide Designs bei 1384/390 px und emulierte Touch-Eingabe bei 320 px geprüft. Pfeile, beide Listenenden, Filter, Abbruch/Bestätigung bei Entwurf, hereinziehende Karte, Zurückfedern kurzer Gesten und Speichern des gewechselten Titels bestätigt. Dabei einen Touch-Abbruch durch den Wechsel von impliziter zu expliziter Pointer-Erfassung korrigiert und erneut geprüft. Screenshots von Desktop und mobiler Bewegung in beiden Designs sowie der 320-px-Ansicht visuell geprüft. Keine JS-Browserfehler. JS-Syntaxprüfung aller drei bearbeiteten Module und `git diff --check` erfolgreich. Keine erneute Backendtestsuite für diese Webänderung. Echter Smartphone-Test steht aus.
+
+## Statussymbol nach dem Hinzufügen im Web – 08.12.2026
+
+Der Server speicherte „Nicht gespielt“ und lieferte diesen Wert an der Sammlungskarte aus. Die bisherige Initialisierung las das Symbol aus dem aktuellen Auswahlfeld, dessen Wert durch den Browser wiederhergestellt werden konnte. Mit einem vor der Initialisierung simulierten Feldwert „Abgebrochen“ zeigte Chromium im bisherigen Quellstand das Verbotssymbol bei gespeichertem „Nicht gespielt“. Der gemeldete Ablauf erzeugte ohne diese Simulation in den lokalen Browserläufen keinen abweichenden Feldwert.
+
+Die Initialisierung setzt Auswahl und Symbol aus dem von Flask gelieferten Kartenstatus. Derselbe Status stellt die Auswahl bei einem fehlgeschlagenen Wechsel wieder her. `autocomplete="off"` kennzeichnet die Auswahlfelder auf den Covern. Chromium bestätigte das Kreuz auch mit simuliertem Altwert und aktivem PWA-Cache v44. Chromium und Firefox prüften das Hinzufügen, den Wechsel über die Statusauswahl am Cover und normales Neuladen in Cinematic Dark bei 1366 px und Editorial Shelf bei 390 px. Die Tests liefen lokal mit temporären Datenbanken. Alle 107 Backendtests, beide JavaScript-Syntaxprüfungen und `git diff --check` bestanden. Die Bereitstellung steht aus.
+
 ## Lokale Neustartschleife bei SQLite-Start – 07.12.2026
 
 Container `93dc72aae3b4` brach beim Gunicorn-Workerstart mit `sqlite3.OperationalError: unable to open database file` und Exitcode 3 ab. Der beschreibbar eingehängte Hostordner `data` war leer und hatte Modus 755. Rootless-Podman zeigte dessen Host-Eigentümer im Container als UID 0. Die App läuft als UID 1000 und konnte dort nicht schreiben. SELinux war `Enforcing` und der Ordner mit `user_home_t` gelabelt.

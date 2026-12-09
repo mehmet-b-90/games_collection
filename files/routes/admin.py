@@ -16,7 +16,9 @@ from sqlalchemy.dialects.sqlite import insert
 
 from ..database import api_error, commit_changes, log_exception
 from ..extensions import db
-from ..models import Game, GameCopy, RegistrationInvite, RegistrationPolicy, RegistrationRequest, User, Wish
+from ..imprint import imprint_settings, validate_imprint
+from ..models import Game, GameCopy, Imprint, PrivacyPolicy, RegistrationInvite, RegistrationPolicy, RegistrationRequest, User, Wish
+from ..privacy import MAX_PRIVACY_MARKDOWN, get_privacy_policy
 from ..registration import (DEFAULT_INVITE_DAYS, MAX_INVITE_DAYS, REGISTRATION_MODES, get_policy, mail_settings,
                             notify_registration_request, send_registration_mail, token_digest)
 
@@ -47,6 +49,41 @@ def overview():
     )
     totals = dict(db.session.execute(statement).mappings().one())
     return {**totals, 'copies': totals['digital'] + totals['physical']}
+
+
+@admin_bp.route('/imprint', methods=['GET', 'PUT'])
+def imprint():
+    if request.method == 'GET':
+        return imprint_settings()
+
+    try:
+        data = validate_imprint(request.get_json(silent=True))
+    except ValueError as error:
+        return api_error(str(error))
+    statement = insert(Imprint).values(id=1, **data)
+    db.session.execute(statement.on_conflict_do_update(index_elements=['id'], set_=data))
+    return commit_changes() or data
+
+
+@admin_bp.route('/privacy', methods=['GET', 'PUT'])
+def privacy():
+    if request.method == 'GET':
+        policy = get_privacy_policy()
+        return {'enabled': policy.enabled, 'markdown': policy.markdown} if policy else {'enabled': False, 'markdown': ''}
+
+    data = request.get_json(silent=True)
+    if (not isinstance(data, dict) or set(data) != {'enabled', 'markdown'}
+            or type(data['enabled']) is not bool or not isinstance(data['markdown'], str)):
+        return api_error('Der Schalter und die Datenschutzerklärung als Markdown werden erwartet.')
+    markdown = data['markdown']
+    if (len(markdown) > MAX_PRIVACY_MARKDOWN or '\x00' in markdown
+            or any(0xD800 <= ord(character) <= 0xDFFF for character in markdown)):
+        return api_error(f'Markdown muss gültiger Text mit höchstens {MAX_PRIVACY_MARKDOWN} Zeichen sein.')
+    if data['enabled'] and not markdown.strip():
+        return api_error('Gib eine Datenschutzerklärung ein, bevor du sie einschaltest.')
+    statement = insert(PrivacyPolicy).values(id=1, **data)
+    db.session.execute(statement.on_conflict_do_update(index_elements=['id'], set_=data))
+    return commit_changes() or data
 
 
 @admin_bp.route('/registration', methods=['GET', 'PUT'])

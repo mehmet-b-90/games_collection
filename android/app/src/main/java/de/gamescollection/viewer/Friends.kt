@@ -1,5 +1,10 @@
 package de.gamescollection.viewer
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
@@ -39,11 +45,29 @@ fun FriendsScreen(state: FriendsState, refresh: () -> Unit, invite: (String) -> 
     var query by rememberSaveable(state.library?.username) { mutableStateOf("") }
     var removing by remember { mutableStateOf<Friend?>(null) }
     val library = state.library
+    val context = LocalContext.current
+    var needsPermission by remember {
+        mutableStateOf(Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED)
+    }
+    val requestPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        needsPermission = !granted
+        if (granted) refresh()
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Nach Annahme einer Anfrage könnt ihr gegenseitig eure gesamte gespeicherte Sammlung ansehen.")
                 OutlinedButton(onClick = refresh, enabled = !state.loading) { Text("Aktualisieren") }
+                if (library == null && needsPermission) {
+                    TextButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            requestPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }) {
+                        Text("Benachrichtigungen erlauben")
+                    }
+                }
                 if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }

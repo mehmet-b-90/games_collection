@@ -1,5 +1,87 @@
 # Games Collection – Projektkontext
 
+## Quellcodeübergabe 0.55 – 10.12.2026
+
+Der Stand für `main` umfasst Server/Web und Android 0.55 (Android-Code 14), die seit 0.51 umgesetzten Änderungen und die Hilfeseite zur Kontolöschung. Vor der Übergabe bestanden 110 Backendtests mit temporären Datenbanken und `git diff --check`. Die Android-Buildprüfung vom 09.12.2026 steht im [Android-Prüfprotokoll](ANDROID_REVIEW.md). Der Auftrag umfasst den Quellcode samt Dokumentation. Veröffentlichungsstand der APK und von Google Play siehe die separaten Einträge.
+
+## Breitere Web-Registrierung auf dem Desktop – 10.12.2026
+
+Die Registrierungsbox ist ab dem Desktop-Breakpoint von 992 px 500 statt 400 px breit. Die zusätzliche Breite gibt der eingebetteten Datenschutzerklärung mehr Platz. Der Stand ist lokal. [Web-Prüfung](SERVER_REVIEW.md#breite-der-web-registrierung--10122026)
+
+## Öffentliche Anleitung zur Kontolöschung vorbereitet – 10.12.2026
+
+Die [Hilfeseite zur Kontolöschung](docs/KONTO_LOESCHEN.md) erklärt die Selbstlöschung im Browser, den Weg über den Instanzbetreiber bei fehlendem Zugang und den Umfang der Löschung. Menütexte und Bestätigung mit Android- und Webquellcode abgeglichen. Die Seite ist für die spätere Veröffentlichung auf GitHub und als Webressource in Play Console vorgesehen. Veröffentlichung und Prüfung der öffentlichen URL stehen aus.
+
+## Play-Datensicherheit für Android 0.55 – 09.12.2026
+
+App- und Serverquellcode mit Googles Formular abgeglichen. Der Play-Build unterstützt nach ausdrücklicher Auswahl weiterhin HTTP. Für die endgültige Offenlegung sind Weitergaben an Drittanbieter und selbst gewählte Instanzen, die tatsächlichen Serverprotokolle sowie der öffentlich verlinkbare Löschweg zu bestätigen. Angaben wurden nicht eingereicht. [Prüfung und Ausfüllhilfe](android/PLAY_STORE.md#datensicherheit-für-android-055--prüfung-am-09122026)
+
+## Play-App-Bundle 0.55 vorbereitet – 09.12.2026
+
+Für den geschlossenen Test wurde lokal ein signiertes App-Bundle mit Paket `de.gamescollection.viewer`, Version 0.55 und Code 14 gebaut. Struktur, Manifest und Übereinstimmung mit dem dokumentierten Uploadzertifikat geprüft. Der Betreiber übernimmt den Upload in Play Console. [Play-Dokumentation](android/PLAY_STORE.md#app-bundle-055-für-den-geschlossenen-test--09122026)
+
+## Gemeinsame Version 0.55 – 09.12.2026
+
+Auf Betreiberauftrag führen Server/Web und Android die Version **0.55** aus `files/VERSION`. Der Android-VersionCode wurde von 13 auf 14 erhöht. Die vorhandenen Änderungen im Arbeitsbaum bleiben erhalten.
+
+110 Backendtests bestanden. Das lokale Podman-Prüfimage lieferte HTTP 200 für den Healthcheck und zeigte „Web-Version 0.55“ in der Web-App und der Serververwaltung. Android meldete 54 bestandene JVM-Tests und Release-Lint ohne Befunde. Die APK `android/app/build/outputs/apk/release/Games-Collection-0.55-release.apk` enthält den Info-Text „Android-Version 0.55“, meldet VersionCode 14 und hat eine gültige v2-Signatur. Geräteprüfung und Veröffentlichung stehen aus. Der laufende Dienst wurde nicht aktualisiert.
+
+## Impressum in Serververwaltung, Web und Android – 09.12.2026
+
+Der Reiter „Datenschutz & Impressum“ enthält unter der Datenschutzerklärung ein eigenes Impressumsformular. Für die Veröffentlichung erforderlich sind Vorname, Nachname, Adresse und mindestens E-Mail-Adresse oder Telefonnummer. Der Schalter ist standardmäßig aus und wird mit den Angaben gespeichert. Die additive SQLite-Tabelle `imprint` enthält den Entwurf auch im ausgeschalteten Zustand. Der Kontaktblock wurde aus der optionalen Markdown-Datenschutzvorlage entfernt.
+
+Im Web erscheint „Impressum“ rechts von „Datenschutzerklärung“ unter der Anmeldebox. Android zeigt das veröffentlichte Impressum unter Einstellungen → Info unterhalb des Datenschutzeintrags und öffnet `/impressum` im Browser. Beide Einträge richten sich unabhängig nach der Veröffentlichung auf der Instanz. [Serverbetrieb](docs/SERVER_BETRIEB.md#datenschutz-und-impressum)
+
+110 Backendtests bestanden. Die neue Tabelle wurde mit einer temporären Bestandsdatenbank geprüft. Konto und Datenschutzerklärung blieben erhalten. Firefox prüfte Pflichtfelder, Telefon als einzigen Kontaktweg, Veröffentlichung, Linkreihenfolge und Deaktivierung mit erhaltenem Entwurf. Geprüft wurden Cinematic Dark auf Desktop und Editorial Shelf bei 600 und 390 px. Android meldete 54 bestandene Release-JVM-Tests und keine Lint-Befunde. Der Aufruf auf einem Android-Gerät steht aus.
+
+## Bestätigung der Datenschutzerklärung bei der Registrierung – 09.12.2026
+
+Bei veröffentlichter Erklärung enthält das gemeinsame Registrierungsformular von Web und Android-Browser den aktuellen Markdown-Text zum Aufklappen und eine Pflichtbestätigung der Kenntnisnahme. Der Server prüft Bestätigung und Textfassung unter der bestehenden Schreibtransaktion, bevor er ein Konto oder eine Freigabeanfrage anlegt oder die Einladung verbraucht. Bei geänderter Fassung wird eine erneute Bestätigung verlangt. Die Bestätigung dient der Registrierung und wird nicht als separater Beleg gespeichert.
+
+109 Backendtests bestanden. Für offene Registrierung, Einladung und Freigabe wurden fehlende und veraltete Bestätigungen sowie die erfolgreiche Registrierung mit der aktuellen Fassung geprüft. Firefox bei 390 px prüfte Aufklappen, Pflichtfeld und erfolgreiches Absenden. Die Android-App verwendet weiterhin das gemeinsame Browserformular.
+
+## Datenschutzerklärung im Control Panel – 09.12.2026
+
+Der Reiter „Datenschutz“ speichert Veröffentlichungsschalter und Markdown gemeinsam in der SQLite-Tabelle `privacy_policy`, die der bestehende additive Schemastart anlegt. Die Erklärung ist standardmäßig ausgeschaltet. Admins können den Text bearbeiten oder eine UTF-8-Datei in das Textfeld laden. Änderungen gelten nach „Speichern“. Bei Veröffentlichung erscheinen die Links unter Anmeldung und Registrierung und Android zeigt den Button unter Einstellungen → Info anhand des Server-Sitzungsstatus. Im ausgeschalteten Zustand liefert `/datenschutz` HTTP 404. Der Entwurf bleibt in der Datenbank und in SQLite-Backups erhalten.
+
+Die frühere Datei im Container und `PRIVACY_POLICY_FILE` wurden durch die Einstellungen in der Serververwaltung abgelöst. Die bisherige Erklärung bleibt als [optionale Vorlage](docs/DATENSCHUTZ_VORLAGE.md) im Repository. Eine außerhalb der Datenbank gepflegte Fassung kann der Betreiber im Reiter laden und speichern. [Serverbetrieb](docs/SERVER_BETRIEB.md#datenschutz-und-impressum)
+
+Geprüft mit 108 Backendtests, darunter Veröffentlichung, Adminrechte, CSRF, Validierung und Erhalt des Entwurfs. Die additive Schemaerweiterung wurde an einer temporären Bestandsdatenbank mit erhaltenem Konto geprüft. Firefox prüfte den Ablauf mit Dateiauswahl, Veröffentlichung, Anmeldelink und Deaktivierung in Cinematic Dark auf Desktop und Editorial Shelf bei 390 px. Android meldete 54 bestandene Release-JVM-Tests und keine Lint-Befunde. Der Browseraufruf auf einem Android-Gerät steht aus.
+
+### DSGVO-Pflichtangaben geprüft – 09.12.2026
+
+Die frühere Standarderklärung wurde mit Art. 13 und 14 DSGVO sowie den Hinweisen der Datenschutzkonferenz zu den Kontaktdaten abgeglichen. Die Standardfassung beschreibt die Software, nennt aber keinen konkreten Verantwortlichen mit Anschrift und Datenschutzkontakt. Für die Betreiberfassung außerdem Zwecke und Rechtsgrundlagen pro Verarbeitung, Empfänger oder Empfängerkategorien, tatsächliche Drittlandtransfers und ihre Grundlage, Speicherfristen oder Kriterien sowie Pflichtangaben und Folgen der Nichtbereitstellung konkretisieren. Bei Daten aus aktivierten Importdiensten auch Art. 14 und die jeweilige Datenquelle prüfen. Betriebsangaben wurden nicht erhoben und die Erklärung selbst wurde bei dieser Prüfung nicht geändert. [DSGVO](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX%3A32016R0679) · [DSK-Orientierungshilfe, Abschnitt 1.4](https://www.datenschutzkonferenz-online.de/media/oh/OH-Werbung_Februar_2022_final.pdf#page=8)
+
+Die optionale Vorlage enthält jetzt Platzhalter für die Identität und Kontaktdaten des konkreten Instanzbetreibers sowie gegebenenfalls für die Kontaktdaten eines Datenschutzbeauftragten. Die übrigen instanzbezogenen Angaben sind weiterhin vor der Veröffentlichung zu prüfen. Der Kontaktblock wurde im Markdown geprüft.
+
+## Android-Benachrichtigungen für Freundschaftsanfragen – 09.12.2026
+
+Reguläre Konten sehen die Anzahl eingegangener offener Anfragen im Profil. Bei erteilter Android-Berechtigung meldet der eigene Systemkanal neue Anfragen. Ein Tipp auf die Meldung öffnet den Bereich „Freunde und Anfragen“ für das zugehörige Konto. Die Berechtigung kann dort ausdrücklich erteilt werden.
+
+Die Android-App fragt die bestehende Freundschafts-API beim Öffnen, bei der Rückkehr zur App und alle 30 Sekunden im Vordergrund ab. Kennungen bereits gemeldeter offener Anfragen werden lokal pro Server und Konto gespeichert. Ein bestätigter Wegfall entfernt sie aus diesem Speicher. Konto- und Serverwechsel blenden Meldungen aus. War die App im Hintergrund, werden noch offene Anfragen beim nächsten Öffnen erkannt. Der lokale Stand ist weiterhin 0.51 mit Android-Code 13.
+
+54 Android-JVM-Tests, Release-Lint und signierter APK-Build erfolgreich. Die Prüfung der Meldung und ihres Links auf einem Android-Gerät steht aus. [Android-Review](ANDROID_REVIEW.md#systemmeldungen-für-freundschaftsanfragen--09122026)
+
+## Rootless-Podman-Konfiguration nach erneutem Startfehler korrigiert – 08.12.2026
+
+Container `a05cb3c4f212` scheiterte erneut beim SQLite-Start. `:Z` hatte das richtige SELinux-Label gesetzt. Der beim Aufruf vorgefundene leere Datenordner hatte jedoch keine Unix-Schreibfreigabe für den App-Benutzer in der Rootless-Standardzuordnung. Die ignorierte lokale `compose.yaml` enthält jetzt zusätzlich `userns_mode: "keep-id"`, sodass die App und der Host-Eigentümer des Ordners beide UID/GID 1000 verwenden. Der App-Container wurde mit dem vorhandenen Image und Bind-Mount neu erstellt.
+
+Container `c8128409f5a6` läuft als 0.51 auf Port 7000. Health-Endpunkt und Anmeldeseite liefern HTTP 200. SQLite führt WAL und meldet `quick_check=ok`, der Neustartzähler steht nach der Nachprüfung bei 0. [Serverprüfung](SERVER_REVIEW.md#erneuter-sqlite-startfehler-mit-rootless-podman--08122026)
+
+## Kartenwechsel im Web-Spieledialog – 08.12.2026
+
+Mobil folgt der Spieledialog der horizontalen Geste und die Nachbarkarte gleitet gleichzeitig herein. Ab 992 px stehen runde Pfeile links und rechts außerhalb des Dialogs gemäß Betreiber-Screenshot, mit Farben des jeweiligen Designs. Die sichtbare DOM-Reihenfolge der Sammlung bestimmt Filterung, Sortierung und Listenenden. Ungespeicherte Eingaben werden erst nach Rückfrage verworfen. Offene Exemplarbearbeitung, Speichern und Coververarbeitung verhindern einen Wechsel.
+
+Die inaktive Nachbarkarte verwendet eine Vorschau mit Titel, Cover, Spieldaten und Besitz. Asynchrone Zusatzabschnitte werden nach dem Einrasten über den bestehenden Öffnungspfad geladen. Die Vorschau hat keine aktiven Eingabefelder oder doppelten IDs. Laufende IGDB-Suchen werden beim Titelwechsel verworfen. PWA-Cache v45.
+
+Chromium mit isolierter temporärer Datenbank prüfte beide Designs bei 1384 und 390 px sowie emulierte Touch-Eingaben bei 320 px. Geprüft wurden Pfeile, Listenenden, gefilterte Reihenfolge, hereinziehende Nachbarkarte, Zurückfedern, Entwurf verwerfen/erhalten und Speichern nach Titelwechsel. Keine Browserfehler, JS-Syntaxprüfungen und Diffprüfung erfolgreich. Screenshots von Desktop, Bewegung und schmaler Touch-Ansicht geprüft. Eine Prüfung auf einem echten Smartphone steht aus. Die Änderung liegt lokal vor.
+
+## Statussymbol auf Web-Covern – lokal korrigiert am 08.12.2026
+
+Die Statusauswahl und das Symbol jeder Sammlungskarte werden beim Laden aus dem gespeicherten Spielstatus gesetzt. Zuvor bestimmte der aktuelle Wert des Browser-Auswahlfelds das Symbol. Ein abweichender Feldwert konnte deshalb beispielsweise „Abgebrochen“ anzeigen, obwohl „Nicht gespielt“ gespeichert war. Für diese Felder ist die automatische Wiederherstellung deaktiviert. Der PWA-Cache steht auf v44.
+
+Mit einem simulierten Altwert ließ sich das falsche Symbol in Chromium vor der Korrektur reproduzieren. Nach der Korrektur zeigten Feld und Symbol sofort „Nicht gespielt“. Das Hinzufügen und der direkte Statuswechsel wurden in Firefox und Chromium in beiden Webdesigns geprüft. 107 Backendtests bestanden. Die Korrektur liegt lokal vor. [Web-Prüfung](SERVER_REVIEW.md#statussymbol-nach-dem-hinzufügen-im-web--08122026)
+
 ## Lokale Neustartschleife behoben – 07.12.2026
 
 Der neu gestartete Container `93dc72aae3b4` mit Version 0.51 konnte SQLite im leeren lokalen Datenordner nicht anlegen. Unter Rootless-Podman fehlten dem App-Benutzer die Unix-Schreibrechte und SELinux blockierte den Bind-Mount zusätzlich. Der vorhandene Ordner erhielt eine gezielte Freigabe für den gemappten App-Benutzer und das private SELinux-Label des Containers. Die ignorierte lokale Compose-Datei setzt bei einer späteren Neuerstellung das Label mit `:Z`.
@@ -36,11 +118,11 @@ Geprüft: README-Inhalt vor und nach Entfernen des neuen Abschnitts identisch, b
 
 | Bereich | Verifizierter oder zuletzt dokumentierter Stand |
 | --- | --- |
-| Lokaler Quellstand | `main` mit Server/Web und Android 0.51 aus `files/VERSION`, Android-Code 13. Der lokale Stand umfasst die Registrierungsmodi, Korrekturen für Importhinweise und DLC-Bearbeitung sowie die Ergebnisse der Quellcodeprüfung vom 07.12.2026. Für den lokalen Versionscommit wurden alle 107 Backendtests mit temporären Datenbanken erneut erfolgreich ausgeführt. |
-| GitHub-Quellstand | Zuletzt bestätigter Push am 07.12.2026 bis `de7b2a0` mit den Compose-Änderungen. Version 0.51 bleibt lokal. `origin` ist per SSH konfiguriert. |
+| Lokaler Quellstand | Arbeitsbaum auf `main` mit Server/Web und Android **0.55** aus `files/VERSION`, Android-Code 14. Änderungen und Prüfungen vom 08. und 09.12.2026 stehen in den neueren Einträgen oben. |
+| GitHub-Quellstand | Version 0.51 am 07.12.2026 per SSH auf `origin/main` gepusht. `git ls-remote` bestätigte Commit `6e37c84`. Der Betreiber übernimmt den GitHub-Release-Eintrag. Der Status des Container-Builds wurde beim Push nicht geprüft. |
 | Direkte Android-APK | [GitHub-Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) seit 06.12.2026 veröffentlicht. Tag auf `6003b1e0138243a1fd34f674fd07b7b13bfd0417`. Der damals abgeglichene SHA-256 des Assets `games-collection-v0.50.apk` lautet `d1ba2a8d2b4257021a92f6322b5a594d384661292f406d9a0b2aeee1e9b40f4d`. |
 | Server-Image | GHCR `:latest` war für AMD64 und ARM64 auf Revision `6003b1e0138243a1fd34f674fd07b7b13bfd0417` veröffentlicht. Index-Digest `sha256:66b6216da2cd528a81e6d3aa4bbfb30035ed21cd28520a74dc2157c1cab0b3ff`. Ein numerischer GHCR-Tag `:0.50` wurde nicht gefunden. Der GitHub-Tag `v0.50` löst den nummerierten Workflow für `server-v*` nicht aus. |
-| Laufende Dienste | Lokaler Compose-Dienst aus dem Projektordner am 07.12.2026 als 0.51 auf Port 7000 verifiziert. Auf dem VPS waren beide persönlichen Importe laut Prüfung vom 06.12.2026 gesperrt. Registry-Abgleich und Bereitstellung auf einem laufenden Dienst sind getrennte Schritte. |
+| Laufende Dienste | Lokaler Compose-Dienst aus dem Projektordner am 08.12.2026 als 0.51 auf Port 7000 mit `keep-id` und `:Z` verifiziert. Auf dem VPS waren beide persönlichen Importe laut Prüfung vom 06.12.2026 gesperrt. Registry-Abgleich und Bereitstellung auf einem laufenden Dienst sind getrennte Schritte. |
 | Google Play | Zuletzt bestätigt ist der interne Test 0.7 / Code 4. Details und offene Store-Schritte in [Google Play](android/PLAY_STORE.md). |
 
 Offen bleiben die Entscheidung zur Registrierung, die VPS-Konfiguration und persönliche Testimporte sowie die Geräteprüfung in beiden Android-Designs. Die datierten Abschnitte darunter dokumentieren den jeweiligen Arbeits- und Prüfstand. Für diesen Abgleich wurden GitHub-Release, Tag und Branch, GHCR-Manifest und Plattform-Revisionen, der lokale APK-Hash, Quell- und Konfigurationsdateien sowie geänderte Dokumentationslinks und der Diff geprüft. Die funktionalen Prüfergebnisse darunter stammen aus den jeweiligen Sitzungen.

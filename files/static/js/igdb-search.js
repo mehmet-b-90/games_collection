@@ -76,6 +76,7 @@ export function initializeIgdbSearch() {
     const typeInput = document.getElementById('gameTypeSearch');
     const results = document.getElementById('searchResults');
     document.getElementById('gameModal').addEventListener('hide.bs.modal', () => hideResults(results));
+    document.getElementById('gameModal').addEventListener('game:change', () => hideResults(results));
     const scheduleSearch = () => {
         hideResults(results);
         const sequence = requestSequence;

@@ -6,10 +6,11 @@ Die Funktion wurde im November 2026 mit Server/Web und Android 0.9 eingeführt. 
 
 - Web: **Freunde** direkt in der Desktop- und Mobilnavigation. Dezente Linien trennen Freunde, erhaltene und gesendete Anfragen.
 - Android: **Profil → Freunde und Anfragen**, native Compose-Oberfläche in beiden App-Designs.
+- Android prüft eingehende Anfragen beim Öffnen, beim Zurückkehren und alle 30 Sekunden im Vordergrund. Systemmeldungen verwenden den Kanal „Freundschaftsanfragen“. Bei erteilter Berechtigung führt ein Tipp auf die Meldung direkt zu den Anfragen des angemeldeten Kontos.
 - Anfrage über den genauen Benutzernamen eines registrierten Kontos auf demselben Server. Die bestehende Normalisierung ignoriert Groß-/Kleinschreibung und äußere Leerzeichen. Kein Benutzerverzeichnis und keine unvollständige Namenssuche.
 - Getrennte Listen für Freunde, erhaltene und gesendete Anfragen. Nur der Empfänger kann annehmen; beide Seiten können eine Anfrage entfernen. Gegenseitige Anfragen werden nicht automatisch angenommen.
 - Nach Annahme sehen beide die gesamte auf dem Server gespeicherte Sammlung des anderen: Titel/Cover, Jahr, Altersfreigabe, Exemplare mit Besitzplattform, Format und Ausgabe, persönliche Bewertung, Status, Entwickler, Publisher, Engine und verfügbare Plattformen. Letztere bleiben von Besitzplattformen getrennt. Titelsuche und zusätzliche Spieldaten sind vorhanden; keine Bearbeitungs-/Löschaktionen für fremde Spiele.
-- „Freundschaft beenden“ benötigt in der Oberfläche eine Bestätigung und entzieht die gegenseitige Freigabe für weitere Abrufe. Bereits angezeigte Daten oder Screenshots können nicht zurückgerufen werden; keine Echtzeit-Benachrichtigung oder Hintergrundaktualisierung.
+- „Freundschaft beenden“ benötigt in der Oberfläche eine Bestätigung und entzieht die gegenseitige Freigabe für weitere Abrufe. Bereits angezeigte Daten oder Screenshots können nicht zurückgerufen werden.
 - Freunde benötigen Verbindung zum aktualisierten Server. Keine Änderungen an Offline-Warteschlange oder IGDB. Fremde Sammlungen bleiben im Arbeitsspeicher und werden beim Schließen des Bereichs, beim Konto-/Serverwechsel und vor erneutem Abruf verworfen. API-Antworten sind `no-store`, der Service Worker cached keine API-Daten.
 
 ## Schema und API

@@ -19,6 +19,10 @@ def create_app():
     def set_request_limits():
         if request.endpoint in {'games.add_game', 'games.manage_game'} and request.method in {'POST', 'PUT'}:
             request.max_content_length = MAX_GAME_REQUEST_KIB * 1024
+        if request.endpoint == 'admin.imprint' and request.method == 'PUT':
+            request.max_content_length = 16 * 1024
+        if request.endpoint == 'admin.privacy' and request.method == 'PUT':
+            request.max_content_length = 384 * 1024
         if request.endpoint in {'steam.apply_import', 'playstation.apply_import'}:
             request.max_content_length = 256 * 1024
         if request.endpoint in {'playstation.preview', 'playstation.update_trophies'}:
@@ -48,10 +52,10 @@ def create_app():
     @application.after_request
     def response_headers(response):
         response.headers['X-Request-ID'] = request_id()
-        if request.blueprint == 'steam' or request.endpoint == 'auth.register':
+        if request.blueprint == 'steam' or request.endpoint in {'auth.register', 'auth.privacy', 'auth.imprint'}:
             response.headers['Referrer-Policy'] = 'no-referrer'
         if request.path.startswith('/api/') or response.status_code >= 400 or request.blueprint == 'steam' or request.endpoint in {
-            'main.index', 'main.admin_panel', 'auth.login', 'auth.register',
+            'main.index', 'main.admin_panel', 'auth.login', 'auth.register', 'auth.privacy', 'auth.imprint',
         }:
             response.headers['Cache-Control'] = 'no-store'
         return response

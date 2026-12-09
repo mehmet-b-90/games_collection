@@ -637,3 +637,31 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
     content:""; display:inline-block; width:.7em; height:.95em; margin-right:.4em;
     background:currentColor; clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);
 }
+
+/* Collection browsing shares the game editor and follows its current filter order. */
+#gameModal .game-browse-arrow {
+    position: fixed; top: 50%; z-index: 2; transform: translateY(-50%);
+    display: grid; place-items: center; width: 52px; height: 52px;
+    border: 1px solid var(--border); border-radius: 50%;
+    background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow);
+    font: 36px/1 system-ui, sans-serif;
+}
+#gameModal .game-browse-arrow[hidden] { display: none; }
+#gameModal .game-browse-arrow:disabled { opacity: .35; }
+#gameModal .game-browse-previous { left: max(14px, calc(50% - 572px)); }
+#gameModal .game-browse-next { right: max(14px, calc(50% - 572px)); }
+#gameModal .game-browse-arrow:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+#gameModal .game-browse-preview {
+    position: absolute; inset: 0; width: 100%; max-height: 100%;
+    pointer-events: none; user-select: none;
+}
+#gameModal.game-browsing { overflow-x: hidden; }
+#gameModal.game-browsing .modal-content { will-change: transform; }
+@media (min-width: 992px) {
+    #gameModal .game-editor-dialog { --bs-modal-width: min(1000px, calc(100% - 160px)); }
+}
+@media (max-width: 991.98px) {
+    #gameModal { overflow-x: hidden; }
+    #gameModal .modal-content { touch-action: pan-y; }
+    #gameModal .game-browse-arrow { display: none; }
+}

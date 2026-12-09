@@ -1,18 +1,56 @@
+from hashlib import sha256
 from time import time
 from uuid import uuid4
 
-from flask import Blueprint, flash, get_flashed_messages, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, get_flashed_messages, redirect, render_template, request, session, url_for
 from flask_login import login_required, login_user, logout_user
+from markupsafe import Markup
+from mistune import create_markdown
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 from ..extensions import db
 from ..database import log_exception, request_id
-from ..models import RegistrationRequest, User
+from ..imprint import imprint_enabled
+from ..models import Imprint, RegistrationRequest, User
+from ..privacy import get_privacy_policy, privacy_enabled
 from ..registration import (MAX_PENDING_REQUESTS, REGISTRATION_MODES, REQUESTS_PER_WINDOW, REQUEST_WINDOW,
                             find_valid_invite, get_policy, mail_settings, notify_registration_request)
 from ..validation import normalize_username
 
 auth_bp = Blueprint('auth', __name__)
+
+render_privacy_markdown = create_markdown(escape=True)
+
+
+@auth_bp.context_processor
+def auth_page_options():
+    return {
+        'privacy_enabled': request.endpoint == 'auth.login' and privacy_enabled(),
+        'imprint_enabled': request.endpoint in {'auth.login', 'auth.register'} and imprint_enabled(),
+    }
+
+
+@auth_bp.get('/datenschutz')
+def privacy():
+    policy = get_privacy_policy()
+    if policy is None or not policy.enabled:
+        abort(404)
+    return render_template('privacy.html', policy_html=Markup(render_privacy_markdown(policy.markdown)))
+
+
+@auth_bp.get('/impressum')
+def imprint():
+    notice = db.session.scalar(db.select(Imprint).where(Imprint.id == 1, Imprint.enabled.is_(True)))
+    if notice is None:
+        abort(404)
+    return render_template('imprint.html', notice=notice)
+
+
+def privacy_version(policy):
+    if policy is not None and policy.enabled:
+        return sha256(policy.markdown.encode('utf-8')).hexdigest()
+    return None
+
 
 @auth_bp.route('/register', methods=['GET', 'POST'])
 def register():
@@ -22,8 +60,16 @@ def register():
     username = request.form.get('username', '').strip()
     invitation = request.form.get('invitation', '').strip()
 
+    accepted_privacy = request.form.get('privacy_accepted') == 'yes'
+    submitted_privacy = request.form.get('privacy_version')
+
     def page(error=None, status=200, notice=None):
+        privacy_policy = get_privacy_policy()
+        version = privacy_version(privacy_policy)
+        policy_html = Markup(render_privacy_markdown(privacy_policy.markdown)) if version and not notice else None
         return render_template('auth.html', action='register', error=error, notice=notice,
+                               privacy_enabled=version is not None, privacy_version=version, policy_html=policy_html,
+                               privacy_accepted=accepted_privacy and submitted_privacy == version,
                                paths=paths, registration_path=path, username=username[:150],
                                invitation=invitation if path == 'invite' and len(invitation) == 43 else ''), status
 
@@ -54,7 +100,7 @@ def register():
     password_hash = generate_password_hash(password)
     pending_id = None
     try:
-        # Recheck the mode and consume invitations under the same SQLite write lock
+        # Recheck the mode and privacy policy and consume invitations under the same SQLite write lock
         # as account creation. Hashing and SMTP run outside this transaction.
         db.session.connection().exec_driver_sql('BEGIN IMMEDIATE')
         policy = get_policy()
@@ -63,6 +109,13 @@ def register():
             db.session.rollback()
             path = paths[-1]
             return page('Der Registrierungsweg wurde geändert. Verwende die angezeigte Option.', 403)
+        version = privacy_version(get_privacy_policy())
+        if version and not accepted_privacy:
+            db.session.rollback()
+            return page('Bitte bestätige die Datenschutzerklärung, um dich zu registrieren.', 400)
+        if version and submitted_privacy != version:
+            db.session.rollback()
+            return page('Die Datenschutzerklärung ist neu oder wurde geändert. Bitte lies und bestätige die aktuelle Fassung.', 409)
         if registration_name_taken(username_key):
             db.session.rollback()
             return page('Benutzername existiert bereits oder wurde angefragt.')

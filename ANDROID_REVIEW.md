@@ -1,6 +1,24 @@
 # Android-Prüfprotokoll
 
+## Android 0.55 – 09.12.2026
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` erfolgreich. 54 JVM-Tests bestanden und Release-Lint meldet keine Befunde. Die lokale APK `android/app/build/outputs/apk/release/Games-Collection-0.55-release.apk` meldet 0.55 / Code 14. Der Info-Text ist im APK-Code vorhanden. Die v2-Signatur wurde verifiziert. Die Sichtprüfung auf einem Gerät steht aus.
+
+## Impressum unter Info – 09.12.2026
+
+Unter Einstellungen → Info erscheint „Impressum“ direkt nach der Datenschutzerklärung, wenn `/api/session` die Veröffentlichung meldet. Der Eintrag öffnet die Seite `/impressum` der verbundenen Instanz im Systembrowser. Android-Release-JVM-Tests (54) und Release-Lint erfolgreich. Der Aufruf auf einem Gerät steht aus.
+
+## Datenschutzerklärung unter Info – 09.12.2026
+
+Profil → Einstellungen → Info bietet „Datenschutzerklärung“, wenn die verbundene Instanz die Erklärung veröffentlicht hat. Die App übernimmt den Zustand aus `/api/session` und aktualisiert ihn unter anderem beim Öffnen der Einstellungen. Der Button öffnet `/datenschutz` im Systembrowser. `testReleaseUnitTest lintRelease --offline --no-daemon` erfolgreich, 54 Tests bestanden, Release-Lint ohne Befunde. Der Browseraufruf auf einem Gerät steht aus.
+
+## Systemmeldungen für Freundschaftsanfragen – 09.12.2026
+
+Systemkanal „Freundschaftsanfragen“, Berechtigung im Freundesdialog, Anzahl im Profil und kontogebundener Einstieg über die Meldung. Die Abfrage läuft mit bestätigter Sitzung im Vordergrund. Ein verspäteter Abruf wird nach einem Kontowechsel oder einer inzwischen gestarteten Freundschaftsaktion verworfen. Netzwerkfehler verändern die zuletzt bestätigte Anzahl nicht. Die Entdoppelung verwendet die Kennung des Absenders. Eine zwischen zwei Abrufen zurückgezogene und erneut gesendete Anfrage desselben Absenders kann daher als bereits gemeldet gelten.
+
 Die Einträge sind datierte Prüfnachweise. Die GitHub-APK und ihr Abgleich mit dem lokalen Artefakt stehen im [Projektkontext](PROJECT_CONTEXT.md). Die Geräteprüfung in beiden Designs sowie persönliche Import- und Synchronisierungsprüfungen stehen aus.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` erfolgreich (64 Aufgaben, 18 ausgeführt). 54 JVM-Tests bestanden und Lint meldet null Befunde. Der erste Lauf meldete eine fehlende API-33-Prüfung beim Berechtigungsdialog. Der Aufruf ist jetzt explizit auf unterstützte Android-Versionen begrenzt. APK-Signatur v2 gültig, Version 0.51 und Code 13 per `aapt` geprüft. Lokale APK unter `android/app/build/outputs/apk/release/Games-Collection-0.51-release.apk`. Geräteprüfung für Berechtigung, Systemmeldung, Wiedereinstieg und Kontowechsel offen.
 
 ## Lokaler Versionsstand 0.51 – 07.12.2026
 

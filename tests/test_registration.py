@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import os
+import re
 import tempfile
 from threading import Barrier
 from time import time
@@ -40,12 +41,12 @@ class RegistrationTest(unittest.TestCase):
     def token(self, client):
         return client.get('/api/session').json['csrf_token']
 
-    def submit(self, client, username, path='open', invitation=None):
+    def submit(self, client, username, path='open', invitation=None, **fields):
         data = {'username': username, 'password': PASSWORD, 'password_confirm': PASSWORD,
                 'registration_path': path, 'csrf_token': self.token(client)}
         if invitation is not None:
             data['invitation'] = invitation
-        return client.post('/register', data=data)
+        return client.post('/register', data={**data, **fields})
 
     def action(self, method, suffix='', body=None, client=None):
         client = client or self.admin
@@ -64,6 +65,46 @@ class RegistrationTest(unittest.TestCase):
     def login_api(self, client, username):
         return client.post('/api/session', json={'username': username, 'password': PASSWORD},
                            headers={'X-CSRFToken': self.token(client)})
+
+    def test_published_privacy_policy_requires_current_confirmation_on_all_registration_paths(self):
+        def publish(markdown):
+            response = self.admin.put('/api/admin/privacy', json={'enabled': True, 'markdown': markdown},
+                                      headers={'X-CSRFToken': self.token(self.admin)})
+            self.assertEqual(response.status_code, 200)
+
+        def version(page):
+            return re.search(r'name="privacy_version" value="([a-f0-9]{64})"', page.text).group(1)
+
+        self.assertNotIn('authPrivacyAccepted', self.app.test_client().get('/register').text)
+        for path in ('open', 'invite', 'approval'):
+            with self.subTest(path=path):
+                self.set_mode(path)
+                publish('# Erste Fassung')
+                player = self.app.test_client()
+                invitation = urlsplit(self.invite()['path']).fragment if path == 'invite' else None
+                form_url = '/register?weg=einladung' if invitation else '/register'
+                page = player.get(form_url)
+                self.assertIn('<h1>Erste Fassung</h1>', page.text)
+                self.assertIn('name="privacy_accepted" value="yes" required', page.text)
+                self.assertNotIn('authPrivacyAccepted', player.get('/login').text)
+                old_version = version(page)
+                username = f'Person-{path}'
+                rejected = self.submit(player, username, path, invitation, privacy_version=old_version)
+                self.assertEqual(rejected.status_code, 400)
+                self.assertIn('Bitte bestätige die Datenschutzerklärung', rejected.text)
+
+                publish('# Aktuelle Fassung')
+                stale = self.submit(player, username, path, invitation,
+                                    privacy_accepted='yes', privacy_version=old_version)
+                self.assertEqual(stale.status_code, 409)
+                self.assertIn('<h1>Aktuelle Fassung</h1>', stale.text)
+                self.assertNotIn('required checked', stale.text)
+
+                with patch('files.routes.auth.notify_registration_request'):
+                    accepted = self.submit(player, username, path, invitation,
+                                           privacy_accepted='yes', privacy_version=version(stale))
+                self.assertEqual(accepted.status_code, 303 if path == 'approval' else 302)
+                self.assertEqual(accepted.location, '/register' if path == 'approval' else '/')
 
     def test_invite_is_private_one_time_and_cannot_create_an_admin(self):
         self.set_mode('invite')

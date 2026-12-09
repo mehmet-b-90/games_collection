@@ -11,6 +11,8 @@ from ..game_defaults import get_defaults
 from ..models import Game, SteamAccount
 from ..playstation import enabled as playstation_enabled, secure_connection
 from ..database import log_exception
+from ..imprint import IMPRINT_FIELDS
+from ..privacy import MAX_PRIVACY_MARKDOWN
 from ..registration import DEFAULT_INVITE_DAYS, MAX_INVITE_DAYS
 
 main_bp = Blueprint('main', __name__)
@@ -73,4 +75,6 @@ def admin_panel():
     if not current_user.is_admin:
         return render_template('error.html', message='Für die Serververwaltung benötigst du ein Admin-Konto.',
                                offer_admin_login=True), 403
-    return render_template('admin.html', default_invite_days=DEFAULT_INVITE_DAYS, max_invite_days=MAX_INVITE_DAYS)
+    return render_template('admin.html', default_invite_days=DEFAULT_INVITE_DAYS,
+                           max_invite_days=MAX_INVITE_DAYS, max_privacy_markdown=MAX_PRIVACY_MARKDOWN,
+                           imprint_fields=IMPRINT_FIELDS)

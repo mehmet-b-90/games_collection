@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% endblock %} – Games Collection</title>
+    <link rel="icon" href="{{ url_for('static', filename='icons/app-icon-32.png') }}">
+    <style>
+        :root { color-scheme: dark; }
+        body {
+            margin: 0;
+            background: #171820;
+            color: #f2f1f7;
+            font: 1rem/1.65 system-ui, sans-serif;
+        }
+        main { max-width: 46rem; margin: auto; padding: 2rem clamp(1rem, 5vw, 2.5rem); overflow-wrap: anywhere; }
+        h1, h2, h3 { line-height: 1.25; }
+        h2 { margin-top: 2rem; }
+        li + li { margin-top: .5rem; }
+        a { color: #c9c2ff; }
+        .postal-address { font-style: normal; white-space: pre-line; }
+    </style>
+</head>
+<body>
+    <main>
+        <a href="{{ url_for('auth.login') }}">Zur Anmeldung</a>
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

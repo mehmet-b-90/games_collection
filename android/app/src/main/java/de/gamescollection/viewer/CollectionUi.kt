@@ -76,7 +76,11 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val DarkColors = darkColorScheme(
@@ -96,8 +100,19 @@ private val EditorialColors = lightColorScheme(
     outline = Color(0xFF897F72)
 )
 
-@Composable fun CollectionApp(model: CollectionViewModel) {
+@Composable fun CollectionApp(model: CollectionViewModel, requestedFriendAccount: String?,
+    consumeFriendRequest: () -> Unit) {
     val state = model.state
+    val friendAccount = model.friendNotificationAccount
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(model, lifecycle, friendAccount, state.busy) {
+        if (friendAccount != null && !state.busy) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                model.checkFriendRequests()
+                delay(30_000)
+            }
+        }
+    }
     val wishlist = key(state.server, state.username, model.coverClient) {
         val scope = rememberCoroutineScope()
         remember { Wishlist(model.coverClient, scope) }
@@ -129,6 +144,16 @@ private val EditorialColors = lightColorScheme(
             LaunchedEffect(friendsOpen, state.server, state.username, state.busy) {
                 if (friendsOpen && state.username != null && !state.busy && !model.friends.loaded
                     && !model.friends.loading && model.friends.error == null) model.loadFriends()
+            }
+            LaunchedEffect(requestedFriendAccount, friendAccount, state.busy) {
+                if (requestedFriendAccount != null && friendAccount != null && !state.busy) {
+                    if (requestedFriendAccount == friendAccount) {
+                        tab = 2
+                        friendsOpen = true
+                        model.loadFriends()
+                    }
+                    consumeFriendRequest()
+                }
             }
             val filter = model.filter
             val sort = model.sort
@@ -200,9 +225,9 @@ private val EditorialColors = lightColorScheme(
                                 else DiscoveryScreen(wishlist, model.discovery, state, { model.loadDiscovery(force = true) }, model::addDiscovered)
                             }
                             1 -> StatisticsScreen(state.summary)
-                            else -> ProfileScreen(state, {
+                            else -> ProfileScreen(state, model.incomingFriendCount, {
                                 settingsOpen = true
-                                model.refreshImportAvailability()
+                                model.refreshServerSettings()
                             }, { friendsOpen = true }, model::logout, {
                                 model.clearError()
                                 avatarOpen = true
@@ -215,7 +240,7 @@ private val EditorialColors = lightColorScheme(
                 }
             }
 
-            if (friendsOpen && state.username != null) FullScreenDialog("Freunde", true, {
+            if (friendsOpen && state.username != null && !state.administrationOnly) FullScreenDialog("Freunde", true, {
                 if (model.friends.library != null) model.loadFriends()
                 else { friendsOpen = false; model.closeFriends() }
             }) {
@@ -589,7 +614,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     }
 }
 
-@Composable private fun ProfileScreen(state: ViewerState, settings: () -> Unit, friends: () -> Unit,
+@Composable private fun ProfileScreen(state: ViewerState, incomingFriends: Int, settings: () -> Unit, friends: () -> Unit,
     logout: () -> Unit, editAvatar: () -> Unit) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -603,7 +628,8 @@ private fun statusIcon(status: String): ImageVector = when (status) {
         Text("Server", style = MaterialTheme.typography.titleMedium)
         Text(state.server, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-            ProfileAction("Freunde und Anfragen", Icons.Default.Person, !state.busy, onClick = friends)
+            val friendsLabel = if (incomingFriends > 0) "Freunde und Anfragen ($incomingFriends)" else "Freunde und Anfragen"
+            ProfileAction(friendsLabel, Icons.Default.Person, !state.busy, onClick = friends)
             HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
             ProfileAction("Einstellungen", Icons.Default.Settings, true, onClick = settings)
             HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
@@ -721,7 +747,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             }
         }
     }
-    if (infoOpen) InfoDialog { infoOpen = false }
+    if (infoOpen) InfoDialog(state.server, state.privacyEnabled, state.imprintEnabled) { infoOpen = false }
 }
 
 @Composable private fun ImportSettingsCard(label: String, hint: String?, enabled: Boolean, open: () -> Unit) {
@@ -734,7 +760,9 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     }
 }
 
-@Composable private fun InfoDialog(close: () -> Unit) {
+@Composable private fun InfoDialog(
+    server: String, privacyEnabled: Boolean, imprintEnabled: Boolean, close: () -> Unit
+) {
     val context = LocalContext.current
     FullScreenDialog("Info", true, close) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -754,6 +782,14 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                     onClick = { openBrowser(context, "https://github.com/mehmet-b-90/games_collection") })
             }
             Metadata("Lizenz", "Für das Projekt ist keine Lizenz angegeben.")
+            if (privacyEnabled) OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                ProfileAction("Datenschutzerklärung", Icons.Default.Info, true,
+                    onClick = { openBrowser(context, server.trimEnd('/') + "/datenschutz") })
+            }
+            if (imprintEnabled) OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                ProfileAction("Impressum", Icons.Default.Info, true,
+                    onClick = { openBrowser(context, server.trimEnd('/') + "/impressum") })
+            }
             OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                 ProfileAction("IGDB\nSpieldaten und Standardcover", Icons.Default.Search, true,
                     onClick = { openBrowser(context, "https://www.igdb.com/") })

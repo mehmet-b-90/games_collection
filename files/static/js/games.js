@@ -4,6 +4,7 @@ import {apiFetch, responseJson} from './api.js';
 import {renderPlayStation} from './playstation.js';
 import {addonChanges, initializeAddons, setGameAddons} from './game-addons.js';
 import {prepareJpeg} from './image-upload.js';
+import {initializeGameNavigation} from './game-navigation.js';
 
 const set = (id, value = '') => { document.getElementById(id).value = value; };
 
@@ -15,6 +16,8 @@ let readingCover = false;
 let saving = false;
 let playtimeRequest;
 let storedPlaytime = null;
+let navigation;
+let originalDraft;
 
 const igdbDurations = [
     ['hastily', 'Hauptgeschichte'], ['normally', 'Mit Nebeninhalten'], ['completely', '100 % Abschluss']
@@ -106,6 +109,7 @@ export function setCoverUrl(url) {
 }
 
 function updateSaveButton() {
+    navigation?.update();
     document.getElementById('gameSaveBtn').disabled = readingCover || saving;
 }
 
@@ -143,6 +147,7 @@ function clearWishAction() {
 }
 
 export function resetForm() {
+    navigation?.select(null);
     clearWishAction();
     document.getElementById('gameSaveBtn').textContent = 'Zur Sammlung hinzufügen';
     document.getElementById('gameForm').reset();
@@ -160,8 +165,81 @@ export function resetForm() {
     document.getElementById('modalTitle').innerText = 'Neues Spiel hinzufügen';
 }
 
+function draftSnapshot() {
+    const fields = [...document.querySelectorAll('#gameForm input:not([type="file"]), #gameForm select')]
+        .filter(field => !field.closest('#copyEditor, #addonsList'))
+        .map(field => [field.id, field.value]);
+    return JSON.stringify([fields, getCopies(), addonChanges() ?? null, customCover ?? null]);
+}
+
+function canLeaveGame() {
+    if (hasCopyDraft()) {
+        alert('Bitte übernimm das bearbeitete Exemplar oder brich die Exemplarbearbeitung ab.');
+        return false;
+    }
+    return draftSnapshot() === originalDraft || confirm('Ungespeicherte Änderungen verwerfen und zum anderen Titel wechseln?');
+}
+
+function gamePreview(game) {
+    const clone = document.querySelector('#gameModal .modal-content').cloneNode(true);
+    const field = (id, value) => {
+        const node = clone.querySelector('#' + id);
+        if ('value' in node) node.value = value ?? '';
+        else node.textContent = value || '-';
+    };
+    for (const [id, value] of Object.entries({
+        titleInput: game.title, releaseYearSearch: game.release_date, gameTypeSearch: '',
+        statusSelect: game.status, ratingInput: game.rating,
+        releaseInput: game.release_date, devInput: game.developer, pubInput: game.publisher,
+        engineInput: game.game_engine, platformsInput: game.available_platforms, ageRatingInput: game.age_rating,
+        playtimeHours: game.playtime_minutes == null ? '' : Math.floor(game.playtime_minutes / 60),
+        playtimeMinutes: game.playtime_minutes == null ? '' : game.playtime_minutes % 60
+    })) field(id, value);
+    const cover = clone.querySelector('#coverPreview');
+    const url = game.custom_cover_url || game.cover_url;
+    if (url) cover.src = url;
+    else cover.removeAttribute('src');
+    cover.classList.toggle('d-none', !url);
+    clone.querySelector('#coverPlaceholder').classList.toggle('d-none', Boolean(url));
+    clone.querySelector('#resetCoverBtn').classList.toggle('d-none', !game.custom_cover_url);
+    clone.querySelector('#personalPlaytime').hidden = game.status !== 'Gespielt';
+    // Asynchronous panels are loaded for the destination after the card snaps into place.
+    for (const selector of ['#gameAddons', '#igdbPlaytime', '#searchResults', '#copyEditor', '#gameWishAction', '#playstationGame']) {
+        const node = clone.querySelector(selector);
+        if (node) node.hidden = true;
+    }
+    const copies = gameCopies(game);
+    clone.querySelector('#copiesCount').textContent = `${copies.length} ${copies.length === 1 ? 'Exemplar' : 'Exemplare'}`;
+    const list = clone.querySelector('#copiesList');
+    list.replaceChildren();
+    copies.forEach(copy => {
+        const row = document.createElement('div');
+        row.className = 'copy-row';
+        const description = document.createElement('div');
+        description.className = 'copy-description';
+        const title = document.createElement('strong');
+        title.textContent = copy.platform;
+        const subtitle = document.createElement('span');
+        subtitle.textContent = copy.format + ' · ' + (copy.edition || 'Ohne Ausgabenangabe');
+        description.append(title, subtitle);
+        row.append(description);
+        list.append(row);
+    });
+    for (const node of [clone, ...clone.querySelectorAll('*')]) {
+        node.removeAttribute('id');
+        node.removeAttribute('for');
+        for (const attribute of [...node.attributes]) {
+            if (attribute.name.startsWith('on') || attribute.name.startsWith('aria-labelledby')
+                || attribute.name.startsWith('data-bs-')) node.removeAttribute(attribute.name);
+        }
+    }
+    return clone;
+}
+
 function openGameDetails(game) {
     clearWishAction();
+    set('gameTypeSearch', '');
+    document.getElementById('gameModal').dispatchEvent(new Event('game:change'));
     document.getElementById('gameSaveBtn').textContent = 'Speichern';
     set('gameId', game.id); set('gameVersion', game.version); set('titleInput', game.title);
     set('releaseYearSearch', game.release_date || '');
@@ -183,6 +261,9 @@ function openGameDetails(game) {
     updateDekuDealsLink(game.title || '');
     document.getElementById('deleteBtn').classList.remove('d-none');
     document.getElementById('modalTitle').innerText = 'Spiel bearbeiten';
+    originalDraft = draftSnapshot();
+    navigation?.select(game.id);
+    document.querySelector('#gameModal .modal-body').scrollTop = 0;
     bootstrap.Modal.getOrCreateInstance(document.getElementById('gameModal')).show();
 }
 
@@ -232,12 +313,15 @@ export async function saveGame() {
 }
 
 export async function deleteGame() {
-    if (!confirm('Wirklich löschen?')) return;
+    if (saving || readingCover || !confirm('Wirklich löschen?')) return;
+    saving = true;
+    updateSaveButton();
     try {
         const response = await apiFetch(`/api/games/${document.getElementById('gameId').value}`, {method: 'DELETE'});
         await responseJson(response, 'Das Spiel konnte nicht gelöscht werden.');
         location.reload();
     } catch (error) { alert(error.message); }
+    finally { saving = false; updateSaveButton(); }
 }
 
 export function initializeGameModal() {
@@ -257,6 +341,10 @@ export function initializeGameModal() {
     mobileLayout.addEventListener('change', updateSectionOrder);
     initializeCopies();
     initializeAddons();
+    navigation = initializeGameNavigation({
+        open: openGameDetails, canLeave: canLeaveGame, canBrowse: () => !saving && !readingCover,
+        preview: gamePreview
+    });
     for (const button of document.querySelectorAll('button[data-bs-target="#gameModal"]')) {
         button.addEventListener('click', resetForm);
         button.disabled = false;

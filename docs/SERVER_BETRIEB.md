@@ -44,9 +44,19 @@ Im Log nach der gemeldeten ID suchen. Datenbankfehler liefern HTTP 503; Schreibk
 
 ### SQLite-Startfehler beim Bind-Mount
 
-Bricht Gunicorn beim Start mit `unable to open database file` ab, prüfe zuerst, welches Hostverzeichnis nach `/app/data` eingebunden ist und ob es die erwartete `database.db` enthält. Der App-Benutzer braucht Schreibzugriff auf die Datenbank und ihren Ordner, weil SQLite auch WAL- und SHM-Dateien anlegt. Bei Rootless-Podman zeigt `podman unshare ls -ldn ./data` die Eigentümer-IDs im Podman-Namensraum. Für einen neuen Datenordner kann eine lokale Compose-Konfiguration `userns_mode: "keep-id"` verwenden, wenn Host-Benutzer und App dieselbe UID und GID haben. Bei bestehenden Daten zuerst die Benutzerzuordnung zur vorhandenen Datei prüfen.
+Bricht Gunicorn beim Start mit `unable to open database file` ab, prüfe zuerst, welches Hostverzeichnis nach `/app/data` eingebunden ist und ob es die erwartete `database.db` enthält. Der App-Benutzer braucht Schreibzugriff auf die Datenbank und ihren Ordner, weil SQLite auch WAL- und SHM-Dateien anlegt. Bei Rootless-Podman zeigt `podman unshare ls -ldn ./data` die Eigentümer-IDs in der Standardzuordnung. Ein Hostordner kann dort UID 0 gehören, obwohl die App als UID 1000 läuft. Wenn Host-Benutzer und App dieselbe UID und GID haben und der Host-Benutzer den Datenordner besitzt, setze im App-Dienst der lokalen `compose.yaml` `userns_mode: "keep-id"`. Die Einstellung greift bei der Neuerstellung des Containers. Bei bestehenden Daten zuerst die Benutzerzuordnung und Schreibrechte der vorhandenen Datenbank prüfen.
 
 Bei aktivem SELinux zusätzlich `ls -ldZ ./data` prüfen. Für einen Datenordner, der ausschließlich zu diesem Container gehört, lässt `./data:/app/data:Z` Podman das private SELinux-Label beim Erstellen des Containers setzen. Die Unix-Schreibrechte müssen ebenfalls passen. Ob Gunicorn nach dem Start bereit ist, zeigt `/health`.
+
+## Datenschutz und Impressum
+
+Unter **Serververwaltung → Datenschutz & Impressum** kann der Admin die instanzbezogene Erklärung als Markdown eingeben oder eine UTF-8-Datei ins Textfeld laden. Der Schalter „Datenschutzerklärung veröffentlichen“ ist anfangs aus. „Speichern“ übernimmt Text und Schalter gemeinsam. Mit eingeschaltetem Schalter ist `/datenschutz` ohne Anmeldung erreichbar und wird unter Anmeldung und Registrierung sowie in Android unter Einstellungen → Info verlinkt. Beim Ausschalten bleibt der gespeicherte Text für die spätere Bearbeitung erhalten.
+
+Bei einer veröffentlichten Erklärung zeigt das Registrierungsformular den aktuellen Text zum Aufklappen. Neue Nutzer müssen die Kenntnisnahme bestätigen. Das gilt für offene Registrierung, Einladungen und Freigabeanfragen. Ändert sich der Text während der Eingabe, fordert der Server zur erneuten Bestätigung auf. Bei deaktivierter Erklärung entfällt die Abfrage. Android öffnet für die Registrierung dasselbe Formular im Browser.
+
+Die Erklärung wird in SQLite gespeichert und ist Teil der Serverbackups. Eine früher über `PRIVACY_POLICY_FILE` bereitgestellte Datei kann über den Reiter übernommen werden. Die [optionale Markdown-Vorlage](DATENSCHUTZ_VORLAGE.md) dient als Ausgangspunkt für Betreiber, die sie für ihre Instanz verwenden möchten.
+
+Im Abschnitt **Impressum** kann der Admin Vorname, Nachname, Adresse, E-Mail-Adresse und Telefonnummer verwalten. Zum Veröffentlichen sind beide Namensfelder, die Adresse und mindestens ein Kontaktweg erforderlich. Der Schalter wirkt nach „Impressum speichern“ und ist standardmäßig aus. Ausgeschaltete Entwürfe bleiben im Server-Backup enthalten. Ein veröffentlichtes Impressum ist unter `/impressum` ohne Anmeldung erreichbar. Web zeigt seinen Link rechts neben der Datenschutzerklärung und Android bietet den Button darunter unter Einstellungen → Info. Beide Veröffentlichungen sind unabhängig schaltbar.
 
 ## Registrierung und SMTP
 

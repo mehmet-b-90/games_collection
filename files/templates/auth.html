@@ -8,10 +8,16 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon-180.png') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .auth-card { width: 100%; max-width: 400px; }
+        @media (min-width: 992px) {
+            .auth-card--register { max-width: 500px; }
+        }
+    </style>
 </head>
 
-<body class="d-flex align-items-center justify-content-center min-vh-100 py-3">
-    <div class="card text-bg-dark border-secondary shadow mx-3" style="width: 100%; max-width: 400px;">
+<body class="d-flex flex-column align-items-center justify-content-center min-vh-100 px-3 py-3">
+    <div class="card text-bg-dark border-secondary shadow auth-card{% if action == 'register' %} auth-card--register{% endif %}">
         <div class="card-body p-4">
             <h4 class="card-title text-center mb-4"><img class="brand-mark d-inline-block align-middle me-2" src="{{ url_for('static', filename='icons/app-icon-192.png') }}" width="38" height="38" alt="">Games Collection</h4>
 
@@ -52,6 +58,23 @@
                         <label class="form-label" for="authPasswordConfirm">Passwort bestätigen</label>
                         <input type="password" class="form-control text-bg-dark" id="authPasswordConfirm" name="password_confirm" required autocomplete="new-password">
                     </div>
+                    {% if privacy_enabled %}
+                    <details class="border border-secondary rounded p-2 mb-3">
+                        <summary class="text-info">Datenschutzerklärung lesen</summary>
+                        <div class="mt-2 overflow-auto text-break small" style="max-height: 45vh;"
+                             tabindex="0" role="region" aria-label="Datenschutzerklärung">
+                            {{ policy_html }}
+                        </div>
+                    </details>
+                    <input type="hidden" name="privacy_version" value="{{ privacy_version }}">
+                    <div class="form-check text-start mb-3">
+                        <input class="form-check-input" id="authPrivacyAccepted" type="checkbox"
+                               name="privacy_accepted" value="yes" required{% if privacy_accepted %} checked{% endif %}>
+                        <label class="form-check-label small" for="authPrivacyAccepted">
+                            Ich habe die Datenschutzerklärung gelesen und zur Kenntnis genommen.
+                        </label>
+                    </div>
+                    {% endif %}
                     <button type="submit" class="btn btn-primary w-100 mb-3">{{ 'Registrierung anfragen' if registration_path == 'approval' else 'Registrieren' }}</button>
                     {% if paths | length > 1 %}
                     <p class="text-center small mb-2">
@@ -79,6 +102,16 @@
             {% endif %}
         </div>
     </div>
+    {% if privacy_enabled or imprint_enabled %}
+    <footer class="mt-3 d-flex flex-wrap justify-content-center gap-3 small">
+        {% if privacy_enabled %}
+        <a class="link-light link-offset-2" href="{{ url_for('auth.privacy') }}">Datenschutzerklärung</a>
+        {% endif %}
+        {% if imprint_enabled %}
+        <a class="link-light link-offset-2" href="{{ url_for('auth.imprint') }}">Impressum</a>
+        {% endif %}
+    </footer>
+    {% endif %}
     {% if action == 'register' and registration_path == 'invite' and not notice %}
     <script defer src="{{ url_for('static', filename='js/registration-invite.js') }}"></script>
     {% endif %}

@@ -15,6 +15,17 @@ const ownForm = byId('adminOwnForm');
 let selectedUser;
 let usersRequest = 0;
 let loadingOverview = false;
+let privacyLoaded = false;
+const privacyUrl = '/api/admin/privacy';
+const privacyForm = byId('adminPrivacyForm');
+const privacyFields = byId('adminPrivacyFields');
+const privacyMarkdown = byId('adminPrivacyMarkdown');
+const privacyEnabled = byId('adminPrivacyEnabled');
+let imprintLoaded = false;
+const imprintUrl = '/api/admin/imprint';
+const imprintForm = byId('adminImprintForm');
+const imprintFields = byId('adminImprintFields');
+const imprintEnabled = imprintForm.elements.namedItem('enabled');
 const registrationUrl = '/api/admin/registration';
 const registrationFields = byId('adminRegistrationFields');
 const registrationTime = new Intl.DateTimeFormat('de-DE', {dateStyle: 'medium', timeStyle: 'short'});
@@ -31,6 +42,105 @@ async function writeJson(url, method, data, fallback) {
         method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
     });
     return responseJson(response, fallback);
+}
+
+async function loadPrivacy() {
+    if (privacyLoaded || privacyFields.disabled) return;
+    privacyFields.disabled = true;
+    byId('adminPrivacyRetry').hidden = true;
+    feedback('adminPrivacyStatus', 'Datenschutzeinstellungen werden geladen …');
+    try {
+        const policy = await responseJson(await apiFetch(privacyUrl), 'Datenschutzeinstellungen konnten nicht geladen werden.');
+        privacyEnabled.checked = policy.enabled;
+        privacyMarkdown.value = policy.markdown;
+        byId('adminPrivacyLink').hidden = !policy.enabled;
+        privacyForm.hidden = false;
+        privacyLoaded = true;
+        feedback('adminPrivacyStatus', '');
+    } catch (error) {
+        feedback('adminPrivacyStatus', error.message, true);
+        byId('adminPrivacyRetry').hidden = false;
+    } finally { privacyFields.disabled = false; }
+}
+
+async function loadPrivacyFile(event) {
+    const input = event.currentTarget;
+    const file = input.files[0];
+    if (!file) return;
+    privacyFields.disabled = true;
+    try {
+        const limit = privacyMarkdown.maxLength;
+        if (file.size > limit * 4 + 3) throw new Error('Die Datei ist zu groß.');
+        const markdown = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
+        if (markdown.length > limit || markdown.includes(String.fromCharCode(0))) {
+            throw new Error(`Die Datei muss gültigen Text mit höchstens ${limit} Zeichen enthalten.`);
+        }
+        privacyMarkdown.value = markdown;
+        feedback('adminPrivacyStatus', 'Datei geladen. Speichere, um den Text zu übernehmen.');
+    } catch (error) {
+        feedback('adminPrivacyStatus', error instanceof TypeError ? 'Die Datei konnte nicht als UTF-8 gelesen werden.' : error.message, true);
+    } finally {
+        input.value = '';
+        privacyFields.disabled = false;
+    }
+}
+
+async function savePrivacy(event) {
+    event.preventDefault();
+    if (privacyFields.disabled) return;
+    privacyFields.disabled = true;
+    feedback('adminPrivacyStatus', 'Wird gespeichert …');
+    try {
+        const policy = await writeJson(privacyUrl, 'PUT', {
+            enabled: privacyEnabled.checked, markdown: privacyMarkdown.value
+        }, 'Die Datenschutzerklärung konnte nicht gespeichert werden.');
+        byId('adminPrivacyLink').hidden = !policy.enabled;
+        feedback('adminPrivacyStatus', policy.enabled ? 'Datenschutzerklärung veröffentlicht.' : 'Entwurf gespeichert. Die Erklärung ist ausgeblendet.');
+    } catch (error) {
+        feedback('adminPrivacyStatus', error.message, true);
+    } finally { privacyFields.disabled = false; }
+}
+
+function updateImprintRequiredFields() {
+    imprintFields.querySelectorAll('[data-imprint-required]').forEach(field => {
+        field.required = imprintEnabled.checked;
+    });
+}
+
+async function loadImprint() {
+    if (imprintLoaded || imprintFields.disabled) return;
+    imprintFields.disabled = true;
+    byId('adminImprintRetry').hidden = true;
+    feedback('adminImprintStatus', 'Impressum wird geladen …');
+    try {
+        const {enabled, ...contact} = await responseJson(await apiFetch(imprintUrl), 'Impressum konnte nicht geladen werden.');
+        for (const [name, value] of Object.entries(contact)) imprintForm.elements.namedItem(name).value = value;
+        imprintEnabled.checked = enabled;
+        updateImprintRequiredFields();
+        byId('adminImprintLink').hidden = !enabled;
+        imprintForm.hidden = false;
+        imprintLoaded = true;
+        feedback('adminImprintStatus', '');
+    } catch (error) {
+        feedback('adminImprintStatus', error.message, true);
+        byId('adminImprintRetry').hidden = false;
+    } finally { imprintFields.disabled = false; }
+}
+
+async function saveImprint(event) {
+    event.preventDefault();
+    if (imprintFields.disabled) return;
+    const data = Object.fromEntries(new FormData(imprintForm));
+    data.enabled = imprintEnabled.checked;
+    imprintFields.disabled = true;
+    feedback('adminImprintStatus', 'Wird gespeichert …');
+    try {
+        const {enabled} = await writeJson(imprintUrl, 'PUT', data, 'Impressum konnte nicht gespeichert werden.');
+        byId('adminImprintLink').hidden = !enabled;
+        feedback('adminImprintStatus', enabled ? 'Impressum veröffentlicht.' : 'Entwurf gespeichert. Das Impressum ist ausgeblendet.');
+    } catch (error) {
+        feedback('adminImprintStatus', error.message, true);
+    } finally { imprintFields.disabled = false; }
 }
 
 async function loadOverview() {
@@ -203,6 +313,10 @@ function showSection() {
     if (section === 'benutzer') loadUsers();
     if (section === 'registrierung') changeRegistration(null, '');
     else clearInviteResult();
+    if (section === 'datenschutz') {
+        loadPrivacy();
+        loadImprint();
+    }
 }
 
 function showDeleteForm(deleting) {
@@ -393,5 +507,11 @@ byId('adminRegistrationSmtpTest').addEventListener('click', () => {
 });
 byId('adminBackToEdit').addEventListener('click', () => showDeleteForm(false));
 byId('adminBackupBtn').addEventListener('click', exportDatabase);
+byId('adminPrivacyRetry').addEventListener('click', loadPrivacy);
+byId('adminPrivacyFile').addEventListener('change', loadPrivacyFile);
+privacyForm.addEventListener('submit', savePrivacy);
+byId('adminImprintRetry').addEventListener('click', loadImprint);
+imprintEnabled.addEventListener('change', updateImprintRequiredFields);
+imprintForm.addEventListener('submit', saveImprint);
 window.addEventListener('hashchange', showSection);
 showSection();
