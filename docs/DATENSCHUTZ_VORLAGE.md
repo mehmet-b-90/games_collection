@@ -1,14 +1,14 @@
 ## Datenschutzerklärung für Games Collection
 
-Stand 9. Dezember 2026
+Stand 10. Dezember 2026
 
-Diese Erklärung beschreibt den Umgang mit personenbezogenen Daten in der Android-App und der verbundenen Webanwendung von Games Collection.
+Games Collection ist für den privaten, selbst gehosteten Betrieb gedacht, etwa für die eigene Spielesammlung oder einen persönlich eingeladenen Freundeskreis. Die Android-App verbindet sich mit der Games-Collection-Instanz, die du in der App einstellst. Die Webanwendung verwendet die Instanz, deren Adresse du im Browser öffnest.
 
-### Verantwortlicher und Kontakt
+### Betreiber deiner Instanz
 
-Games Collection ist eine selbst gehostete Anwendung. Für die Verarbeitung personenbezogener Daten beim Betrieb einer Games-Collection-Instanz ist der jeweilige Instanzbetreiber verantwortlich. Das ist die Person oder Organisation, die den Dienst bereitstellt und über die Verarbeitung entscheidet. In der Android-App erkennst du die verwendete Instanz an der Serveradresse unter **Einstellungen**. Im Web ist es die Instanz, auf der du diese Seite aufgerufen hast.
+Die App sendet Kontodaten und Sammlungsänderungen für Anmeldung und Synchronisierung ausschließlich an die gewählte Instanz. Betreibst du sie selbst, verwaltest du die Daten in der SQLite-Datenbank deines Servers. Ansonsten verwaltet sie die Person oder Organisation, die den Server betreibt. Bei einer Instanz des App-Herausgebers nimmt dieser die Betreiberrolle wahr.
 
-Die Bereitstellung der Software durch den Entwickler begründet für sich allein keine Verantwortung für fremd betriebene Instanzen. Betreibt der Entwickler selbst eine Instanz, ist er für deren Betrieb in seiner Rolle als Betreiber verantwortlich. Bei Datenschutzfragen oder Anträgen auf Auskunft oder Löschung wende dich an den Betreiber deiner Instanz.
+Unter **Einstellungen** in der Android-App siehst du die eingestellte Serveradresse. Bei Fragen zu deinen auf dieser Instanz gespeicherten Daten wende dich an ihren Betreiber. Die Datenflüsse der Online-Funktionen sind im Abschnitt „IGDB und weitere externe Dienste“ beschrieben.
 
 ### Konto, Sammlung und Synchronisierung
 
@@ -32,11 +32,12 @@ Freundschaftsanfragen werden über den genauen Benutzernamen gestellt. Sobald di
 
 Wenn du Benachrichtigungen zulässt, kann Android dich über neu erkannte eingehende Freundschaftsanfragen und verfügbare Wunschlistenspiele informieren. Die App erzeugt diese Meldungen aus Daten, die sie von deinem Server abruft. Du kannst die Berechtigung in den Android-Einstellungen ändern.
 
-### Externe Dienste
+### IGDB und weitere externe Dienste
 
-- **IGDB und Twitch.** Die Android-Titelsuche sendet den Suchbegriff oder die IGDB-ID und gegebenenfalls das Erscheinungsjahr und den Titeltyp direkt an IGDB. Dabei erhält IGDB die IP-Adresse der Verbindung. Die App nutzt dafür einen vom Sammlungsserver bereitgestellten technischen Zugang, der lokal verschlüsselt gespeichert wird. Sammlungs-Sitzungscookies werden bei der direkten Suche nicht mitgesendet. Standardcover werden vom IGDB-Bildserver abgerufen. Für weitere Spieldaten kann auch der Sammlungsserver IGDB abfragen.
+- **IGDB und Twitch.** Wenn du in Android die Online-Titelsuche nutzt, sendet die App die Suchanfrage direkt per HTTPS an IGDB. Als Benutzereingaben enthält sie den Suchbegriff oder die IGDB-ID und gegebenenfalls das Erscheinungsjahr und den Titeltyp. IGDB erhält dabei die IP-Adresse deiner Verbindung. Die Anfrage verwendet einen technischen Zugang der gewählten Instanz. Der Server bezieht diesen über Twitch und die App speichert ihn lokal verschlüsselt. Standardcover werden vom IGDB-Bildserver geladen, wenn sie angezeigt werden. Für Spieldaten wie Spielzeiten oder Erweiterungen kann auch der Sammlungsserver IGDB abfragen.
 - **Steam.** Wenn du Steam freiwillig verknüpfst, öffnet sich die Steam-Anmeldung im Browser. Der Sammlungsserver erhält deine Steam-Kennung und ruft für die Importvorschau die verfügbaren Bibliotheksdaten und Spielzeiten ab. Du wählst aus, welche Spiele du übernimmst. Wenn du die Verknüpfung trennst, bleiben die übernommenen Sammlungseinträge erhalten.
 - **PlayStation Network.** Wenn du den optionalen Import nutzt, sendet die App den von dir eingegebenen Sony-Sitzungscode an deinen Sammlungsserver. Dieser verwendet ihn gegenüber Sony, um verfügbare Bibliotheksdaten, Spielzeiten und Trophäen abzurufen. Ein daraus erstellter Zugriffstoken kann serverseitig verschlüsselt gespeichert werden, damit du Trophäen erneut abgleichen kannst. Deine Auswahl bestimmt, welche Spiele in die Sammlung übernommen werden.
+- **Weboberfläche.** Beim Öffnen der Webanwendung kann dein Browser Bibliotheken und Stylesheets von jsDelivr laden. Dabei erhält der Dienst die IP-Adresse und die für den Abruf üblichen Verbindungsdaten.
 - **Externe Links.** Wenn du einen Link zu IGDB, Deku Deals oder einer anderen externen Website öffnest, verbindet sich dein Browser mit diesem Anbieter. Der Suchlink zu Deku Deals enthält den Spieltitel. Für die weitere Verarbeitung durch den jeweiligen Anbieter gilt dessen Datenschutzerklärung.
 - **Google Play.** Wenn du Games Collection über Google Play installierst oder aktualisierst, verarbeitet Google die für den Storebetrieb anfallenden Daten nach seiner eigenen Datenschutzerklärung. Die App bindet keine Werbe- oder Analyse-SDKs ein.
 
@@ -48,9 +49,11 @@ Bei einer HTTPS-Verbindung sind Daten auf dem Übertragungsweg zwischen App und 
 
 Der Instanzbetreiber informiert über seine Hosting- und E-Mail-Dienste, deren Verarbeitungsorte und gegebenenfalls über Übermittlungen außerhalb des Europäischen Wirtschaftsraums und die dafür maßgeblichen Garantien.
 
-### Zwecke und Rechtsgrundlagen
+### Privater Betrieb und Rechtsgrundlagen
 
-Konto, Anmeldung, Sammlung und Synchronisierung dienen der Bereitstellung des Dienstes. Das gilt auch für optionale Funktionen, die du anforderst, etwa Freundschaften, Bild-Uploads und Importe. Soweit diese Verarbeitung für die Erbringung des Dienstes erforderlich ist, beruht sie auf Art. 6 Abs. 1 Buchst. b DSGVO. Soweit technische Daten zur Sicherheit, Fehlerbehebung und Missbrauchsabwehr verarbeitet werden, kann dies auf dem berechtigten Interesse am sicheren Betrieb nach Art. 6 Abs. 1 Buchst. f DSGVO beruhen. Für die konkrete Instanz gelten die Rechtsgrundlagen, die der Betreiber für seine Verarbeitung angibt.
+Wenn eine Privatperson die Instanz ausschließlich für persönliche oder familiäre Zwecke betreibt, kann für ihre Verarbeitung die Haushaltsausnahme gelten. Bei einer Instanz für Freunde kommt es auf den tatsächlichen Nutzerkreis und den Zweck des Betriebs an. Ein Einladungslink begrenzt den Zugang. [Art. 2 Abs. 2 Buchst. c DSGVO und Erwägungsgrund 18](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX%3A32016R0679)
+
+Soweit die DSGVO für die Verarbeitung des Betreibers gilt, richtet sich die Rechtsgrundlage nach dem jeweiligen Zweck. Besteht ein wirksamer Nutzungsvertrag, kommt für die zur Erfüllung erforderliche Verarbeitung für Konto, Anmeldung und Synchronisierung Art. 6 Abs. 1 Buchst. b DSGVO in Betracht. Für erforderliche Maßnahmen zum sicheren Betrieb und zur Missbrauchsabwehr kann nach einer Interessenabwägung Art. 6 Abs. 1 Buchst. f DSGVO in Betracht kommen. Die Betreiberangaben der konkreten Instanz benennen die tatsächlich verwendeten Rechtsgrundlagen. [Art. 6 DSGVO](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX%3A32016R0679)
 
 ### Speicherdauer und Löschung
 

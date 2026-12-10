@@ -1,8 +1,24 @@
 # Games Collection – Projektkontext
 
+## Google-Play-Beschreibungen dokumentiert – 10.12.2026
+
+Die kurze Beschreibung beginnt mit „Client“ und wurde laut Betreiber in Play Console übernommen. Die vollständige Vorlage nennt die erforderliche Games-Collection-Instanz am Anfang und verweist auf Server-Software und Installationsanleitung bei GitHub. Googles Metadatenrichtlinie und die Zeichenlimits beider Felder wurden geprüft. Der Betreiber hat am 10.12.2026 bestätigt, dass er die vollständige Fassung einschließlich GitHub-Link in Play Console übernommen hat. Die öffentliche Darstellung und Googles Prüfung wurden noch nicht verifiziert. [Store-Texte](android/PLAY_STORE.md#store-texte)
+
+## VPS-Testinstanz für die Play-Prüfung beschlossen
+
+Der Betreiber richtet auf seinem VPS eine separate Games-Collection-Testinstanz als Prüfzugang für Android 0.55 ein. Der vorhandene Android-Build kann die Instanz über seine frei konfigurierbare Serveradresse verwenden. Bereitstellung und Erreichbarkeit sind noch nicht bestätigt. [Play-Prüfzugang](android/PLAY_STORE.md#prüfzugang-über-eine-separate-vps-instanz)
+
+## Play-Datensicherheit bei Selfhosting eingeordnet – 10.12.2026
+
+Die Verarbeitung auf einer frei gewählten Instanz von den Datenflüssen der Android-App abgegrenzt. Googles veröffentlichte Definition der Datenerhebung, die aufgeführten Ausnahmen, der Store-Eintrag von Paperless Mobile und der Android-Suchpfad zu IGDB wurden geprüft. Für 0.55 bleibt „Ja“ die aus den dokumentierten Datenflüssen abgeleitete Formularantwort. Googles Einstufung für unabhängig betriebene Instanzen wurde nicht individuell bestätigt. [Play-Dokumentation](android/PLAY_STORE.md#abgrenzung-für-selbst-gehostete-instanzen--10122026)
+
+## Datenschutzvorlage auf privaten Selfhosting-Betrieb ausgerichtet – 10.12.2026
+
+Die [Markdown-Vorlage](docs/DATENSCHUTZ_VORLAGE.md) übernimmt die Abgrenzung aus dem Chat „Commit, Push und Verwaltung“. Anmeldung und Synchronisierung laufen über die gewählte Instanz. Die Android-Titelsuche nutzt eine direkte IGDB-Verbindung mit Suchbegriff oder ID und gegebenenfalls Jahr und Typ. Freiwillige Importe, Bildabrufe und die externen Web-Ressourcen bleiben gesondert beschrieben. Die Haushaltsausnahme wird auf den tatsächlichen rein persönlichen oder familiären Betrieb bezogen. Für Instanzen außerhalb dieser Ausnahme bleiben konkrete Angaben des Betreibers erforderlich. Abgeglichen mit Android-Suchclient, Webvorlagen und DSGVO. Die Änderung betrifft die Vorlage im Repository. Eine bereits veröffentlichte Betreiberfassung wird separat in der Serververwaltung aktualisiert.
+
 ## Quellcodeübergabe 0.55 – 10.12.2026
 
-Der Stand für `main` umfasst Server/Web und Android 0.55 (Android-Code 14), die seit 0.51 umgesetzten Änderungen und die Hilfeseite zur Kontolöschung. Vor der Übergabe bestanden 110 Backendtests mit temporären Datenbanken und `git diff --check`. Die Android-Buildprüfung vom 09.12.2026 steht im [Android-Prüfprotokoll](ANDROID_REVIEW.md). Der Auftrag umfasst den Quellcode samt Dokumentation. Veröffentlichungsstand der APK und von Google Play siehe die separaten Einträge.
+Der auf GitHub gepushte Stand `e94e1c1` auf `main` umfasst Server/Web und Android 0.55 (Android-Code 14), die seit 0.51 umgesetzten Änderungen und die Hilfeseite zur Kontolöschung. Vor der Übergabe bestanden 110 Backendtests mit temporären Datenbanken und `git diff --check`. Die Android-Buildprüfung vom 09.12.2026 steht im [Android-Prüfprotokoll](ANDROID_REVIEW.md). GitHub-Branch und öffentliche Löschanleitung wurden per HTTPS abgeglichen. Der Auftrag umfasst den Quellcode samt Dokumentation. Veröffentlichungsstand der APK und von Google Play siehe die separaten Einträge.
 
 ## Breitere Web-Registrierung auf dem Desktop – 10.12.2026
 
@@ -10,7 +26,7 @@ Die Registrierungsbox ist ab dem Desktop-Breakpoint von 992 px 500 statt 400 px 
 
 ## Öffentliche Anleitung zur Kontolöschung vorbereitet – 10.12.2026
 
-Die [Hilfeseite zur Kontolöschung](docs/KONTO_LOESCHEN.md) erklärt die Selbstlöschung im Browser, den Weg über den Instanzbetreiber bei fehlendem Zugang und den Umfang der Löschung. Menütexte und Bestätigung mit Android- und Webquellcode abgeglichen. Die Seite ist für die spätere Veröffentlichung auf GitHub und als Webressource in Play Console vorgesehen. Veröffentlichung und Prüfung der öffentlichen URL stehen aus.
+Die [Hilfeseite zur Kontolöschung](docs/KONTO_LOESCHEN.md) erklärt die Selbstlöschung im Browser, den Weg über den Instanzbetreiber bei fehlendem Zugang und den Umfang der Löschung. Menütexte und Bestätigung mit Android- und Webquellcode abgeglichen. Die [GitHub-Seite](https://github.com/mehmet-b-90/games_collection/blob/main/docs/KONTO_LOESCHEN.md) lieferte ohne Anmeldung HTTP 200 und den vorgesehenen Inhalt. Die Angabe der URL in Play Console übernimmt der Betreiber.
 
 ## Play-Datensicherheit für Android 0.55 – 09.12.2026
 
@@ -119,7 +135,7 @@ Geprüft: README-Inhalt vor und nach Entfernen des neuen Abschnitts identisch, b
 | Bereich | Verifizierter oder zuletzt dokumentierter Stand |
 | --- | --- |
 | Lokaler Quellstand | Arbeitsbaum auf `main` mit Server/Web und Android **0.55** aus `files/VERSION`, Android-Code 14. Änderungen und Prüfungen vom 08. und 09.12.2026 stehen in den neueren Einträgen oben. |
-| GitHub-Quellstand | Version 0.51 am 07.12.2026 per SSH auf `origin/main` gepusht. `git ls-remote` bestätigte Commit `6e37c84`. Der Betreiber übernimmt den GitHub-Release-Eintrag. Der Status des Container-Builds wurde beim Push nicht geprüft. |
+| GitHub-Quellstand | Version 0.55 am 10.12.2026 per SSH auf `origin/main` gepusht. GitHubs öffentliche API bestätigte Commit `e94e1c1`. Der Status des Container-Builds wurde beim Push nicht geprüft. |
 | Direkte Android-APK | [GitHub-Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) seit 06.12.2026 veröffentlicht. Tag auf `6003b1e0138243a1fd34f674fd07b7b13bfd0417`. Der damals abgeglichene SHA-256 des Assets `games-collection-v0.50.apk` lautet `d1ba2a8d2b4257021a92f6322b5a594d384661292f406d9a0b2aeee1e9b40f4d`. |
 | Server-Image | GHCR `:latest` war für AMD64 und ARM64 auf Revision `6003b1e0138243a1fd34f674fd07b7b13bfd0417` veröffentlicht. Index-Digest `sha256:66b6216da2cd528a81e6d3aa4bbfb30035ed21cd28520a74dc2157c1cab0b3ff`. Ein numerischer GHCR-Tag `:0.50` wurde nicht gefunden. Der GitHub-Tag `v0.50` löst den nummerierten Workflow für `server-v*` nicht aus. |
 | Laufende Dienste | Lokaler Compose-Dienst aus dem Projektordner am 08.12.2026 als 0.51 auf Port 7000 mit `keep-id` und `:Z` verifiziert. Auf dem VPS waren beide persönlichen Importe laut Prüfung vom 06.12.2026 gesperrt. Registry-Abgleich und Bereitstellung auf einem laufenden Dienst sind getrennte Schritte. |

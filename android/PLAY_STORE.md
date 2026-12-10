@@ -39,7 +39,17 @@ Der Play-Build 0.55 kann nach ausdrücklicher Freigabe Benutzerdaten über HTTP 
 
 Die Android-Registrierung und Kontoverwaltung öffnen den Browser. Reguläre Konten können dort unter Einstellungen → Konto gelöscht werden. Für das Play-Formular ist zusätzlich ein öffentlicher und gut auffindbarer Link mit einem konkreten Löschweg erforderlich. Eine für das Formular geeignete öffentliche URL wurde bei dieser Quellprüfung nicht bestätigt. Keine Werte in Play Console gespeichert oder eingereicht. [Datensicherheit](https://support.google.com/googleplay/android-developer/answer/10787469?hl=de) · [Kontolöschung](https://support.google.com/googleplay/android-developer/answer/13327111?hl=de)
 
-Am 10.12.2026 wurde die [Hilfeseite zur Kontolöschung](../docs/KONTO_LOESCHEN.md) für die spätere Veröffentlichung vorbereitet. Nach dem GitHub-Push die gerenderte Datei auf `main` ohne Anmeldung auf Erreichbarkeit prüfen. Für die eigene Testinstanz bei Bedarf einen bestätigten öffentlichen Löschkontakt ergänzen.
+Die [Hilfeseite zur Kontolöschung](../docs/KONTO_LOESCHEN.md) ist seit 10.12.2026 auf GitHub öffentlich erreichbar. Der Abruf der gerenderten Datei auf `main` ohne Anmeldung ergab HTTP 200. Die Angabe der URL in Play Console übernimmt der Betreiber.
+
+### Abgrenzung für selbst gehostete Instanzen – 10.12.2026
+
+Games Collection überträgt Kontodaten und Sammlung an den ausgewählten Server. Bei einer unabhängig betriebenen Instanz erhält der App-Herausgeber diese Daten durch die App-Verteilung nicht. Auf seiner eigenen Instanz verarbeitet er sie in der Rolle des Betreibers. Daneben sendet Android Suchbegriffe direkt an IGDB. Googles allgemeine Definition bezieht sich auf Übertragungen vom Gerät. Die geprüfte Hilfe benennt keine ausdrückliche Ausnahme für frei konfigurierbare Selfhosting-Server. Wie Google diesen Fall bewertet, wurde nicht individuell bestätigt. Für 0.55 bleibt „Ja“ die aus der allgemeinen Definition abgeleitete Formularantwort. App-Daten auf unabhängig betriebenen Instanzen dürfen dabei nicht als zentrale Sammlung des Herausgebers dargestellt werden.
+
+Paperless Mobile benötigt laut öffentlichem Store-Eintrag eine Paperless-Instanz und deklariert dort keine Datenerhebung und keine Weitergabe. Das ist die vom Entwickler bereitgestellte Angabe. Eine allgemeine Ausnahme für Selfhosting lässt sich daraus nicht ableiten. [Paperless Mobile bei Google Play](https://play.google.com/store/apps/details?id=de.astubenbord.paperless_mobile) · [Googles Definitionen und Ausnahmen](https://support.google.com/googleplay/android-developer/answer/10787469?hl=de)
+
+## Prüfzugang über eine separate VPS-Instanz
+
+Der Betreiber richtet für die App-Prüfung von 0.55 eine separate Games-Collection-Instanz auf seinem VPS ein. Vorgesehen sind eine von außen erreichbare HTTPS-Adresse, ein eigenes Datenverzeichnis mit Beispieldaten und ein wiederverwendbares reguläres Demokonto. Die App verbindet sich über ihre frei konfigurierbare Serveradresse mit der Testinstanz. Die Bereitstellung und der Anmeldetest von außerhalb des privaten Netzes stehen aus. Die Zugangsdaten gehören ausschließlich in die Play Console unter **Anmeldedaten**. [Vorgaben für den Prüfzugang](https://support.google.com/googleplay/android-developer/answer/15748846?hl=de)
 
 ## Signierung und Vertriebswege
 
@@ -127,24 +137,43 @@ Google weist darauf hin, dass der Link bei einer erstmaligen Testveröffentlichu
 
 Der interne Test ist nicht über die normale öffentliche Store-Suche auffindbar. Drei Konten in der Liste sind keine Bestätigung dreier Installationen. Inzwischen hat der Betreiber den erfolgreichen Download der Testversion über Google Play bestätigt. Die anfängliche Nichtverfügbarkeit ist damit behoben; eine vollständige Geräte-/Funktionsprüfung ist dadurch nicht belegt. Es wurde keine automatische Überwachung oder Erinnerung eingerichtet.
 
-## Store-Texte – noch nicht als übernommen bestätigt
+## Store-Texte
 
 **App-Name:** Games Collection
 
-**Kurzbeschreibung:** Verwalte deine Spielesammlung mit deinem eigenen Games-Collection-Server.
+**Kurzbeschreibung** (56 von 80 Zeichen, laut Betreiber in Play Console übernommen)
 
-**Vollständige Beschreibung:**
+> Client für den selbst hostbaren Dienst Games Collection.
 
-Games Collection bringt deine persönliche Videospielesammlung auf dein Android-Gerät. Verbinde die App mit deinem selbst gehosteten Games-Collection-Server und melde dich mit deinem bestehenden Konto an.
+**Vollständige Beschreibung** (laut Betreiber am 10.12.2026 samt GitHub-Link in Play Console übernommen)
 
-• Durchsuche und filtere deine Sammlung nach Plattform, Status, Format und weiteren Merkmalen.
-• Ergänze Spiele über die IGDB-Suche oder lege sie manuell an.
-• Verwalte Besitzplattformen, Spielstatus und Bewertungen.
-• Entdecke Statistiken zu deiner Sammlung.
-• Nutze deine zuvor geladene Sammlung auch offline. Änderungen werden lokal vorgemerkt und bei der nächsten Synchronisierung übertragen.
-• Wähle zwischen Cinematic Dark und Editorial Shelf sowie ein bis drei Postern pro Reihe.
+```text
+Games Collection ist der Android-Client für den gleichnamigen, selbst hostbaren Dienst zur Verwaltung deiner Videospielesammlung. Die App benötigt eine erreichbare Games-Collection-Instanz und ein Benutzerkonto auf dieser Instanz.
 
-Voraussetzungen: Android 8.0 oder neuer, ein erreichbarer kompatibler Games-Collection-Server und ein dort eingerichtetes Benutzerkonto. Die App enthält keinen gehosteten Sammlungsserver. Die IGDB-Suche benötigt Internet und einen gültigen, vom eigenen Server bereitgestellten IGDB-Zugang. Kontoerstellung und Kontoverwaltung erfolgen in der Webanwendung.
+Den Server für den Selbstbetrieb findest du zusammen mit der Installationsanleitung auf GitHub.
+https://github.com/mehmet-b-90/games_collection
+
+Gib beim Start der App die Adresse deiner Instanz ein und melde dich mit deinem Konto an.
+
+Deine Sammlung auf dem Smartphone
+
+• Füge Spiele über die IGDB-Suche oder manuell hinzu.
+• Erfasse digitale und physische Exemplare mit Plattform und optionaler Ausgabe.
+• Halte Spielstatus, Bewertung und Spielzeit fest. Ergänze eigene Cover und markiere, welche DLCs und Erweiterungen du besitzt.
+• Durchsuche, filtere und sortiere deine Spiele und sieh dir die Statistiken zu deiner Sammlung an.
+
+Spiele entdecken und Sammlungen teilen
+
+• Entdecke beliebte Titel und merke Spiele auf deiner Wunschliste vor.
+• Erhalte bei aktivierten Benachrichtigungen Hinweise, wenn für vorgemerkte Spiele ein passender Veröffentlichungstermin vorliegt und erreicht ist.
+• Sieh dir die Sammlungen bestätigter Freunde auf derselben Instanz an.
+
+Auch offline verfügbar
+
+Deine bereits geladene Sammlung bleibt unterwegs verfügbar. Die App speichert Änderungen auf dem Gerät und synchronisiert sie, sobald sie deine Instanz wieder erreicht. Wähle zwischen Cinematic Dark und Editorial Shelf und passe die Covergröße an.
+```
+
+Am 10.12.2026 geprüft. Die veröffentlichten Metadatenregeln enthalten kein allgemeines URL-Verbot für die vollständige Beschreibung. Die GitHub-Adresse führt zur benötigten Server-Software und ihrer Installationsanleitung. Die Freigabe und Darstellung des konkreten Store-Eintrags stehen zur Prüfung aus. [Metadatenrichtlinie](https://support.google.com/googleplay/android-developer/answer/9898842?hl=de) · [Leitfaden für Store-Einträge](https://support.google.com/googleplay/android-developer/answer/13393723?hl=de)
 
 ## Offene Schritte bis zur öffentlichen Veröffentlichung
 
