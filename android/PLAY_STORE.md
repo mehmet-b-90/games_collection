@@ -18,7 +18,7 @@ Stand: **20.10.2026**. Der interne Test ist aktiv. Eine öffentliche Produktions
 | Tester | E-Mail-Liste „Tester“ ausgewählt, drei eingetragene Konten; das belegt keine drei tatsächlichen Testteilnahmen |
 | Store-Anzeige | Temporärer Name `de.gamescollection.viewer (unreviewed)`; vor der ersten Prüfung möglich |
 | Installation | Betreiber bestätigt erfolgreichen Download der Testversion über Google Play; das anfängliche „Nicht gefunden“ ist behoben. Funktionsprüfung noch offen |
-| Nächster Schritt | Store-Icon und Screenshots ergänzen sowie Funktionen auf dem Gerät prüfen |
+| Nächster Schritt | Store-Icon ergänzen und Funktionen auf dem Gerät prüfen |
 
 Der Eintrag dokumentiert den ersten internen Test vom Oktober 2026. Die aktuelle direkte APK steht im oben verlinkten GitHub-Release.
 
@@ -175,13 +175,34 @@ Deine bereits geladene Sammlung bleibt unterwegs verfügbar. Die App speichert �
 
 Am 10.12.2026 geprüft. Die veröffentlichten Metadatenregeln enthalten kein allgemeines URL-Verbot für die vollständige Beschreibung. Die GitHub-Adresse führt zur benötigten Server-Software und ihrer Installationsanleitung. Die Freigabe und Darstellung des konkreten Store-Eintrags stehen zur Prüfung aus. [Metadatenrichtlinie](https://support.google.com/googleplay/android-developer/answer/9898842?hl=de) · [Leitfaden für Store-Einträge](https://support.google.com/googleplay/android-developer/answer/13393723?hl=de)
 
+## Vorstellungsgrafik – 10.12.2026
+
+[PNG für Play Console](../design/brand/play-store-feature-graphic.png). ImageGen gestaltete drei fiktive Spielcover in Violett und Blau mit dem Schriftzug „Games Collection“ und dem Untertitel „Client für deine Spielesammlung“. Die Gestaltung greift die Farbwelt und das Covermotiv des App-Icons für die breitere Store-Fläche auf.
+
+Den exportierten 24-Bit-PNG mit 1024 × 500 Pixeln, ohne Alphakanal und mit 720.711 Byte technisch geprüft und visuell kontrolliert. Der Betreiber hat den Upload in Play Console am 10.12.2026 mit KI-Label bestätigt. [Vorgaben für Vorschau-Assets](https://support.google.com/googleplay/android-developer/answer/9866151?hl=de)
+
+## Smartphone-Screenshots – 10.12.2026
+
+Vier Android-Aufnahmen des Betreibers wurden proportional und vollständig in einen einheitlichen Geräterahmen mit violett-blauem Hintergrund und Abstand zu den Bildrändern gesetzt. Die Profilaufnahme zeigt den Demo-Benutzernamen. Die Serveradresse ist im Store-Asset verpixelt. Sie ist für den separaten Prüfzugang vorgesehen.
+
+1. [Sammlung](../design/brand/play-store-screenshots/play-store-screenshot-01-sammlung.png)
+2. [Entdecken](../design/brand/play-store-screenshots/play-store-screenshot-02-entdecken.png)
+3. [Filter](../design/brand/play-store-screenshots/play-store-screenshot-03-filter.png)
+4. [Profil](../design/brand/play-store-screenshots/play-store-screenshot-04-profil.png)
+
+Alle vier Dateien visuell kontrolliert und als RGB-PNG ohne Transparenz geprüft. Das Hochformat beträgt 1.080 × 1.920 Pixel (9:16). Jede Datei liegt unter 8 MB. Der Betreiber hat den Upload aller vier Dateien in Play Console am 10.12.2026 ohne KI-Label bestätigt. [Vorgaben für Smartphone-Screenshots](https://support.google.com/googleplay/android-developer/answer/9866151?hl=de)
+
+## KI-Kennzeichnung der Store-Assets – 10.12.2026
+
+Google sieht eine Selbsterklärung je Bild oder Video vor. Ob ein KI-Label erforderlich ist, richtet sich nach den anwendbaren Vorschriften. Die Play-Console-Hilfe nennt keine Prozentgrenze und keine ausdrückliche Ausnahme für teilweise KI-generierte Bilder. Bei einem kennzeichnungspflichtigen Bestandteil bezieht sich das Label auf das Asset als Ganzes. Für die mit ImageGen erstellte Vorstellungsgrafik ist das KI-Label empfohlen. Die vier Smartphone-Assets wurden aus echten App-Aufnahmen mit technisch gezeichnetem Rahmen und Hintergrund zusammengesetzt. Auch die Verpixelung erfolgte mit klassischer Bildbearbeitung. Diese Bearbeitungen begründen kein KI-Label. Laut Betreiber ist das KI-Label für die Vorstellungsgrafik gesetzt und bei den vier Smartphone-Screenshots frei geblieben. Die öffentliche Darstellung und Googles Prüfung wurden noch nicht verifiziert. [Google Play zur Selbsterklärung](https://support.google.com/googleplay/android-developer/answer/17262077?hl=de)
+
 ## Offene Schritte bis zur öffentlichen Veröffentlichung
 
 1. Download des internen Tests ist laut Betreiber erfolgreich. Beide Designs, Anmeldung, Serverwechsel, Offline-Warteschlange, Konflikte und Synchronisierung auf echten Geräten prüfen.
 2. Länder, Zielgruppe und Store-Kategorie festlegen. App ist auf Wunsch des Betreibers kostenlos; der Wechsel zu kostenpflichtig ist nach kostenloser Veröffentlichung nicht mehr möglich.
 3. Die Datenschutzerklärung der zuständigen Instanz unter **Serververwaltung → Datenschutz & Impressum** erstellen und veröffentlichen. Die öffentliche URL in der Play Console hinterlegen. Android zeigt den Button unter Einstellungen → Info, wenn der Server die Veröffentlichung meldet.
 4. Datensicherheitsformular wahrheitsgemäß ausfüllen; Kontolöschungsanforderungen und Weblink prüfen. Kontoverwaltung über den Browser ist bereits vorhanden; keine pauschale Behauptung „keine Datenerhebung“ übernehmen.
-5. Support-Kontakt, Store-Symbol, Feature-Grafik und geeignete Screenshots vorbereiten. Vorhandene Projekt-Screenshots nicht ungeprüft als Store-Assets übernehmen; private Daten entfernen und Store-Anforderungen prüfen.
+5. Support-Kontakt und Store-Symbol vorbereiten.
 6. Für Googles Prüfung einen erreichbaren Demo-Server, separates Testkonto und vollständige englische Zugangsanleitung bereitstellen. Keine Hauptkonto-Zugangsdaten oder Secrets in Markdown/Git ablegen.
 7. Geschlossenen Test einrichten, mindestens zwölf tatsächliche Tester gewinnen und mindestens 14 Tage fortlaufende Teilnahme sicherstellen. Noch keine zwölf Tester bestätigt. Interner Test zählt dafür nicht. Beim Wechsel vom internen zum geschlossenen Test müssen Teilnehmer den internen Test zuerst verlassen und dem geschlossenen beitreten; dessen eigenen Link verwenden.
 8. Nach erfülltem geschlossenen Test Produktionszugang beantragen und Googles Entscheidung abwarten. Anschließend Produktionsrelease separat vorbereiten. Kontoverifizierung allein ersetzt diese Schritte nicht.

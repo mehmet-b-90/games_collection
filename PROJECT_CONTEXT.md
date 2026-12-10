@@ -1,5 +1,17 @@
 # Games Collection – Projektkontext
 
+## KI-Kennzeichnung für Play-Store-Assets geprüft – 10.12.2026
+
+Googles Hilfe sieht die Selbsterklärung je Asset vor und nennt keine Ausnahme für teilweise KI-generierte Bilder. Für die mit ImageGen erstellte Vorstellungsgrafik ist das KI-Label empfohlen. Rahmen, Hintergrund und Verpixelung der echten App-Aufnahmen wurden ohne generative KI erstellt. Der Betreiber bestätigte am 10.12.2026 den Upload der Vorstellungsgrafik mit KI-Label und der vier Smartphone-Screenshots ohne KI-Label. Die öffentliche Darstellung und Googles Prüfung wurden noch nicht verifiziert. [Einordnung](android/PLAY_STORE.md#ki-kennzeichnung-der-store-assets--10122026)
+
+## Google-Play-Smartphone-Screenshots erstellt – 10.12.2026
+
+Sammlung, Entdecken, Filter und Profil aus Betreiberaufnahmen jeweils vollständig in einen Smartphone-Rahmen mit Außenabstand gesetzt. Vier RGB-PNGs mit 1.080 × 1.920 Pixeln geprüft, unter 8 MB je Datei und visuell kontrolliert. Die Serveradresse im Profil ist für den separaten Prüfzugang vorgesehen und im Store-Asset verpixelt. Der Upload ohne KI-Label wurde vom Betreiber bestätigt. [Dateien und Prüfstand](android/PLAY_STORE.md#smartphone-screenshots--10122026)
+
+## Google-Play-Vorstellungsgrafik erstellt – 10.12.2026
+
+PNG mit drei fiktiven Spielcovern in der Cinematic-Dark-Farbwelt erstellt. Ausgabe mit 1024 × 500 Pixeln, 24 Bit ohne Alphakanal und 720.711 Byte geprüft und visuell kontrolliert. Der Upload mit KI-Label wurde vom Betreiber bestätigt. [Datei und Prüfstand](android/PLAY_STORE.md#vorstellungsgrafik--10122026)
+
 ## Google-Play-Beschreibungen dokumentiert – 10.12.2026
 
 Die kurze Beschreibung beginnt mit „Client“ und wurde laut Betreiber in Play Console übernommen. Die vollständige Vorlage nennt die erforderliche Games-Collection-Instanz am Anfang und verweist auf Server-Software und Installationsanleitung bei GitHub. Googles Metadatenrichtlinie und die Zeichenlimits beider Felder wurden geprüft. Der Betreiber hat am 10.12.2026 bestätigt, dass er die vollständige Fassung einschließlich GitHub-Link in Play Console übernommen hat. Die öffentliche Darstellung und Googles Prüfung wurden noch nicht verifiziert. [Store-Texte](android/PLAY_STORE.md#store-texte)
