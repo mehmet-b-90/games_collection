@@ -4,6 +4,14 @@
 
 Googles Hilfe sieht die Selbsterklärung je Asset vor und nennt keine Ausnahme für teilweise KI-generierte Bilder. Für die mit ImageGen erstellte Vorstellungsgrafik ist das KI-Label empfohlen. Rahmen, Hintergrund und Verpixelung der echten App-Aufnahmen wurden ohne generative KI erstellt. Der Betreiber bestätigte am 10.12.2026 den Upload der Vorstellungsgrafik mit KI-Label und der vier Smartphone-Screenshots ohne KI-Label. Die öffentliche Darstellung und Googles Prüfung wurden noch nicht verifiziert. [Einordnung](android/PLAY_STORE.md#ki-kennzeichnung-der-store-assets--10122026)
 
+## Fehlende Cover beim PlayStation-Import – behoben am 11.12.2026
+
+Der Kaufimport speichert das PlayStation-Bild als Standardcover, wenn kein IGDB-Cover verfügbar ist. Bisher wurde das Bild aus der Kaufbibliothek verworfen. Ein bestätigter erneuter Import kann fehlende Standardcover bei bereits erfassten Titeln ergänzen. Die Web-Vorschau markiert diese Fälle mit „Cover ergänzen“. Gespeicherte Standardcover und eigene Cover bleiben erhalten. Die Korrektur nutzt das vorhandene Coverfeld und erfordert keine SQLite-Migration.
+
+Alle 90 Backendtests bestanden. Chromium prüfte Neuimport und Ergänzung in Cinematic Dark und Editorial Shelf bei 390 und 1.366 px mit temporärer SQLite-Datenbank. Die Bibliotheksantwort war simuliert, das PlayStation-Testbild wurde über Sonys Bildserver geladen. Die Prüfung mit der persönlichen Sammlung und die Bereitstellung stehen aus. [Serverprüfung](SERVER_REVIEW.md).
+
+Der Merge in den neueren Stand von `main` wurde mit 112 Backendtests und einer Wiederholung der Browserprüfung bestätigt. Die Web-Vorschau verwendet Cache v49.
+
 ## Google-Play-Smartphone-Screenshots erstellt – 10.12.2026
 
 Sammlung, Entdecken, Filter und Profil aus Betreiberaufnahmen jeweils vollständig in einen Smartphone-Rahmen mit Außenabstand gesetzt. Vier RGB-PNGs mit 1.080 × 1.920 Pixeln geprüft, unter 8 MB je Datei und visuell kontrolliert. Die Serveradresse im Profil ist für den separaten Prüfzugang vorgesehen und im Store-Asset verpixelt. Der Upload ohne KI-Label wurde vom Betreiber bestätigt. [Dateien und Prüfstand](android/PLAY_STORE.md#smartphone-screenshots--10122026)

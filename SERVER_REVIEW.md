@@ -6,6 +6,14 @@ Die Einträge sind datierte Prüfnachweise. Der [Projektkontext](PROJECT_CONTEXT
 
 Firefox maß bei geöffneter Datenschutzerklärung 358 px bei 390 px Ansichtsbreite, 400 px bei 991 px und 500 px ab 992 px. Die Anmeldebox maß bei 390 und 1366 px Ansichtsbreite weiterhin 358 beziehungsweise 400 px. Alle geprüften Ansichten passten horizontal in das Browserfenster. Der Desktop-Screenshot bei 1366 px wurde visuell geprüft. Alle zehn Registrierungstests bestanden.
 
+## PlayStation-Bibliothekscover – 11.12.2026
+
+Der Import übernimmt HTTPS-Bildadressen von zugelassenen Sony-Bildservern aus dem Bibliotheksfeld `image.url`. Bei der Neuanlage hat IGDB den Vorrang. Beim erneuten bestätigten Import werden fehlende Standardcover über denselben Spiel- und Exemplarabgleich ergänzt. Die normale Spielbearbeitung akzeptiert die gespeicherten Sony-Adressen. Der Web-Cache steht für die Vorschauanzeige auf v49. [Datenmodell der PSN-Kaufbibliothek](https://psn-api.achievements.app/api-docs/data-models/purchased-game).
+
+90 Backendtests bestanden, darunter Bildquellen, Nachtragen am vorhandenen Titel sowie Erhalt eigener Cover, vorhandener Exemplare und der persönlichen Spielzeit. Chromium prüfte den Ablauf in beiden Designs bei 390 und 1.366 px. Das öffentliche Sony-Testbild wurde erfolgreich geladen, der Import verwendete isolierte Bibliotheksdaten.
+
+Für den Merge nach `main` bestanden alle 112 Backendtests. Chromium bestätigte Vorschau und Bildanzeige in beiden Designs bei 390 und 1.366 px erneut. Beide JavaScript-Syntaxprüfungen und `git diff --check` bestanden.
+
 ## Server/Web 0.55 – 09.12.2026
 
 110 Backendtests mit temporären Datenbanken bestanden. Das lokale Podman-Image `localhost/games-collection:0.55-version-check` wurde gebaut. Darin lieferten der Flask-Healthcheck HTTP 200 und die gerenderten Ansichten `/` und `/admin` jeweils „Web-Version 0.55“. Der isolierte Test verwendete eine temporäre Datenbank.

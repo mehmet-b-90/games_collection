@@ -198,6 +198,12 @@ def _entries(groups, account, history, trophies):
         add_platforms = sorted(set(platforms) - owned_digital)
         count = len(existing.copies) if existing else 0
         title = existing.title if existing else purchases[0]['title']
+        metadata = group['metadata']
+        cover = None
+        if not existing or not existing.cover_url:
+            if not existing or existing.igdb_id == metadata.get('igdb_id'):
+                cover = metadata.get('cover_url')
+            cover = cover or next((item['cover_url'] for item in purchases if item.get('cover_url')), None)
         entries.append({
             'title': title, 'platforms': platforms or sorted({PLATFORMS[p] for p in group['names'] if p in snapshots}),
             'add_platforms': add_platforms, 'can_import': not group['ambiguous'] and count + len(add_platforms) <= MAX_COPIES,
@@ -209,8 +215,9 @@ def _entries(groups, account, history, trophies):
             'previous_minutes': existing.playtime_minutes if existing else None, 'played': played,
             'snapshots': [snapshots[key] for key in sorted(snapshots)], 'sources': list(sources.values()),
             'refresh_trophies': fresh_trophies,
-            'igdb_match': bool(existing.igdb_id if existing else group['metadata'].get('igdb_id')),
-            'metadata': group['metadata'] if existing is None else {},
+            'cover_url': cover,
+            'igdb_match': bool(existing.igdb_id if existing else metadata.get('igdb_id')),
+            'metadata': metadata if existing is None else {},
         })
     entries.sort(key=lambda entry: (entry['title'].casefold(), entry['platforms']))
     for index, entry in enumerate(entries, start=1):
@@ -240,7 +247,8 @@ def prepare_preview(user_id, npsso):
     public = ('id', 'title', 'platforms', 'add_platforms', 'can_import', 'reason', 'minutes', 'previous_minutes',
               'refresh_trophies', 'igdb_match')
     return {'preview_id': preview.token, 'account_name': name, 'warnings': warnings, 'skipped': skipped,
-            'games': [{**{key: entry[key] for key in public}, 'existing': entry['game_id'] is not None} for entry in entries]}
+            'games': [{**{key: entry[key] for key in public}, 'existing': entry['game_id'] is not None,
+                       'add_cover': bool(entry['cover_url']) and entry['game_id'] is not None} for entry in entries]}
 
 
 def _conflict_time(entry):
@@ -304,6 +312,8 @@ def apply_preview(user_id, token, selected, replace):
                 raise PlayStationError(CONFLICT, 409)
             game = Game(user_id=user_id, title=entry['title'], **entry['metadata'], status='Nicht gespielt')
             db.session.add(game)
+        if not game.cover_url and entry.get('cover_url'):
+            game.cover_url = entry['cover_url']
         copies = [copy.to_dict() for copy in game.copies]
         if entry['add_platforms']:
             set_copies(game, copies + [{'platform': platform, 'format': 'Digital', 'edition': ''}

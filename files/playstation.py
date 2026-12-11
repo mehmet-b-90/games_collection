@@ -12,6 +12,7 @@ from .config import MAX_PLAYTIME_MINUTES
 from .igdb import get_igdb_credentials, log_upstream_failure
 from .import_support import clean_label, igdb_metadata
 from .popscore import IGDB_GAME_FIELDS
+from .validation import COVER_URL_MAX_LENGTH, PLAYSTATION_COVER_HOSTS, validate_https_url, validate_text
 
 AUTH_URL = 'https://ca.account.sony.com/api/authz/v3/oauth'
 APP_REDIRECT = 'com.scee.psxandroid.scecompcall://redirect'
@@ -32,6 +33,16 @@ TITLE_ID = re.compile(r'(?:CUSA|PPSA)[0-9]{5}(?:_[0-9]{2})?')
 TROPHY_ID = re.compile(r'NPWR[0-9]{5,8}_[0-9]{2}')
 DURATION = re.compile(r'P(?:(\d{1,7})D)?(?:T(?:(\d{1,8})H)?(?:(\d{1,8})M)?(?:(\d{1,8})(?:\.\d{1,9})?S)?)?')
 BEARER = re.compile(r'[A-Za-z0-9._~+/-]{1,8192}={0,2}')
+
+
+def _library_cover(image):
+    if not isinstance(image, dict):
+        return None
+    try:
+        url = validate_text(image.get('url'), 'cover_url', COVER_URL_MAX_LENGTH)
+        return validate_https_url(url, 'cover_url', PLAYSTATION_COVER_HOSTS)
+    except ValueError:
+        return None
 
 
 class PlayStationError(Exception):
@@ -195,8 +206,10 @@ class PlayStationClient:
                     excluded.add(key)
                     continue
                 concept = str(item.get('conceptId', ''))
+                cover = _library_cover(item.get('image')) or library.get(key, {}).get('cover_url')
                 library[key] = {'platform': platform, 'title_id': identifier, 'title': title,
-                                'concept': concept if re.fullmatch(r'[0-9]{1,20}', concept) else None}
+                                'concept': concept if re.fullmatch(r'[0-9]{1,20}', concept) else None,
+                                'cover_url': cover}
             if len(games) < PAGE_SIZE:
                 return list(library.values()), len(excluded - library.keys())
 

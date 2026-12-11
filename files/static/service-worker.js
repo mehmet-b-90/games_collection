@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'games-collection-';
-const CACHE_NAME = `${CACHE_PREFIX}v47`;
+const CACHE_NAME = `${CACHE_PREFIX}v49`;
 const STATIC_ASSETS = [
     '/static/offline.html',
     '/static/style.css',
