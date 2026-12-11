@@ -1,5 +1,11 @@
 # Games Collection – Projektkontext
 
+## Fehlende Cover beim PlayStation-Import – behoben am 11.12.2026
+
+Der Kaufimport speichert das PlayStation-Bild als Standardcover, wenn kein IGDB-Cover verfügbar ist. Bisher wurde das Bild aus der Kaufbibliothek verworfen. Ein bestätigter erneuter Import kann fehlende Standardcover bei bereits erfassten Titeln ergänzen. Die Web-Vorschau markiert diese Fälle mit „Cover ergänzen“. Gespeicherte Standardcover und eigene Cover bleiben erhalten. Die Korrektur nutzt das vorhandene Coverfeld und erfordert keine SQLite-Migration.
+
+Alle 90 Backendtests bestanden. Chromium prüfte Neuimport und Ergänzung in Cinematic Dark und Editorial Shelf bei 390 und 1.366 px mit temporärer SQLite-Datenbank. Die Bibliotheksantwort war simuliert, das PlayStation-Testbild wurde über Sonys Bildserver geladen. Die Prüfung mit der persönlichen Sammlung und die Bereitstellung stehen aus. [Serverprüfung](SERVER_REVIEW.md).
+
 ## Abgrenzung des PlayStation-Abschnitts im Web – umgesetzt am 05.12.2026
 
 Nach Freigabe des Mockups markiert der Spieleditor den PlayStation-Abschnitt oberhalb und unterhalb mit je einer feinen Trennlinie. Ein Pokalsymbol in der Akzentfarbe des jeweiligen Designs steht links neben „PlayStation“. Bei Spielen ohne sichtbare PlayStation-Daten erscheinen Abschnitt und Trennlinien gemeinsam nicht. Der PWA-Cache steht auf v35.

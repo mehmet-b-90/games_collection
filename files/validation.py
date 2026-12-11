@@ -3,9 +3,12 @@ from .config import MAX_PLAYTIME_MINUTES, PLATFORMS
 from .covers import decode_cover
 
 MAX_COPIES = 100
+COVER_URL_MAX_LENGTH = 500
+PLAYSTATION_COVER_HOSTS = {'image.api.playstation.com', 'gs2-sec.ww.prod.dl.playstation.net'}
+COVER_HOSTS = {'images.igdb.com'} | PLAYSTATION_COVER_HOSTS
 
 GAME_TEXT_FIELDS = {
-    'title': 200, 'cover_url': 500, 'release_date': 50, 'developer': 1000,
+    'title': 200, 'cover_url': COVER_URL_MAX_LENGTH, 'release_date': 50, 'developer': 1000,
     'publisher': 1000, 'game_engine': 1000, 'available_platforms': 2000,
     'igdb_url': 500, 'age_rating': 50,
 }
@@ -100,7 +103,7 @@ def validate_game_payload(data, creating=False):
     if 'custom_cover' in data:
         cleaned['custom_cover'] = decode_cover(data['custom_cover'])
     if 'cover_url' in cleaned:
-        cleaned['cover_url'] = validate_https_url(cleaned['cover_url'], 'cover_url', {'images.igdb.com'})
+        cleaned['cover_url'] = validate_https_url(cleaned['cover_url'], 'cover_url', COVER_HOSTS)
     if 'igdb_url' in cleaned:
         cleaned['igdb_url'] = validate_https_url(cleaned['igdb_url'], 'igdb_url', {'igdb.com', 'www.igdb.com'})
     if 'format' in data:

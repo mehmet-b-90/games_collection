@@ -1,5 +1,11 @@
 # Serverprüfung vom 19.10.2026
 
+## PlayStation-Bibliothekscover – 11.12.2026
+
+Der Import übernimmt HTTPS-Bildadressen von zugelassenen Sony-Bildservern aus dem Bibliotheksfeld `image.url`. Bei der Neuanlage hat IGDB den Vorrang. Beim erneuten bestätigten Import werden fehlende Standardcover über denselben Spiel- und Exemplarabgleich ergänzt. Die normale Spielbearbeitung akzeptiert die gespeicherten Sony-Adressen. Der Web-Cache steht für die Vorschauanzeige auf v36. [Datenmodell der PSN-Kaufbibliothek](https://psn-api.achievements.app/api-docs/data-models/purchased-game).
+
+90 Backendtests bestanden, darunter Bildquellen, Nachtragen am vorhandenen Titel sowie Erhalt eigener Cover, vorhandener Exemplare und der persönlichen Spielzeit. Chromium prüfte den Ablauf in beiden Designs bei 390 und 1.366 px. Das öffentliche Sony-Testbild wurde erfolgreich geladen, der Import verwendete isolierte Bibliotheksdaten.
+
 ## PlayStation-Abschnitt im Web-Spieleditor – 05.12.2026
 
 Freigegebene Gestaltung mit einem Pokal in der Akzentfarbe und zwei horizontalen Linien, die nur mit dem sichtbaren Abschnitt gerendert werden. Firefox prüfte beide Designs mit temporärer SQLite-Datenbank bei 320, 390 und 1.366 px. Die 88 Backendtests im Image, die JavaScript-Syntaxprüfung des Service Workers und `git diff --check` bestanden. Der lokale Compose-Dienst liefert mit Image `a9c222e1fddb` die aktualisierte Gestaltung und Cache v35 aus. Healthcheck erfolgreich.

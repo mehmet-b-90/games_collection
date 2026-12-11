@@ -1,14 +1,20 @@
 import os
 import tempfile
 import unittest
+from base64 import b64encode
+from io import BytesIO
 from time import time
 from unittest.mock import Mock, patch
+
+from PIL import Image
 
 
 CODE = 'n' * 64
 ACCESS = 'fake-psn-access-token'
 ACCOUNT = '12345'
 REFRESH = '/api/playstation/trophies/refresh'
+PSN_COVER = 'https://image.api.playstation.com/vulcan/ap/rnd/cover.jpg'
+IGDB_COVER = 'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg'
 HORIZON = {'platform': 'PS5', 'title_id': 'PPSA12345', 'title': 'Horizon Forbidden West', 'concept': '1'}
 RATCHET = {'platform': 'PS5', 'title_id': 'PPSA23456', 'title': 'Ratchet & Clank: Rift Apart', 'concept': '2'}
 HORIZON_TROPHY = {'id': 'NPWR12345_00', 'title': HORIZON['title'], 'platform': 'PS5', 'progress': 43,
@@ -62,7 +68,7 @@ class PlayStationImportTest(unittest.TestCase):
     def collection(self):
         return self.client.get('/api/games').json['games']
 
-    def preview(self, library=(HORIZON, RATCHET), trophies=(HORIZON_TROPHY, GHOST_TROPHY)):
+    def preview(self, library=(HORIZON, RATCHET), trophies=(HORIZON_TROPHY, GHOST_TROPHY), *, matches=None):
         from files.playstation import PlayStationClient
 
         psn = Mock(spec=PlayStationClient)
@@ -74,9 +80,11 @@ class PlayStationImportTest(unittest.TestCase):
             ('PS5', 'PPSA23456'): {'title': RATCHET['title'], 'minutes': 55, 'played': True},
         }
         psn.trophies.return_value = trophies
+        if matches is None:
+            matches = {('PS5', 'horizon forbidden west'): {'igdb_id': 441}}
         with (
             patch('files.playstation_import.authenticate', return_value=(psn, int(time()) + 600)),
-            patch('files.playstation_import.find_igdb_games', return_value={('PS5', 'horizon forbidden west'): {'igdb_id': 441}}),
+            patch('files.playstation_import.find_igdb_games', return_value=matches),
         ):
             response = self.api('/api/playstation/preview', {'npsso': CODE})
         self.assertEqual(response.status_code, 200, response.json)
@@ -117,6 +125,54 @@ class PlayStationImportTest(unittest.TestCase):
             from files.models import Game, PlayStationImportPreview
             self.assertNotIn(ACCESS.encode(), self.db.session.get(PlayStationImportPreview, preview['preview_id']).access)
             self.assertNotIn('playstation', self.db.session.get(Game, horizon['id']).to_dict(include_playtime=False))
+
+    def test_import_uses_playstation_cover_only_when_igdb_cover_is_missing(self):
+        library = ({**HORIZON, 'cover_url': PSN_COVER}, {**RATCHET, 'cover_url': PSN_COVER})
+        preview = self.preview(library, matches={('PS5', 'horizon forbidden west'): {
+            'igdb_id': 441, 'cover_url': IGDB_COVER,
+        }})
+        self.assertEqual(self.apply(preview).status_code, 200)
+        games = {game['title']: game for game in self.collection()}
+        self.assertEqual(games[HORIZON['title']]['cover_url'], IGDB_COVER)
+        ratchet = games[RATCHET['title']]
+        self.assertEqual(ratchet['cover_url'], PSN_COVER)
+        self.assertIn(f'src="{PSN_COVER}"', self.client.get('/').get_data(as_text=True))
+        update = self.api(f"/api/games/{ratchet['id']}", {
+            'version': ratchet['version'], 'rating': 9, 'cover_url': PSN_COVER,
+        }, 'PUT')
+        self.assertEqual(update.status_code, 200, update.json)
+
+    def test_reimport_fills_missing_cover_on_same_game_and_preserves_existing_covers(self):
+        self.assertEqual(self.apply(self.preview()).status_code, 200)
+        original = {game['title']: game for game in self.collection()}
+        ratchet = original[RATCHET['title']]
+        update = self.api(f"/api/games/{ratchet['id']}", {
+            'version': ratchet['version'], 'cover_url': IGDB_COVER,
+        }, 'PUT')
+        self.assertEqual(update.status_code, 200, update.json)
+        horizon = original[HORIZON['title']]
+        buffer = BytesIO()
+        Image.new('RGB', (32, 32), 'red').save(buffer, format='JPEG')
+        update = self.api(f"/api/games/{horizon['id']}", {
+            'version': horizon['version'], 'custom_cover': b64encode(buffer.getvalue()).decode(),
+            'playtime_minutes': 30,
+        }, 'PUT')
+        self.assertEqual(update.status_code, 200, update.json)
+        custom_cover = next(game['custom_cover_url'] for game in self.collection() if game['id'] == horizon['id'])
+        library = ({**HORIZON, 'cover_url': PSN_COVER}, {**RATCHET, 'cover_url': PSN_COVER})
+        preview = self.preview(library)
+        previews = {game['title']: game for game in preview['games']}
+        self.assertTrue(previews[HORIZON['title']]['add_cover'])
+        self.assertFalse(previews[RATCHET['title']]['add_cover'])
+        self.assertEqual(self.apply(preview).status_code, 200)
+        games = {game['title']: game for game in self.collection()}
+        self.assertEqual(games.keys(), original.keys())
+        self.assertEqual(games[HORIZON['title']]['id'], horizon['id'])
+        self.assertEqual(games[HORIZON['title']]['copies'], horizon['copies'])
+        self.assertEqual(games[HORIZON['title']]['cover_url'], PSN_COVER)
+        self.assertEqual(games[HORIZON['title']]['custom_cover_url'], custom_cover)
+        self.assertEqual(games[HORIZON['title']]['playtime_minutes'], 30)
+        self.assertEqual(games[RATCHET['title']]['cover_url'], IGDB_COVER)
 
     def test_explicit_replacement_version_conflict_and_replay_selection(self):
         game = self.add_game(HORIZON['title'], 'Steam', igdb_id=441, minutes=30)
@@ -261,9 +317,16 @@ class PlayStationImportTest(unittest.TestCase):
         purchase = {'isActive': True, 'membership': 'NONE', 'platform': 'PS5', 'titleId': 'PPSA12345_00',
                     'name': HORIZON['title'], 'conceptId': '1', 'entitlementId': 'l-1'}
         with patch.object(client, 'get', return_value={'data': {'purchasedTitlesRetrieve': {'games': [
-                purchase, {**purchase, 'membership': 'PS_PLUS', 'titleId': 'PPSA23456_00'},
+                {**purchase, 'image': {'url': PSN_COVER}}, purchase,
+                {**purchase, 'membership': 'PS_PLUS', 'titleId': 'PPSA23456_00'},
                 {**purchase, 'membership': None, 'titleId': 'PPSA34567_00'}]}}}):
-            self.assertEqual(client.library(), ([HORIZON], 2))
+            self.assertEqual(client.library(), ([{**HORIZON, 'cover_url': PSN_COVER}], 2))
+        for image in (None, 'invalid', {'url': 'https://example.com/cover.jpg'},
+                      {'url': PSN_COVER.replace('https:', 'http:')}, {'url': PSN_COVER + '?' + 'a' * 500}):
+            with self.subTest(image=image), patch.object(client, 'get', return_value={
+                'data': {'purchasedTitlesRetrieve': {'games': [{**purchase, 'image': image}]}},
+            }):
+                self.assertEqual(client.library(), ([{**HORIZON, 'cover_url': None}], 0))
         trophy = {'npCommunicationId': 'NPWR12345_00', 'npServiceName': 'trophy2',
                   'trophyTitleName': HORIZON['title'], 'trophyTitlePlatform': 'PS5', 'progress': 43,
                   'earnedTrophies': HORIZON_TROPHY['earned'],

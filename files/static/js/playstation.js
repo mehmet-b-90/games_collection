@@ -26,7 +26,9 @@ function rowFor(game) {
     const platform = game.platforms.join(', ');
     const action = game.add_platforms.length ? (game.existing ? 'Digitales Exemplar ergänzen' : 'Neuer Titel · Digital')
         : game.refresh_trophies ? 'Trophäen und Fortschritt aktualisieren' : 'Vorhandenes Exemplar';
-    const hint = [platform, action, !game.existing && !game.igdb_match && 'Ohne IGDB-Zuordnung'].filter(Boolean).join(' · ');
+    const hint = [
+        platform, action, game.add_cover && 'Cover ergänzen', !game.existing && !game.igdb_match && 'Ohne IGDB-Zuordnung',
+    ].filter(Boolean).join(' · ');
     title.append(node('strong', game.title), node('small', game.reason || hint));
     const label = node('label', '', 'ps-pick');
     label.append(input, title);
