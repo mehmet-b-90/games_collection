@@ -43,17 +43,29 @@ class ServerCookies(private val base: HttpUrl, private val persistence: CookiePe
 }
 
 /** A single ViewModel serializes session-changing operations. */
-class ApiClient private constructor(val server: String, persistence: CookiePersistence) {
+class ApiClient private constructor(
+    val server: String,
+    persistence: CookiePersistence,
+    certificate: String?,
+    previous: ApiClient?
+) {
     companion object {
-        suspend fun create(server: String, persistence: CookiePersistence): ApiClient =
-            withContext(Dispatchers.IO) { ApiClient(server, persistence) }
+        suspend fun create(
+            server: String,
+            persistence: CookiePersistence,
+            certificate: String? = null,
+            previous: ApiClient? = null
+        ): ApiClient = withContext(Dispatchers.IO) { ApiClient(server, persistence, certificate, previous) }
     }
     private val base = server.toHttpUrl()
-    private val cookies = ServerCookies(base, persistence)
+    private val cookies: ServerCookies = previous?.takeIf { it.server == server }?.cookies
+        ?: ServerCookies(base, persistence)
     private val client = OkHttpClient.Builder().cookieJar(cookies)
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS)
         .callTimeout(40, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).build()
+        .retryOnConnectionFailure(false)
+        .apply { if (certificate != null) ServerCertificate.configure(this, server, certificate) }
+        .build()
     private val playStationReadClient by lazy {
         client.newBuilder().readTimeout(50, TimeUnit.SECONDS).callTimeout(55, TimeUnit.SECONDS).build()
     }

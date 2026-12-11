@@ -8,7 +8,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+
+private val collectionViewModelFactory = viewModelFactory {
+    initializer { CollectionViewModel(checkNotNull(this[APPLICATION_KEY]), createSavedStateHandle()) }
+}
 
 class MainActivity : ComponentActivity() {
     private var friendRequestAccount by mutableStateOf<String?>(null)
@@ -28,7 +36,7 @@ class MainActivity : ComponentActivity() {
         readFriendRequestIntent(intent)
         enableEdgeToEdge()
         setContent {
-            val model: CollectionViewModel = viewModel()
+            val model: CollectionViewModel = viewModel(factory = collectionViewModelFactory)
             CollectionApp(model, friendRequestAccount) { friendRequestAccount = null }
         }
     }

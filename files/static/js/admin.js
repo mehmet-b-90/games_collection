@@ -10,7 +10,6 @@ const theme = byId('adminTheme');
 const userDialog = byId('adminUserDialog');
 const userForm = byId('adminUserForm');
 const deleteForm = byId('adminDeleteForm');
-const ownDialog = byId('adminOwnDialog');
 const ownForm = byId('adminOwnForm');
 let selectedUser;
 let usersRequest = 0;
@@ -153,8 +152,6 @@ async function loadOverview() {
         document.querySelectorAll('[data-admin-metric]').forEach(element => {
             element.textContent = number.format(totals[element.dataset.adminMetric]);
         });
-        byId('adminCountNote').textContent = 'Davon ' + number.format(totals.admins)
-            + (totals.admins === 1 ? ' Admin' : ' Admins');
         const bar = byId('adminFormatBar');
         bar.hidden = totals.copies === 0;
         bar.children[0].style.flexGrow = totals.digital;
@@ -170,19 +167,10 @@ function createUserRow(user) {
     const row = byId('adminUserRow').content.firstElementChild.cloneNode(true);
     row.querySelector('strong').textContent = user.username;
     row.querySelector('.admin-user-letter').textContent = [...user.username][0].toLocaleUpperCase('de-DE');
-    row.querySelector('.admin-user-role').textContent = user.is_admin ? 'Administrator' : 'Benutzer';
-    row.querySelector('.admin-user-games span').textContent = user.is_admin ? '–' : number.format(user.games);
+    row.querySelector('.admin-user-games span').textContent = number.format(user.games);
     const button = row.querySelector('button');
-    if (user.is_admin) {
-        button.hidden = true;
-        const note = row.querySelector('.admin-user-note');
-        note.hidden = false;
-        note.textContent = String(user.id) === document.body.dataset.accountId ? 'Eigenes Konto' : 'Admin-Konto';
-        row.querySelector('.admin-user-games').setAttribute('aria-label', 'Keine Sammlung');
-    } else {
-        button.setAttribute('aria-label', 'Konto ' + user.username + ' bearbeiten');
-        button.addEventListener('click', () => openUserEditor(user));
-    }
+    button.setAttribute('aria-label', 'Konto ' + user.username + ' bearbeiten');
+    button.addEventListener('click', () => openUserEditor(user));
     return row;
 }
 
@@ -194,8 +182,8 @@ async function loadUsers(successMessage = '') {
         const users = await responseJson(await apiFetch('/api/users'), 'Benutzer konnten nicht geladen werden.');
         if (requestId !== usersRequest) return;
         byId('adminUserList').replaceChildren(...users.map(createUserRow));
-        byId('adminUsersPanel').hidden = false;
-        feedback('adminUsersStatus', successMessage);
+        byId('adminUsersPanel').hidden = users.length === 0;
+        feedback('adminUsersStatus', successMessage || (users.length === 0 ? 'Es sind noch keine Benutzer registriert.' : ''));
     } catch (error) {
         if (requestId !== usersRequest) return;
         byId('adminUsersPanel').hidden = true;
@@ -336,16 +324,16 @@ function openUserEditor(user) {
     userDialog.showModal();
 }
 
-async function saveDialog(form, statusId, action) {
+async function saveForm(form, statusId, action) {
     const dialog = form.closest('dialog');
     const controls = [...form.querySelectorAll('button, input')];
-    dialog.dataset.saving = '';
+    if (dialog) dialog.dataset.saving = '';
     controls.forEach(control => { control.disabled = true; });
     feedback(statusId, 'Änderung wird gespeichert …');
     try { await action(); }
     catch (error) { feedback(statusId, error.message, true); }
     finally {
-        delete dialog.dataset.saving;
+        if (dialog) delete dialog.dataset.saving;
         controls.forEach(control => { control.disabled = false; });
     }
 }
@@ -354,7 +342,7 @@ userForm.addEventListener('submit', event => {
     event.preventDefault();
     const username = byId('adminEditName').value.trim();
     const password = byId('adminEditPassword').value;
-    saveDialog(userForm, 'adminEditStatus', async () => {
+    saveForm(userForm, 'adminEditStatus', async () => {
         await writeJson('/api/users/' + selectedUser.id, 'PUT', {username, password},
             'Benutzer konnte nicht aktualisiert werden.');
         userDialog.close();
@@ -372,7 +360,7 @@ byId('adminAskDelete').addEventListener('click', () => {
 
 deleteForm.addEventListener('submit', event => {
     event.preventDefault();
-    saveDialog(deleteForm, 'adminDeleteStatus', async () => {
+    saveForm(deleteForm, 'adminDeleteStatus', async () => {
         const response = await apiFetch('/api/users/' + selectedUser.id, {method: 'DELETE'});
         await responseJson(response, 'Benutzer konnte nicht gelöscht werden.');
         userDialog.close();
@@ -381,12 +369,9 @@ deleteForm.addEventListener('submit', event => {
     });
 });
 
-byId('adminOwnAccountBtn').addEventListener('click', () => {
+byId('adminOwnAccountLink').addEventListener('click', () => {
     profile.open = false;
-    ownForm.reset();
-    byId('adminOwnName').value = byId('adminProfileName').textContent;
-    feedback('adminOwnStatus', '');
-    ownDialog.showModal();
+    nav.find(link => link.dataset.adminNav === 'sicherheit').focus();
 });
 
 ownForm.addEventListener('submit', event => {
@@ -397,27 +382,20 @@ ownForm.addEventListener('submit', event => {
         new_password: byId('adminOwnNewPassword').value,
         new_password_confirm: byId('adminOwnConfirmPassword').value,
     };
-    saveDialog(ownForm, 'adminOwnStatus', async () => {
+    saveForm(ownForm, 'adminOwnStatus', async () => {
         const result = await writeJson('/api/account', 'PUT', payload, 'Kontodaten konnten nicht gespeichert werden.');
         byId('adminProfileName').textContent = result.username;
         byId('adminInitial').textContent = [...result.username][0].toLocaleUpperCase('de-DE');
+        byId('adminOwnName').defaultValue = result.username;
         ownForm.reset();
-        byId('adminOwnName').value = result.username;
-        feedback('adminOwnStatus', 'Kontodaten wurden gespeichert.');
-        if (activeSection() === 'benutzer') loadUsers();
+        feedback('adminOwnStatus', payload.new_password ? 'Passwort wurde geändert.' : 'Kontodaten wurden gespeichert.');
     });
 });
 
-for (const dialog of [userDialog, ownDialog]) {
-    dialog.addEventListener('cancel', event => {
-        if ('saving' in dialog.dataset) event.preventDefault();
-    });
-}
-userDialog.addEventListener('close', () => userForm.reset());
-ownDialog.addEventListener('close', () => {
-    ownForm.reset();
-    profile.querySelector('summary').focus();
+userDialog.addEventListener('cancel', event => {
+    if ('saving' in userDialog.dataset) event.preventDefault();
 });
+userDialog.addEventListener('close', () => userForm.reset());
 document.querySelectorAll('[data-close-dialog]').forEach(button => {
     button.addEventListener('click', () => button.closest('dialog').close());
 });

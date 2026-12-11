@@ -1,5 +1,55 @@
 # Android-Prüfprotokoll
 
+## Android-Release-Bundle 0.56 – 11.12.2026
+
+`./gradlew testReleaseUnitTest lintRelease bundleRelease --offline --no-daemon --rerun-tasks` war erfolgreich. 58 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Der DEX-Marker bestätigt R8 8.13.19 im Full Mode und stimmt mit der eingebetteten `proguard.map` überein. Diese ist mit der lokalen `mapping.txt` identisch. Die Zuordnung belegt die Verschleierung des Sammlungs-ViewModels und enthält den aktuellen Zertifikatscode. Der Info-Text „Android-Version 0.56“ ist im kompilierten Code enthalten. Das Paket `de.gamescollection.viewer`, VersionCode 15, SDK 26/36 und das bisherige Play-Uploadzertifikat wurden geprüft. Für diesen Bundle-Build gab es keine neue Geräte-Sichtprüfung. [Play-Dokumentation](android/PLAY_STORE.md#signiertes-app-bundle-056--11122026)
+
+## Spieldaten-Beschriftungen – 11.12.2026
+
+Nach Mockup-Freigabe sind die sechs Feldbeschriftungen im Android-Spieldatenbereich fett, 12 sp und in `MaterialTheme.colorScheme.primary` gesetzt. Damit gelten die bestehenden Akzentfarben für Cinematic Dark und Editorial Shelf. Die gemeinsame `Metadata`-Komponente erhält dafür eine nur in `GameMetadata` aktivierte Option; Werte sowie Metadaten unter Info und die eigene Spielzeit behalten ihre Darstellung.
+
+58 Release-JVM-Tests bestanden, keine Fehler oder übersprungenen Tests. Release-Lint erfolgreich. Der reguläre Prüflauf verwendet JDK 17, SDK 36, vorhandene private Signierung und R8. Nach dem bekannten Socket-Fehler innerhalb der Sandbox wurde Gradle außerhalb gestartet. Keine neue Geräte-/Emulator-Sichtprüfung, insbesondere keine Prüfung vergrößerter Systemschrift; die Freigabe bezog sich auf das Mockup. Version 0.56 / Code 15 unverändert; kein Commit, Push, Upload oder Release.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` insgesamt erfolgreich (63 Tasks, 18 ausgeführt). Lint meldet 0 Befunde, `git diff --check` ohne Befunde. Lokale APK: `android/app/build/outputs/apk/release/Games-Collection-0.56-release.apk`; v2-Signatur mit `apksigner verify --verbose` gültig. Zugehörige R8-Zuordnung unter `android/app/build/outputs/mapping/release/mapping.txt` vorhanden. Bestehende Hinweise zu experimenteller Ressourcenverkleinerung, SDK-XML und Gradle-9-Kompatibilität bleiben bestehen. Das ältere Play-Bundle wurde nicht neu gebaut.
+
+## PlayStation-Cover in Android – 11.12.2026
+
+Die Importvorschau zeigt „Cover ergänzen“ zusätzlich zur vorhandenen Importaktion. Server ohne dieses Feld bleiben mit der Vorschau kompatibel. Ein JVM-Test mit simuliertem Server prüft beide Antworten, die bestätigte Auswahl ohne Ersetzen der eigenen Spielzeit und die Sony-Cover-Adresse im wieder geöffneten Offline-Bestand. Die Bilddatei selbst lädt die App online über ihren vorhandenen Bildlader.
+
+58 Android-Release-JVM-Tests sowie alle 14 PlayStation-Backendtests mit temporären Datenbanken bestanden. Release-Lint meldete 0 Befunde. Die lokal gebaute APK `android/app/build/outputs/apk/release/Games-Collection-0.56-release.apk` wurde mit Version 0.56, Code 15 und gültiger v2-Signatur geprüft. Die Android-Sichtprüfung auf einem Gerät und der Abruf der persönlichen PSN-Bibliothek stehen aus.
+
+## Eigene HTTPS-Zertifikate – 11.12.2026
+
+Der Serverdialog importiert auf ausdrückliche Auswahl ein öffentliches Einzelzertifikat. Der konfigurierte HTTPS-Ursprung einschließlich Port begrenzt den Client mit dieser Vertrauenseinstellung. Die Standard-Zertifikatsprüfung bleibt ohne Auswahl aktiv. Der Plattform-TrustManager prüft die Kette anhand des importierten Vertrauensankers. Zusätzliche Prüfungen decken dessen Gültigkeit und den exakten Abgleich bei einem importierten Endzertifikat ab. OkHttp prüft weiterhin den Hostnamen. Die lokale Lint-Ausnahme betrifft ausschließlich den delegierenden TrustManager.
+
+`testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. Alle 56 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Die neuen Tests prüfen PEM und DER, deaktivierte Freigabe, ein anderes Zertifikat, einen abweichenden Hostnamen und ein abgelaufenes Zertifikat. Ein zusätzlicher isolierter OpenSSL-/OkHttp-Test mit eigener CA bestätigte HTTP 200 über TLS und die Sperre eines abweichenden Ursprungs. Die APK `android/app/build/outputs/apk/release/Games-Collection-0.56-release.apk` meldet 0.56 / Code 15, ihre v2-Signatur wurde verifiziert. Sichtprüfung in beiden Designs, Android-Dateiauswahl und Geräteverbindung im Heimnetz stehen aus.
+
+Der DEX-Marker des ersten Zertifikats-Builds bestätigte R8 8.13.19 im Full Mode und die Übereinstimmung mit seiner `mapping.txt`. Das Mapping enthielt umbenannte Klassen der neuen Zertifikatsprüfung. Diese APK enthielt 2.875.988 Byte unkomprimierten DEX-Code. Die aktuelle Diagnose-APK steht im folgenden Abschnitt. Das bereits am 10.12. erzeugte Play-Bundle hat eine eigene eingebettete Mapping-Datei und stammt aus dem Quellstand vor der Zertifikatsfunktion.
+
+## Caddy mit lokalem TLS geprüft – 11.12.2026
+
+Die aktuelle Heimnetzinstanz antwortete am veröffentlichten HTTPS-Port 7000 mit `/api/session` und HTTP 200. OpenSSL validierte mit `root.crt` aus dem laufenden Caddy-Datenvolume die IP im Serverzertifikat und dessen Kette über TLS 1.2 und 1.3 ohne SNI. Der App-TLS-Code erreichte denselben Endpunkt über JDK 17 mit SunJSSE und Conscrypt auf der JVM. Beide Clients lehnten die Kette mit ihren Standard-Vertrauensspeichern ab.
+
+Ein isoliertes Caddy 2.11.9 mit unterschiedlicher Listener- und Zertifikats-IP brach einen IP-Aufruf ohne SNI mit TLS-Alert 80 ab. Mit `default_sni` für die externe IP war derselbe Aufruf erfolgreich. Der bereits konfigurierte Laufzeitstand der Heimnetzinstanz funktionierte lesend. Die Ursache des früheren Gerätefehlers ist ohne dessen genaue TLS-Meldung offen. [Caddy-Option `default_sni`](https://caddyserver.com/docs/caddyfile/options#default_sni)
+
+Android unterscheidet im Serverdialog zwischen Aushandlung, Hostname, Gültigkeit und Vertrauenskette. `testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 57 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Die v2-signierte APK 0.56 / Code 15 unter `android/app/build/outputs/apk/release/Games-Collection-0.56-release.apk` enthält 2.879.136 Byte DEX. R8 Full Mode und Zuordnung zur lokalen `mapping.txt` wurden am DEX-Marker bestätigt.
+
+Der Betreiber bestätigte am 11.12.2026 nach dem Abgleich des Caddy-Pfads `/data/caddy/pki/authorities/local/root.crt`, dass die Android-Verbindung im Heimnetz funktioniert. Konkreter Gerätestand und APK-Build wurden dabei nicht angegeben.
+
+## Android 0.56 – 10.12.2026
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease bundleRelease --offline --no-daemon` war erfolgreich. 54 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. APK und AAB melden `de.gamescollection.viewer`, Version 0.56 und VersionCode 15. In der APK sind die v2-Signatur und der Info-Text „Android-Version 0.56“ bestätigt. Die Versionsanzeige wurde im kompilierten APK-Code geprüft. `bundletool validate` und die Signaturprüfung des AAB waren erfolgreich. Das Uploadzertifikat entspricht dem bisherigen Zertifikat und das eingebettete Mapping ist mit der Ausgabedatei von R8 identisch. [Play-Dokumentation](android/PLAY_STORE.md#signiertes-app-bundle-056--10122026)
+
+## R8 und randlose Anzeige – 10.12.2026
+
+Release verwendet R8 mit `proguard-android-optimize.txt` und für AGP 8.13 aktivierter optimierter Ressourcenverkleinerung. Die ViewModel-Factory übergibt `Application` und `SavedStateHandle` ausdrücklich. Damit hängt der Start des Sammlungs-ViewModels nicht von einer reflektiven Konstruktorsuche ab. Die R8-Zuordnung bestätigt unter anderem die Umbenennung von `CollectionViewModel` und `Game`.
+
+Die Activity nutzt weiterhin `enableEdgeToEdge()`. Sammlung, Adminansicht und Vollbilddialoge verbrauchen die vom Scaffold gelieferten Insets. App-Leisten berücksichtigen zusätzlich Ausschnitte. Icons der Systemleisten in Vollbilddialogen folgen dem App-Design. Filter und schwebendes Suchfeld berücksichtigen sichere Bereiche. IGDB-Formular und Treffer scrollen gemeinsam, auch bei verkleinerter Ansicht durch die Tastatur. Der Hinzufügen-Button erhält einen eigenen seitlichen Inset, weil Material 3 1.3.2 den Slot trotz verfügbarer Insets am Fensterrand platziert. Im Emulator hatte der System-Zurück-Button ihn im Querformat überlappt.
+
+`testReleaseUnitTest lintRelease assembleRelease bundleRelease --offline --no-daemon` war erfolgreich. 54 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. APK und AAB bestätigen Paket `de.gamescollection.viewer`, Version 0.55 / Code 14 sowie minSdk 26 und targetSdk 36. APK-v2-Signatur, AAB-Signatur, Übereinstimmung mit dem bisherigen Uploadzertifikat und `bundletool validate` wurden geprüft. Das AAB enthält dieselbe R8-Zuordnungsdatei wie `app/build/outputs/mapping/release/mapping.txt`. Die lokal gemessene DEX-Größe sank um 87,2 %. Das AAB sank von 8,11 auf 4,32 MB, die direkte APK von 8,44 auf 1,84 MB. [Play-Dokumentation](android/PLAY_STORE.md#play-hinweise-zu-dex-und-randloser-anzeige--10122026)
+
+Im Android-15-Emulator mit isolierter SQLite-Datenbank liefen App-Start, Servereinrichtung, Anmeldung und Laden der Sammlung mit der optimierten APK. Cinematic Dark wurde mit Gestennavigation, schwebender Suche, Vollbildsuche mit Tastatur und Spieleditor geprüft. In Editorial Shelf mit Drei-Tasten-Navigation und simuliertem Displayausschnitt blieb „Spiel hinzufügen“ im Querformat vollständig vor der seitlichen Systemleiste. Der Button öffnete die Suche, die Tastatur ließ eine Titeleingabe zu und ein dort manuell angelegter Titel wurde über die Spiel-API gespeichert (HTTP 201). Physische Geräte und Live-IGDB-Suche waren nicht Teil dieser Prüfung.
+
 ## Android 0.55 – 09.12.2026
 
 `testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` erfolgreich. 54 JVM-Tests bestanden und Release-Lint meldet keine Befunde. Die lokale APK `android/app/build/outputs/apk/release/Games-Collection-0.55-release.apk` meldet 0.55 / Code 14. Der Info-Text ist im APK-Code vorhanden. Die v2-Signatur wurde verifiziert. Die Sichtprüfung auf einem Gerät steht aus.

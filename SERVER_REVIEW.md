@@ -2,6 +2,20 @@
 
 Die Einträge sind datierte Prüfnachweise. Der [Projektkontext](PROJECT_CONTEXT.md) führt den verifizierten Registry-Stand und die zuletzt beobachteten Laufzeitstände. Registrierung und VPS-Importe sind in den jüngsten Prüfungen unten dokumentiert.
 
+## Typografie der Web-Spieldaten – 11.12.2026
+
+Die lokale Android-Variante wurde nach der Sichtung zurückgenommen. Chromium bestätigte im geöffneten Spieledialog in beiden Designs bei 320, 390 und 1366 px die ursprüngliche Schriftgröße von 0,68 rem, Großschreibung und gedämpfte Textfarbe für alle sechs Beschriftungen. Das Raster passte jeweils in die verfügbare Breite. Stylesheet und Service Worker entsprechen wieder dem vorherigen Quellstand. JavaScript-Syntaxprüfung des Service Workers und `git diff --check` bestanden.
+
+## Admin-Passwort und Benutzerzählung – 11.12.2026
+
+Der eigene Passwortwechsel nutzt unter **Sicherheit** die bestehende CSRF-geschützte Kontoschnittstelle, prüft das aktuelle Passwort und hält Eingaben bei Fehlern. Eine gleichzeitig laufende Änderung mit dem alten Passwort kann einen bereits gespeicherten Terminal-Reset nicht überschreiben. Der Modulbefehl `python -m files.reset_admin_password` öffnet die vorhandene SQLite-Datei ohne Startmigration, wählt ein bestehendes Admin-Konto und gibt erst nach Commit das Zufallspasswort auf stdout aus. Bei mehreren Admin-Konten ist ein Benutzername erforderlich. Übersicht und Benutzerliste filtern bereits im Server nach regulären Konten. PWA-Cache v48.
+
+113 Backendtests mit temporären Datenbanken bestanden, darunter Kontenauswahl, Fehler ohne Passwortausgabe, konkurrierender Passwortwechsel, CSRF, Benutzerzählung und Erhalt der Sammlung. Ein neu gebautes lokales Podman-Prüfimage bestätigte den Modulaufruf im isolierten Container mit Gunicorn, die Anmeldung mit dem erzeugten Passwort und SQLite-Integrität. Chromium prüfte Passwortwechsel, Fehlermeldungen, Kennzahl und Benutzerliste in beiden Designs bei 320, 390, 731, 992 und 1.366 px. JavaScript-Syntaxprüfung und `git diff --check` bestanden. Die Bereitstellung steht aus. [Terminalbefehl](docs/SERVER_BETRIEB.md#admin-passwort-ändern-oder-zurücksetzen)
+
+## Server/Web 0.56 – 10.12.2026
+
+Das Dockerfile wurde mit Podman lokal neu gebaut. Im isolierten Prüfcontainer mit temporärer SQLite-Datenbank lieferte Gunicorn HTTP 200 für `/health`. Nach Anmeldung mit Testkonten zeigten `/` und `/admin` jeweils „Web-Version 0.56“. Der Prüfcontainer hatte keinen veröffentlichten Port und wurde anschließend entfernt.
+
 ## Breite der Web-Registrierung – 10.12.2026
 
 Firefox maß bei geöffneter Datenschutzerklärung 358 px bei 390 px Ansichtsbreite, 400 px bei 991 px und 500 px ab 992 px. Die Anmeldebox maß bei 390 und 1366 px Ansichtsbreite weiterhin 358 beziehungsweise 400 px. Alle geprüften Ansichten passten horizontal in das Browserfenster. Der Desktop-Screenshot bei 1366 px wurde visuell geprüft. Alle zehn Registrierungstests bestanden.

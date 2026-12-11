@@ -69,6 +69,24 @@ Trage für Benachrichtigungen in der privaten `.env` `SMTP_HOST`, `SMTP_FROM` (A
 
 Erstelle nach einer Änderung der `.env` den App-Container neu (`docker compose up -d --force-recreate games_collection`) und klicke in der Serververwaltung auf **Testmail senden**. Kontrolliere den Eingang im Admin-Postfach. Die SQLite-Sicherung enthält auch offene Anfragen mit ihren Passwort-Hashes und Hashes der Einladungen. Die SMTP-Zugangsdaten liegen in der Serverumgebung.
 
+## Admin-Passwort ändern oder zurücksetzen
+
+Unter **Serververwaltung → Sicherheit** gibst du das aktuelle Passwort und zweimal das neue ein. Dort kannst du auch deinen eigenen Benutzernamen ändern.
+
+Bei vergessenem Passwort führst du im App-Container diesen Befehl aus:
+
+```bash
+python -m files.reset_admin_password
+```
+
+Vom Host aus kannst du denselben Befehl mit Compose starten:
+
+```bash
+docker compose exec -T games_collection python -m files.reset_admin_password
+```
+
+Bei mehreren Admin-Konten gibst du den Benutzernamen als Argument an, zum Beispiel `python -m files.reset_admin_password "Admin"`. Der Befehl verwendet die vorhandene SQLite-Datenbank aus `DATABASE_PATH` und speichert den Hash für das gewählte Admin-Konto. Sobald der Hash gespeichert ist, erscheint das neue Passwort als einzelne Zeile auf stdout. Melde dich damit an und ändere es anschließend unter **Sicherheit**. Behandle die Terminalausgabe wie ein Passwort.
+
 ## Datenbank sichern und wiederherstellen
 
 Administratoren öffnen im Web **Serververwaltung → Wartung → Backup herunterladen**. In älteren Versionen heißt die Aktion **Datenbank exportieren**. Der Export erstellt im laufenden Betrieb einen konsistenten SQLite-Snapshot und lädt `Games-Collection-Backup-<Datum>_<Zeit>_UTC.db` herunter. Prüfe nach dem Download, dass die Datei tatsächlich gespeichert wurde.

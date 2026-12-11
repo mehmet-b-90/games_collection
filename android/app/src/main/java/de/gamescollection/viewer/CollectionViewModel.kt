@@ -27,6 +27,7 @@ internal data class CollectionDetailPage(val previous: Game?, val next: Game?, v
 
 data class ViewerState(
     val server: String = "", val username: String? = null, val busy: Boolean = false,
+    val serverCertificate: String? = null,
     val administrationOnly: Boolean = false,
     val privacyEnabled: Boolean = false, val imprintEnabled: Boolean = false,
     val games: List<Game> = emptyList(), val platforms: List<String> = emptyList(),
@@ -79,6 +80,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         private set
     private var filterJob: Job? = null
     var state by mutableStateOf(ViewerState(server = preferences.getString("server", "").orEmpty(),
+        serverCertificate = preferences.getString("server_certificate", null),
         theme = preferences.getString("native_theme", "cinematic").orEmpty(),
         showCoverStatus = preferences.getBoolean("show_cover_status", true),
         titleInsideCover = preferences.getBoolean("title_inside_cover", false),
@@ -126,7 +128,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
             catch (error: Exception) {
                 if (error is IOException && error !is ApiException) state = state.copy(connected = false)
                 val message = when (error) {
-                    is SSLException -> "Das HTTPS-Zertifikat wird nicht als vertrauenswürdig erkannt. Prüfe das Serverzertifikat."
+                    is SSLException -> ServerCertificate.connectionError(error, state.serverCertificate != null)
                     is ApiException -> error.message.orEmpty()
                     is IOException -> if (state.administrationOnly) "Der Server ist derzeit nicht erreichbar."
                         else "Server nicht erreichbar. Lokal gespeicherte Änderungen bleiben erhalten. Synchronisiere später erneut."
@@ -146,12 +148,20 @@ class CollectionViewModel(application: Application, private val savedState: Save
         }
     }
 
-    fun connect(address: String = state.server, allowHttp: Boolean = address.startsWith("http://")) {
+    fun connect(
+        address: String = state.server,
+        allowHttp: Boolean = address.startsWith("http://"),
+        certificate: String? = state.serverCertificate.takeIf { address == state.server }
+    ) {
         val normalized = try { ServerAddress.normalize(address, allowHttp) }
         catch (error: IllegalArgumentException) { state = state.copy(error = error.message); return }
+        if (certificate != null && !normalized.startsWith("https://")) {
+            state = state.copy(error = "Eigene Zertifikate benötigen eine HTTPS-Adresse.")
+            return
+        }
         action {
             val changed = normalized != state.server
-            if (changed || api == null) {
+            if (changed || certificate != state.serverCertificate || api == null) {
                 if (changed) {
                     resetAccount()
                     state = ViewerState(server = normalized, busy = true, theme = state.theme,
@@ -159,12 +169,17 @@ class CollectionViewModel(application: Application, private val savedState: Save
                         titleInsideCover = state.titleInsideCover)
                 }
                 val previous = api
+                state = state.copy(connected = false)
                 api = null
                 api = withContext(Dispatchers.IO) {
                     if (changed) { previous?.clearSession(); persistence.write(emptyList()) }
-                    ApiClient.create(normalized, persistence)
+                    ApiClient.create(normalized, persistence, certificate, previous)
                 }
-                preferences.edit { putString("server", normalized) }
+                preferences.edit {
+                    putString("server", normalized)
+                    putString("server_certificate", certificate)
+                }
+                state = state.copy(serverCertificate = certificate)
             }
             val session = withContext(Dispatchers.IO) { api!!.session() }
             applySession(session)

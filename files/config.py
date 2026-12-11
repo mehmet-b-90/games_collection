@@ -15,16 +15,20 @@ PLATFORMS = {
     'Ubisoft Connect', 'XBOX One', 'XBOX PC', 'XBOX Series'
 }
 
+def database_path():
+    return Path(os.path.abspath(os.environ.get('DATABASE_PATH', '/app/data/database.db')))
+
+
 def configure_app(app):
     secret_key = os.environ.get('SECRET_KEY')
     if not secret_key:
         raise RuntimeError('SECRET_KEY muss als Umgebungsvariable gesetzt sein.')
-    database_path = os.path.abspath(os.environ.get('DATABASE_PATH', '/app/data/database.db'))
-    os.makedirs(os.path.dirname(database_path), exist_ok=True)
+    path = database_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
     app.config.update(
         APP_VERSION=APP_VERSION,
         SECRET_KEY=secret_key,
-        SQLALCHEMY_DATABASE_URI=f'sqlite:///{database_path}',
+        SQLALCHEMY_DATABASE_URI=f'sqlite:///{path}',
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         SQLALCHEMY_ENGINE_OPTIONS={'connect_args': {'timeout': 15}, 'hide_parameters': True},
         MAX_CONTENT_LENGTH=64 * 1024,

@@ -40,8 +40,7 @@ def overview():
     copies = db.select(func.count()).select_from(GameCopy).join(regular_games, GameCopy.game_id == regular_games.c.id)
     wishes = db.select(func.count()).select_from(Wish).join(User, User.id == Wish.user_id)
     statement = db.select(
-        db.select(func.count()).select_from(User).scalar_subquery().label('accounts'),
-        db.select(func.count()).select_from(User).where(User.is_admin.is_(True)).scalar_subquery().label('admins'),
+        db.select(func.count()).select_from(User).where(User.is_admin.is_(False)).scalar_subquery().label('accounts'),
         db.select(func.count()).select_from(regular_games).scalar_subquery().label('games'),
         copies.where(GameCopy.format == 'Digital').scalar_subquery().label('digital'),
         copies.where(GameCopy.format == 'Physisch').scalar_subquery().label('physical'),

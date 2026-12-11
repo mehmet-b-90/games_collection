@@ -1,5 +1,6 @@
 .env
-Changelog.md
+Changelog_Android.txt
+Changelog_Server_Web.txt
 data/
 **/__pycache__/
 *.py[cod]

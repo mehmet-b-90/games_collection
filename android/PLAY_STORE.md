@@ -1,12 +1,12 @@
 # Games Collection auf Google Play
 
-**Direkte GitHub-APK:** [Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) vom 06.12.2026, VersionCode 12. Der zuletzt bestätigte Play-Test bleibt 0.7 / Code 4. Die GitHub-Veröffentlichung sagt nichts über einen Play-Upload aus. Quellen zum Release-Abgleich stehen im [Projektkontext](../PROJECT_CONTEXT.md).
+**Direkte GitHub-APK:** [Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) vom 06.12.2026, VersionCode 12. Der interne Test 0.7 / Code 4 wurde im Oktober bestätigt. Der Betreiber-Screenshot vom 10.12.2026 zeigt zusätzlich ein von Play erfasstes Bundle 0.55 / Code 14. Quellen zum Release-Abgleich stehen im [Projektkontext](../PROJECT_CONTEXT.md).
 
 Stand: **20.10.2026**. Der interne Test ist aktiv. Eine öffentliche Produktionsveröffentlichung und ein geschlossener Test sind noch nicht bestätigt.
 
 **Betreiberbestätigung vom 23.10.2026:** Die Android-App wurde bereits über Play Console als interner Test veröffentlicht. Dies bestätigt den dokumentierten Teststand; keine erneute Console-Prüfung, kein neuer Upload und keine Bestätigung einer öffentlichen Produktion in dieser Sitzung.
 
-## Zuletzt bestätigter Play-Stand
+## Bestätigter interner Test vom Oktober 2026
 
 | Punkt | Bestätigter Stand |
 | --- | --- |
@@ -21,6 +21,26 @@ Stand: **20.10.2026**. Der interne Test ist aktiv. Eine öffentliche Produktions
 | Nächster Schritt | Store-Icon ergänzen und Funktionen auf dem Gerät prüfen |
 
 Der Eintrag dokumentiert den ersten internen Test vom Oktober 2026. Die aktuelle direkte APK steht im oben verlinkten GitHub-Release.
+
+## Signiertes App-Bundle 0.56 – 11.12.2026
+
+Die Datei für den nächsten Upload liegt unter `android/app/build/outputs/bundle/release/app-release.aab`. Sie enthält den Android-Arbeitsstand vom 11.12.2026 einschließlich der Änderungen an HTTPS-Zertifikaten, der PlayStation-Importvorschau und den Spieldaten-Beschriftungen. `bundletool validate` und die Signaturprüfung waren erfolgreich. Das Bundle meldet Paket `de.gamescollection.viewer`, Version **0.56**, VersionCode **15**, minSdk 26 und targetSdk 36. Das Uploadzertifikat stimmt mit dem bisherigen Zertifikat überein.
+
+R8 hat den Release-Code im Full Mode optimiert und verschleiert. Die passende Zuordnungsdatei ist im Bundle eingebettet und liegt zusätzlich unter `android/app/build/outputs/mapping/release/mapping.txt`. Die Datei enthält 2.879.720 Byte unkomprimierten DEX-Code und ist insgesamt 4.335.401 Byte groß. Ihr SHA-256 lautet `7e0555e164c7817f226f702a869b3a28a9900ba0c708d0ef6aee8d586c2c8dd1`.
+
+Der Upload und die anschließende Bewertung durch Play Console stehen aus. [Android-Prüfung](../ANDROID_REVIEW.md#android-release-bundle-056--11122026)
+
+## Signiertes App-Bundle 0.56 – 10.12.2026
+
+Der lokale Build vom 10.12.2026 wurde im Standard-Ausgabepfad am 11.12.2026 durch das neuere App-Bundle ersetzt. `bundletool` bestätigte damals Paket `de.gamescollection.viewer`, Version **0.56**, VersionCode **15**, minSdk 26 und targetSdk 36. Die Signatur stimmte mit dem bisherigen Uploadzertifikat überein. Das Bundle enthielt die R8-Zuordnungsdatei und 2.866.376 Byte unkomprimierten DEX-Code. Die AAB-Datei war 4.321.355 Byte groß. Ihr SHA-256 lautete `9c4b7d18fa789547aae9b6f6e61dd96e8fc68f006432ca8d323d0442a868285a`.
+
+[Android-Prüfung vom 10.12.2026](../ANDROID_REVIEW.md#android-056--10122026)
+
+## Play-Hinweise zu DEX und randloser Anzeige – 10.12.2026
+
+Die Play Console zeigt im Betreiber-Screenshot für Bundle **0.55 / Code 14** eine DEX-Verschleierung von 0 % und einen Hinweis zur randlosen Android-Anzeige. Die Aufnahme belegt das erfasste Bundle und die Hinweise. Die aktuelle Track-Freigabe wurde dabei nicht geprüft. Google nennt für Apps über 10 MB DEX-Code eine Schwelle von 25 % je anwendbarer Kategorie ab 15.02.2027. [DEX-Anforderungen von Google Play](https://support.google.com/googleplay/android-developer/answer/18852573)
+
+Der lokale Release-Build verwendet jetzt R8 und Ressourcenverkleinerung. Das signierte Vergleichsbundle 0.55 / Code 14 enthält **2.866.376 statt 22.365.836 Byte** unkomprimierten DEX-Code. Die R8-Zuordnungsdatei liegt zusätzlich im Bundle. `bundletool validate`, Paket-/Versionsabgleich, die Signaturprüfung und der Vergleich mit dem bisherigen Uploadzertifikat waren erfolgreich. Der SHA-256 des optimierten Vergleichsbundles lautet `3823ae7391220e946b71403680be245e53dc1db68010c2276c43b822ace6d866`. Die Größe ist lokal gemessen. Für den nächsten Upload wurde das optimierte Bundle 0.56 / Code 15 gebaut. [Android-Prüfung](../ANDROID_REVIEW.md#r8-und-randlose-anzeige--10122026)
 
 ## Links zur Fortsetzung
 
@@ -70,7 +90,7 @@ Vor einem bewussten Wechsel von der bisherigen APK zur Play-Version sämtliche O
 
 Der lokale Build `./gradlew --offline --no-daemon bundleRelease` erzeugte `app/build/outputs/bundle/release/app-release.aab` aus dem Arbeitsbaum. `bundletool validate` und der Manifestabgleich bestätigten Paket `de.gamescollection.viewer`, Version 0.55 und VersionCode 14. `jarsigner` bestätigte die Signatur mit den bereits vom früheren Bundle bekannten Warnungen. Der Zertifikatfingerabdruck stimmt mit dem dokumentierten Uploadzertifikat überein. SHA-256 des AAB: `4b7bd44e4bd28796cfc34c1aa0aff210a41b4255c88c788bb925784398c55fc7`.
 
-Vorgeschlagener interner Release-Name: `0.55 (14) – Geschlossener Test`. Upload, Prüfung des VersionCodes in Play Console und Freigabe des geschlossenen Tests durch den Betreiber stehen aus.
+Vorgeschlagener interner Release-Name: `0.55 (14) – Geschlossener Test`. Der Betreiber-Screenshot vom 10.12.2026 zeigt das erfasste Bundle. Eine Track-Freigabe wurde dabei nicht geprüft.
 
 ## Build, Quellstand und Prüfungen
 
@@ -89,7 +109,7 @@ source .toolchain/env.sh
 - App Bundle erstellt und signiert: `app/build/outputs/bundle/release/app-release.aab` (7.732.568 Bytes).
 - Lokale APK: `app/build/outputs/apk/release/Games-Collection-0.7-release.apk` (8.052.226 Bytes).
 - `jarsigner -verify` bestätigt die AAB-Signatur, meldet aber selbst signiertes Zertifikat, fehlenden Zeitstempel und Unterschiede zwischen JarFile-/JarInputStream-Lesewegen wegen Manifest-Anordnung. Google hat den Upload anschließend verarbeitet und als Artefakt angenommen.
-- SDK-XML- und Gradle-Veraltungshinweise vorhanden. Shrinking bleibt bewusst deaktiviert; kein Umbau nur zum Ausblenden einer Store-Warnung.
+- SDK-XML- und Gradle-Veraltungshinweise vorhanden. Shrinking war bei diesem historischen Testbuild noch deaktiviert.
 - Keine neue Geräte-/Sicht-, Lifecycle-, Keystore- oder Live-IGDB-Prüfung. Die offenen Punkte aus [ANDROID_REVIEW.md](../ANDROID_REVIEW.md) bleiben bestehen. Backend und Container wurden für diesen Play-Vorgang nicht neu geprüft oder bereitgestellt.
 
 Der Build enthält den lokalen Arbeitsstand einschließlich der bereits vorher vorhandenen Änderungen an der Posteranzahl (1–3 pro Reihe, Standard 2). Es ist kein reiner Build eines unveränderten Git-Commits. Vorbestehende Änderungen an `.env.example`, `PROJECT_CONTEXT.md`, `android/README.md`, `CollectionUi.kt` und `CollectionViewModel.kt` wurden erhalten. Build-Metadaten beweisen daher nicht, dass alle enthaltenen Änderungen bereits gepusht oder im GitHub-APK-Asset enthalten sind.

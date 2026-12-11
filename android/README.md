@@ -12,6 +12,8 @@ Verknüpfe Steam im Systembrowser mit demselben Games-Collection-Konto. Kehre zu
 
 Die Sony-Anmeldung und die Seite mit dem Sitzungscode öffnen sich im Systembrowser. Der Import übernimmt bestätigte PS4-/PS5-Exemplare und zuordenbare Aktivitäten. Wähle je Titel, ob eine abweichende eigene Spielzeit übernommen werden soll. Die App synchronisiert zuerst wartende Sammlungsänderungen und lädt anschließend die bestätigte Sammlung erneut. Trophäenfortschritt und gemeldete PSN-Zeit funktionieren aus dem Offline-Bestand. Einzelne Trophäen werden beim Öffnen online geladen.
 
+Fehlende Cover kann ein Server mit der PlayStation-Cover-Korrektur beim erneuten Import ergänzen. Lade die Bibliothek, wähle die vorhandenen Titel mit **Cover ergänzen** und tippe auf **Auswahl übernehmen**. Wurde ein Cover bereits im Web ergänzt, genügt es, die Sammlung in der App zu synchronisieren.
+
 **Trophäen aktualisieren** gleicht dort den Trophäenstand für vorhandene PlayStation-Exemplare ab. Falls der PSN-Zugang abgelaufen ist, fragt der Dialog nach einem neuen Sitzungscode.
 
 ### DLCs und Erweiterungen
@@ -102,6 +104,16 @@ Play- und bisherige Release-APKs haben unterschiedliche Signaturen; vor einem We
 3. Bei HTTP die Option „HTTP für lokale Tests zulassen“ aktivieren. Ohne Protokollangabe ergänzt die App beim Verbinden automatisch `http://`, wenn die Option aktiviert ist, andernfalls `https://`. Ein ausdrücklich eingegebenes Protokoll bleibt erhalten; `http://` benötigt weiterhin die Freigabe. HTTPS ist für den regulären Betrieb empfohlen.
 4. Mit deinem bestehenden Games-Collection-Konto anmelden.
 
+### Eigenes HTTPS-Zertifikat im Heimnetz
+
+Gib im Serverdialog die `https://`-Adresse ein, die im Zertifikat eingetragen ist. Aktiviere unter „HTTP für lokale Tests zulassen“ die Checkbox **Eigenes Zertifikat zulassen**. Wähle über **Zertifikat auswählen** das öffentliche X.509-Zertifikat deines Servers oder deiner privaten CA im PEM- oder DER-Format und tippe auf **Verbinden**. Kopiere dafür die öffentliche Zertifikatsdatei aufs Gerät. Der private Schlüssel gehört auf den Server.
+
+Die Auswahl bleibt für diesen Server nach einem App-Neustart erhalten. Kehre zum Serverdialog zurück, um das Zertifikat zu ersetzen oder die Option abzuwählen. Für Aktionen im Systembrowser gilt der Zertifikatsspeicher des Browsers bzw. von Android.
+
+Bei Caddy mit `tls internal` importierst du die `root.crt` aus dem Datenvolume der laufenden Caddy-Instanz. Im Docker-Container liegt sie standardmäßig unter `/data/caddy/pki/authorities/local/root.crt`. Gib die externe HTTPS-Adresse mit dem veröffentlichten Port ein. Der in Caddy konfigurierte Name oder die IP muss im Serverzertifikat stehen. Den Fingerabdruck der exportierten Datei kannst du mit `openssl x509 -in root.crt -noout -fingerprint -sha256` vergleichen. [Caddy-Dokumentation](https://caddyserver.com/docs/running)
+
+Bei Zugriff über eine LAN-IP senden TLS-Clients üblicherweise keinen SNI-Servernamen. Wenn Caddy im Container lediglich ein Zertifikat für die externe LAN-IP hat und die interne Listener-IP davon abweicht, setze im globalen Caddyfile-Block `default_sni <LAN-IP>`. Dann kann Caddy das Zertifikat für die LAN-IP auch bei solchen Verbindungen auswählen. [Caddy-Option `default_sni`](https://caddyserver.com/docs/caddyfile/options#default_sni)
+
 Unter „Profil → Einstellungen“ lassen sich Design, Posteranzahl pro Reihe und Serveradresse ändern. Das Dropdown bietet 1, 2 oder 3 Poster pro Reihe; die Postergröße passt sich an die Bildschirmbreite an. Standard sind 2 Poster pro Reihe; darauf lässt sich die Auswahl zurücksetzen. Die bisherige Slider-Einstellung wird durch diesen Standard ersetzt. Design und Posteranzahl werden lokal auf diesem Gerät gespeichert, bleiben bei Serverwechsel erhalten und ändern nicht die Darstellung im Browser.
 
 Unter **Profil → Einstellungen → Darstellung auf diesem Gerät → Spieltitel in der Sammlung** wählst du **Unter dem Cover** (Standard) oder **Im Cover**. Die Einstellung gilt für beide Designs und bleibt nach einem Neustart oder Serverwechsel auf dem Gerät erhalten. Besitzplattformen und Exemplarzahl stehen jeweils unter dem Cover.
@@ -136,14 +148,14 @@ Noch nicht gespeicherte Editorentwürfe verwenden weiterhin Android-Saved-State.
 - Die API verwendet die bestehenden Flask-Sitzungs-Cookies und den vorhandenen CSRF-Schutz. Bei einer abgelaufenen Sitzung fordert die App eine erneute Anmeldung an. Ein abgelaufenes CSRF-Token wird einmal erneuert und die abgewiesene Anfrage wiederholt.
 - Sitzungscookies und CSRF-Token bleiben im Arbeitsspeicher. Nur dauerhafte Cookies für „Eingeloggt bleiben“ werden verschlüsselt im privaten App-Speicher abgelegt; der Schlüssel liegt im Android Keystore. Passwörter werden nicht gespeichert. Ohne nutzbaren Keystore bleibt die Sitzung auf den laufenden App-Prozess begrenzt. Android-Backups sind deaktiviert.
 - Die API überträgt Anmelde-Cookies nur an den eingestellten Server einschließlich Protokoll und Port. HTTP-Weiterleitungen werden nicht automatisch verfolgt. Gib daher direkt die endgültige Serveradresse an, etwa die HTTPS-Adresse statt ihrer HTTP-Weiterleitung. IGDB-Cover werden separat über HTTPS geladen. Synchronisierte eigene Cover werden angemeldet vom Sammlungsserver geladen. Ohne Verbindung zeigt die App das IGDB-Cover, falls es verfügbar ist, oder einen Platzhalter. Noch ausstehende eigene Cover werden lokal aus der Warteschlange angezeigt.
-- HTTPS-Zertifikatsfehler werden nicht übergangen. Verwende ein Zertifikat, dem Android vertraut.
+- Standardmäßig gilt der Android-Zertifikatsspeicher. Bei „Eigenes Zertifikat zulassen“ verwendet die App das ausgewählte Zertifikat als Vertrauensanker für die konfigurierte HTTPS-Adresse einschließlich Port. Sie prüft weiterhin Servernamen, Ablaufdatum und Zertifikatskette.
 - HTTP ist technisch für lokale Testinstallationen vorgesehen und muss im Verbindungsdialog ausdrücklich aktiviert werden. Dabei werden auch Anmeldedaten unverschlüsselt übertragen. Für HTTP muss auf dem Server `SESSION_COOKIE_SECURE=false` gelten; für HTTPS empfiehlt sich `true`.
 
 ## Selbst bauen
 
 Benötigt werden ein JDK 17, das Android SDK mit Plattform 36 und Build-Tools 35.0.0. Am einfachsten öffnest du den Ordner `android/` in Android Studio und installierst die vom Projekt angeforderten SDK-Komponenten. Wähle JDK 17 als Gradle-JDK. Alternativ installiere die offiziellen [Android Command-Line-Tools](https://developer.android.com/studio#command-line-tools-only).
 
-Für die reguläre Weitergabe wird die **Release-Variante** verwendet. Debug bleibt für Entwicklung und Fehlersuche verfügbar. Release ist ausdrücklich nicht debuggable; Code- und Ressourcenverkleinerung bleiben zunächst deaktiviert, damit keine zusätzlichen R8-/Reflection-Änderungen mit der Umstellung vermischt werden.
+Für die reguläre Weitergabe wird die **Release-Variante** verwendet. R8 optimiert, verkleinert und verschleiert den Code. Gradle entfernt außerdem ungenutzte Ressourcen. Debug bleibt für Entwicklung und Fehlersuche verfügbar. Die zum Release gehörende `android/app/build/outputs/mapping/release/mapping.txt` zusammen mit dem gebauten Artefakt aufbewahren, um verschleierte Stacktraces zuordnen zu können. [R8-App-Optimierung](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization/)
 
 ### Signierung einmalig einrichten
 
@@ -186,7 +198,7 @@ Mit derselben lokalen Release-Signierung und JDK-/SDK-Konfiguration:
 ./gradlew testReleaseUnitTest lintRelease assembleRelease bundleRelease
 ```
 
-Ausführen im Ordner `android/`. Das Bundle liegt ausgehend vom Repository-Hauptverzeichnis unter `android/app/build/outputs/bundle/release/app-release.aab`; der Dateiname enthält keine Versionsnummer. Die Metadaten vor einem Upload prüfen. VersionCode **4 ist bereits in Play verwendet**; für einen neuen Upload zuerst einen höheren Code mit dem Betreiber abstimmen. Der vorhandene Build wurde am 20.10.2026 hochgeladen und als interner Test eingeführt. Neue GitHub-Assets, Tags oder Releases entstehen dadurch nicht.
+Ausführen im Ordner `android/`. Das Bundle liegt ausgehend vom Repository-Hauptverzeichnis unter `android/app/build/outputs/bundle/release/app-release.aab`. Der Dateiname enthält keine Versionsnummer. Die Metadaten und den passenden R8-Bericht vor einem Upload prüfen. Die Play Console führt laut Betreiber-Screenshot bereits ein Bundle mit VersionCode **14**. Das signierte Bundle **0.56 / VersionCode 15** ist lokal für den nächsten Upload vorbereitet. [Play-Stand](PLAY_STORE.md#signiertes-app-bundle-056--11122026)
 
 Der lokale Keystore signiert den Upload. Die an Nutzer ausgelieferten Play-APKs signiert Google mit dem eingerichteten Google-App-Signaturschlüssel. Lokalen Keystore und `signing.properties` weiterhin sicher sichern und auf andere Build-Rechner übertragen, nicht neu erzeugen. Weitere Angaben und offene Store-Aufgaben stehen in [PLAY_STORE.md](PLAY_STORE.md).
 

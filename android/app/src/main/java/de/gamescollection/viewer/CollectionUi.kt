@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -48,11 +49,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -69,6 +72,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.activity.ComponentActivity
@@ -76,12 +80,16 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val DarkColors = darkColorScheme(
     primary = Color(0xFFAA9BFF), onPrimary = Color(0xFF251457),
@@ -99,6 +107,9 @@ private val EditorialColors = lightColorScheme(
     surfaceVariant = Color(0xFFECE4D7), onSurfaceVariant = Color(0xFF655C51),
     outline = Color(0xFF897F72)
 )
+
+private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
+    @Composable get() = systemBars.union(displayCutout)
 
 @Composable fun CollectionApp(model: CollectionViewModel, requestedFriendAccount: String?,
     consumeFriendRequest: () -> Unit) {
@@ -119,7 +130,7 @@ private val EditorialColors = lightColorScheme(
     }
     var wishTab by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
     val activity = LocalActivity.current as? ComponentActivity
-    SideEffect {
+    LaunchedEffect(activity, state.theme) {
         val style = if (state.theme == "editorial") SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
             else SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         activity?.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
@@ -127,6 +138,7 @@ private val EditorialColors = lightColorScheme(
     CollectionTheme(model.coverClient, if (state.theme == "editorial") EditorialColors else DarkColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             var serverDialog by rememberSaveable { mutableStateOf(false) }
+            var serverSetup by rememberSaveable { mutableStateOf(state.server.isEmpty()) }
             var queueOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var friendsOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var settingsOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
@@ -162,8 +174,8 @@ private val EditorialColors = lightColorScheme(
             val adding = model.editor.adding && model.editor.open
             var linkSearchOpen by rememberSaveable(state.server, state.username, selected?.id) { mutableStateOf(false) }
 
-            if (state.server.isEmpty()) {
-                ServerScreen(state, onConnect = { address, http -> model.connect(address, http) })
+            if (serverSetup || state.server.isEmpty()) {
+                ServerScreen(state, model::connect, onConnected = { serverSetup = false })
             } else if (state.username == null) {
                 LoginScreen(state, model::login, { model.connect() }, { serverDialog = true })
             } else if (state.administrationOnly) {
@@ -171,6 +183,7 @@ private val EditorialColors = lightColorScheme(
             } else {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets.safeDrawing,
                     topBar = {
                         TopAppBar(title = {
                             Column {
@@ -185,10 +198,12 @@ private val EditorialColors = lightColorScheme(
                             if (tab == 3) IconButton(onClick = { model.loadDiscovery(force = true) }, enabled = !state.busy && !model.discovery.loading) {
                                 Icon(Icons.Default.Refresh, "Beliebte Spiele aktualisieren")
                             } else IconButton(onClick = model::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, "Änderungen synchronisieren") }
-                        }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
+                        }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                            windowInsets = WindowInsets.systemBarsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     },
                     bottomBar = {
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
+                            windowInsets = WindowInsets.systemBarsAndCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)) {
                             NavItem("Sammlung", NativeIcons.Library, tab == 0) { tab = 0 }
                             NavItem("Entdecken", NativeIcons.Discover, tab == 3) { tab = 3; searchOpen = false }
                             NavItem("Filter", NativeIcons.Filters, tab == 0 && filter.active) { tab = 0; filtersOpen = true }
@@ -198,10 +213,12 @@ private val EditorialColors = lightColorScheme(
                     },
                     floatingActionButton = {
                         if (tab == 0) FloatingActionButton(onClick = model::showSearch,
+                            // Material 3 measures this slot with insets, but places it at the window edge.
+                            modifier = Modifier.windowInsetsPadding(WindowInsets.systemBarsAndCutout.only(WindowInsetsSides.End)),
                             containerColor = MaterialTheme.colorScheme.primaryContainer) { Icon(Icons.Default.Add, "Spiel hinzufügen") }
                     }
                 ) { padding ->
-                    Column(Modifier.padding(padding).fillMaxSize()) {
+                    Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
                         if (!state.connected || state.queue.isNotEmpty()) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (state.queue.isEmpty()) "Offline · lokal gespeicherte Sammlung"
@@ -264,11 +281,12 @@ private val EditorialColors = lightColorScheme(
             }
             if (serverDialog) Dialog(onDismissRequest = { if (!state.busy) serverDialog = false }) {
                 Surface(shape = RoundedCornerShape(24.dp)) {
-                    ServerScreen(state, { address, http -> model.connect(address, http); serverDialog = false },
-                        { serverDialog = false })
+                    ServerScreen(state, model::connect, onConnected = { serverDialog = false },
+                        onCancel = { serverDialog = false })
                 }
             }
-            if (filtersOpen && state.username != null) ModalBottomSheet(onDismissRequest = { filtersOpen = false }) {
+            if (filtersOpen && state.username != null) ModalBottomSheet(onDismissRequest = { filtersOpen = false },
+                contentWindowInsets = { WindowInsets.safeDrawing }) {
                 FilterPanel(state, filter, model.visibleGames.size, model::changeFilter, { filtersOpen = false })
             }
             if (searchOpen && state.username != null && tab == 0) CollectionSearchPopup(
@@ -307,11 +325,12 @@ private val EditorialColors = lightColorScheme(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun AdministrationScreen(state: ViewerState, changeServer: () -> Unit, logout: () -> Unit) {
     val context = LocalContext.current
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("Games Collection") })
+    Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = {
+        TopAppBar(title = { Text("Games Collection") },
+            windowInsets = WindowInsets.systemBarsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
     }) { padding ->
         Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Serververwaltung", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
@@ -348,11 +367,13 @@ private val EditorialColors = lightColorScheme(
 @Composable private fun CollectionSearchPopup(query: String, changeQuery: (String) -> Unit, matches: Int, close: () -> Unit) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
+    val safeDrawing = WindowInsets.safeDrawing
+    val top = safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
     val offset = with(LocalDensity.current) { top.roundToPx() }
     Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, offset), onDismissRequest = { keyboard?.hide(); close() },
         properties = PopupProperties(focusable = true)) {
-        Surface(modifier = Modifier.padding(horizontal = 16.dp).widthIn(max = 560.dp).fillMaxWidth(),
+        Surface(modifier = Modifier.padding(safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues())
+            .padding(horizontal = 16.dp).widthIn(max = 560.dp).fillMaxWidth(),
             shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp, shadowElevation = 16.dp) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -388,27 +409,93 @@ private val EditorialColors = lightColorScheme(
         modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)))
 }
 
-@Composable private fun ServerScreen(state: ViewerState, onConnect: (String, Boolean) -> Unit, onCancel: (() -> Unit)? = null) {
+@Composable private fun ServerScreen(
+    state: ViewerState,
+    onConnect: (String, Boolean, String?) -> Unit,
+    onConnected: () -> Unit,
+    onCancel: (() -> Unit)? = null
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var address by rememberSaveable { mutableStateOf(state.server) }
     var allowHttp by rememberSaveable { mutableStateOf(state.server.startsWith("http://")) }
-    Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp)
+    var allowCertificate by rememberSaveable { mutableStateOf(state.serverCertificate != null) }
+    var certificate by rememberSaveable { mutableStateOf(state.serverCertificate) }
+    var certificateServer by rememberSaveable { mutableStateOf(state.server.takeIf { certificate != null }) }
+    var loadingCertificate by remember { mutableStateOf(false) }
+    var certificateError by rememberSaveable { mutableStateOf<String?>(null) }
+    var connecting by rememberSaveable { mutableStateOf(false) }
+    val httpsAddress = runCatching { ServerAddress.normalize(address, allowHttp) }.getOrNull()
+        ?.takeIf { it.startsWith("https://") }
+    val selectedCertificate = certificate.takeIf { httpsAddress != null && httpsAddress == certificateServer }
+    val enabled = !state.busy && !loadingCertificate
+    val pickCertificate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && httpsAddress != null && allowCertificate) {
+            loadingCertificate = true
+            certificateError = null
+            scope.launch {
+                try {
+                    certificate = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use(ServerCertificate::read)
+                            ?: error("Datei nicht verfügbar")
+                    }
+                    certificateServer = httpsAddress
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    certificateError = "Wähle ein gültiges öffentliches X.509-Zertifikat im PEM- oder DER-Format."
+                } finally {
+                    loadingCertificate = false
+                }
+            }
+        }
+    }
+    LaunchedEffect(connecting, state.busy, state.connected, state.error) {
+        if (connecting && !state.busy) {
+            connecting = false
+            if (state.connected && state.error == null) onConnected()
+        }
+    }
+    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp)
         .widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Spacer(Modifier.height(20.dp))
         BrandIcon(48.dp)
         Text("Deine Sammlung.\nÜberall dabei.", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text("Verbinde die App mit deinem Games-Collection-Server.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         FormTextField(address, { address = it }, modifier = Modifier.fillMaxWidth(), label = "Serveradresse",
-            placeholder = "https://games.example.org", singleLine = true, enabled = !state.busy,
+            placeholder = "https://games.example.org", singleLine = true, enabled = enabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(allowHttp, { allowHttp = it }, enabled = !state.busy)
-            Text("HTTP für lokale Tests zulassen", style = MaterialTheme.typography.bodyMedium)
+        Column {
+            ServerOption("HTTP für lokale Tests zulassen", allowHttp, enabled) { allowHttp = it }
+            ServerOption("Eigenes Zertifikat zulassen", allowCertificate, enabled) { allowCertificate = it }
+            if (allowCertificate) {
+                Text(if (httpsAddress == null) "Gib eine HTTPS-Serveradresse ein."
+                    else "Wähle das öffentliche Zertifikat deines Servers oder deiner eigenen Zertifizierungsstelle.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { pickCertificate.launch(arrayOf("*/*")) }, enabled = enabled && httpsAddress != null) {
+                    Text(if (selectedCertificate == null) "Zertifikat auswählen" else "Ausgewähltes Zertifikat ersetzen")
+                }
+                certificateError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
         }
         Text("Bei HTTP werden Anmeldedaten unverschlüsselt übertragen. Nutze möglichst HTTPS. Gib im WLAN die Adresse deines Servers an, nicht localhost.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { onConnect(address, allowHttp) }, enabled = !state.busy && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Verbinden") }
-        if (onCancel != null) TextButton(onClick = onCancel, enabled = !state.busy) { Text("Abbrechen") }
-        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Button(onClick = {
+            connecting = true
+            onConnect(address, allowHttp, selectedCertificate.takeIf { allowCertificate })
+        }, enabled = enabled && address.isNotBlank() && (!allowCertificate || selectedCertificate != null),
+            modifier = Modifier.fillMaxWidth()) { Text("Verbinden") }
+        if (onCancel != null) TextButton(onClick = onCancel, enabled = enabled) { Text("Abbrechen") }
+        if (!enabled) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable private fun ServerOption(label: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = change),
+        verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp), enabled = enabled)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -418,7 +505,7 @@ private val EditorialColors = lightColorScheme(
     // Password is deliberately not saveable or persisted.
     var password by remember { mutableStateOf("") }
     var rememberLogin by rememberSaveable { mutableStateOf(true) }
-    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BrandIcon(52.dp)
@@ -821,38 +908,46 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     var gameType by rememberSaveable { mutableStateOf(if (linkTitle == null) state.gameDefaults.gameType else IgdbGameType.ALL) }
     var searched by rememberSaveable { mutableStateOf(false) }
     FullScreenDialog(if (linkTitle == null) "Spiel hinzufügen" else "IGDB-Titel zuordnen", !state.busy, close) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Suche nach einem Titel in IGDB.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FormTextField(query, { query = it }, label = "Spieletitel", singleLine = true, enabled = !state.busy, modifier = Modifier.fillMaxWidth())
-            FormTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = "Release-Jahr (optional)", singleLine = true,
-                enabled = !state.busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            ChoiceField("Titeltyp", gameType.label, IgdbGameType.entries.map { it.label },
-                modifier = Modifier.fillMaxWidth(), enabled = !state.busy) { label ->
-                gameType = IgdbGameType.entries.first { it.label == label }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Suche nach einem Titel in IGDB.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FormTextField(query, { query = it }, label = "Spieletitel", singleLine = true,
+                        enabled = !state.busy, modifier = Modifier.fillMaxWidth())
+                    FormTextField(year, { year = it.filter(Char::isDigit).take(4) }, label = "Release-Jahr (optional)", singleLine = true,
+                        enabled = !state.busy, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                    ChoiceField("Titeltyp", gameType.label, IgdbGameType.entries.map { it.label },
+                        modifier = Modifier.fillMaxWidth(), enabled = !state.busy) { label ->
+                        gameType = IgdbGameType.entries.first { it.label == label }
+                    }
+                    Button(onClick = { searched = true; search(query, year, gameType) }, enabled = !state.busy && query.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Search, null); Spacer(Modifier.width(8.dp)); Text("IGDB durchsuchen")
+                    }
+                    Text(state.igdbStatus, style = MaterialTheme.typography.bodySmall)
+                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
             }
-            Button(onClick = { searched = true; search(query, year, gameType) }, enabled = !state.busy && query.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Search, null); Spacer(Modifier.width(8.dp)); Text("IGDB durchsuchen")
-            }
-            Text(state.igdbStatus, style = MaterialTheme.typography.bodySmall)
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (searched && results.isEmpty() && !state.busy && state.error == null) {
-                Text(if (linkTitle == null) "Keine Treffer. Ändere die Suche oder lege den Titel manuell an."
-                    else "Keine Treffer. Ändere die Suche oder gib die IGDB-ID ein.")
+                item {
+                    Text(if (linkTitle == null) "Keine Treffer. Ändere die Suche oder lege den Titel manuell an."
+                        else "Keine Treffer. Ändere die Suche oder gib die IGDB-ID ein.")
+                }
             }
             if (linkTitle == null) {
-                TextButton(onClick = { select(Game(title = query.trim())) }, enabled = !state.busy) { Text("Spiel manuell anlegen") }
+                item {
+                    TextButton(onClick = { select(Game(title = query.trim())) }, enabled = !state.busy) { Text("Spiel manuell anlegen") }
+                }
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(results, key = { it.igdbId ?: it.title }) { game ->
-                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth().clickable(enabled = !state.busy) { select(game) }) {
-                        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            GameCoverImage(game, null, Modifier.size(48.dp, 66.dp).clip(RoundedCornerShape(8.dp)))
-                            Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                                Text(game.title, fontWeight = FontWeight.Bold)
-                                Text(game.release, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (linkTitle == null) WishButton(game, wishlist)
-                            }
+            items(results, key = { it.igdbId ?: it.title }) { game ->
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !state.busy) { select(game) }) {
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GameCoverImage(game, null, Modifier.size(48.dp, 66.dp).clip(RoundedCornerShape(8.dp)))
+                        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                            Text(game.title, fontWeight = FontWeight.Bold)
+                            Text(game.release, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (linkTitle == null) WishButton(game, wishlist)
                         }
                     }
                 }
@@ -862,13 +957,23 @@ private fun statusIcon(status: String): ImageVector = when (status) {
 }
 
 @Composable internal fun FullScreenDialog(title: String, dismissible: Boolean, close: () -> Unit, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = { if (dismissible) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
+    Dialog(onDismissRequest = close, properties = DialogProperties(dismissOnBackPress = dismissible,
+        dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val lightBars = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        LaunchedEffect(window, lightBars) {
+            if (window != null) WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = lightBars
+                isAppearanceLightNavigationBars = lightBars
+            }
+        }
+        Scaffold(modifier = Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets.safeDrawing, topBar = {
                 TopAppBar(title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, navigationIcon = {
                     IconButton(onClick = close, enabled = dismissible) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück") }
-                })
-            }) { padding -> Box(Modifier.padding(padding).imePadding()) { content() } }
+                }, windowInsets = WindowInsets.systemBarsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            }) { padding ->
+            Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) { content() }
         }
     }
 }
@@ -1153,7 +1258,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 fields.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { (label, value) -> Metadata(label, value, Modifier.weight(1f)) }
+                        row.forEach { (label, value) -> Metadata(label, value, Modifier.weight(1f), emphasizeLabel = true) }
                     }
                 }
             }
@@ -1161,9 +1266,11 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     }
 }
 
-@Composable private fun Metadata(label: String, value: String, modifier: Modifier = Modifier) {
+@Composable private fun Metadata(label: String, value: String, modifier: Modifier = Modifier, emphasizeLabel: Boolean = false) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = if (emphasizeLabel) MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            else MaterialTheme.typography.labelSmall,
+            color = if (emphasizeLabel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value.ifEmpty { "–" }, style = MaterialTheme.typography.bodyMedium)
     }
 }

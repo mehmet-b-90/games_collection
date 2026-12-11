@@ -1,5 +1,57 @@
 # Games Collection – Projektkontext
 
+## Quellcodeübergabe 0.56 – 12.12.2026
+
+Der Stand für GitHub `main` umfasst Server/Web und Android 0.56 (Android-Code 15), die Coverkorrekturen beim PlayStation-Import, eigene HTTPS-Zertifikate in Android, das Zurücksetzen des Admin-Passworts und den optimierten Android-Release-Build. Vor der Übergabe bestanden 115 Backendtests mit temporären Datenbanken. Gradle bestätigte 58 bestandene Android-Release-JVM-Tests und Release-Lint ohne Befunde. `git diff --check` war erfolgreich. Der Auftrag umfasst den Quellcode samt Projektdokumentation. APK, Play-Bundle und Laufzeitstände sind in den jeweiligen Einträgen dokumentiert.
+
+## Google-Play-Bundle aus aktuellem Arbeitsbaum – 11.12.2026
+
+Das signierte App-Bundle **0.56 / Code 15** wurde aus dem aktuellen Android-Arbeitsbaum neu erstellt. Darin enthalten sind die Änderungen an eigenen HTTPS-Zertifikaten, der PlayStation-Importvorschau und den Spieldaten-Beschriftungen. R8 lief im Full Mode. Der unkomprimierte DEX-Code umfasst 2.879.720 Byte und die zugehörige Zuordnungsdatei liegt im Bundle. `bundletool`, die Signaturprüfung mit Abgleich des bisherigen Uploadzertifikats, alle 58 Release-JVM-Tests und Release-Lint waren erfolgreich. Upload und Bewertung in Play Console stehen aus. [App-Bundle und Prüfsumme](android/PLAY_STORE.md#signiertes-app-bundle-056--11122026) · [Android-Prüfung](ANDROID_REVIEW.md#android-release-bundle-056--11122026)
+
+## Frühere Typografie der Web-Spieldaten wiederhergestellt – 11.12.2026
+
+Nach Sichtung hat der Betreiber die lokale Übernahme der Android-Typografie für das Web zurückgenommen. Die sechs Feldbeschriftungen im Web verwenden wieder 0,68 rem, Großbuchstaben und die gedämpfte Textfarbe des jeweiligen Designs. Auch der PWA-Cache steht wieder auf v49. Die freigegebene Android-Typografie gilt weiterhin für die App. [Web-Prüfung](SERVER_REVIEW.md#typografie-der-web-spieldaten--11122026)
+
+## Android-Spieldaten: freigegebene Beschriftungen umgesetzt – 11.12.2026
+
+Nach ausdrücklicher Freigabe des Akzentfarben-Mockups erscheinen alle sechs Feldbeschriftungen unter „Spieldaten“ fett, mit 12 sp und `colorScheme.primary`: helles Violett in Cinematic Dark, Terrakotta in Editorial Shelf. `GameMetadata` aktiviert die Hervorhebung am gemeinsamen `Metadata`-Baustein. Andere Metadaten etwa unter Info und die Werte behalten ihre Darstellung. Bestehende Anordnung und Abstände bleiben erhalten. Die nachfolgenden Mockup-Einträge dokumentieren die vorherige Entwurfsphase; die dort ausstehende Freigabe ist damit erteilt.
+
+Prüfstand im [Android-Prüfprotokoll](ANDROID_REVIEW.md). Version 0.56 / Code 15 unverändert. Kein Commit, Push, Upload oder Release; vorbestehende lokale Änderungen erhalten.
+
+## Android-Spieldaten: Schriftgewicht als Mockup – 11.12.2026
+
+Der Betreiber wünscht fette Feldbeschriftungen, damit etwa Release, Entwickler und Publisher von ihren Werten unterscheidbar sind, und verlangt ausdrücklich vor der Änderung ein Mockup. Der aktuelle Bereich `GameMetadata` zeigt sechs Felder in zwei Spalten. Der vorgeschlagene Entwurf zeigt alle sechs Beschriftungen fett bei normal gesetzten Werten, mit bisherigen Abständen, Farben und Anordnung in beiden Designs. Ausschließlich Vorschau erstellt; App-Code unverändert, kein Build oder Veröffentlichung. Freigabe zur Umsetzung steht aus.
+
+Folgewunsch: Schriftgröße um eine Stufe erhöhen und erneut zuerst als Mockup zeigen. In der Vorschau die fetten Feldbeschriftungen von 11 auf 12 angehoben (geplante Android-Größe: 12 sp); Werte weiterhin 14, Anordnung und Farben erhalten. Noch keine Freigabe oder Änderung am App-Code.
+
+Weitere Vorschau auf Betreiberwunsch: alle sechs Beschriftungen weiterhin fett und 12 sp, jetzt in der jeweiligen Akzentfarbe (Cinematic Dark: helles Violett `#AA9BFF`, Editorial Shelf: Terrakotta `#A63E29`). Beide Designs im Mockup umschaltbar, Werte weiterhin normal gesetzt. App-Code unverändert; Umsetzung erst nach Freigabe.
+
+## PlayStation-Cover in Android – 11.12.2026
+
+Die Android-Vorschau kennzeichnet vorhandene Titel mit „Cover ergänzen“, wenn der Server beim erneuten Import ein fehlendes Standardcover nachtragen kann. Die App lädt danach die eigene Sammlung und übernimmt die Cover-Adresse in den lokalen Sammlungsstand. Bereits im Web ergänzte Cover erscheinen in Android nach der Synchronisierung desselben Kontos. Für das Nachtragen wird der Serverstand mit der PlayStation-Cover-Korrektur benötigt. [Importablauf](android/README.md#bibliotheksimporte) · [Android-Prüfung](ANDROID_REVIEW.md#playstation-cover-in-android--11122026)
+
+## Eigene HTTPS-Zertifikate in Android – 11.12.2026
+
+Im Serverdialog steht unter „HTTP für lokale Tests zulassen“ die Checkbox „Eigenes Zertifikat zulassen“. Sie zeigt die Aktion zur Auswahl eines öffentlichen X.509-Zertifikats im PEM- oder DER-Format an. Die App speichert die Auswahl mit der konfigurierten HTTPS-Adresse einschließlich Port. Sie prüft weiterhin Servernamen, Gültigkeit und Vertrauenskette. Die App akzeptiert ein selbst signiertes Serverzertifikat oder eine eigene CA. Browserfunktionen verwenden den Zertifikatsspeicher des Systems. Die Einrichtung ist im [Android-README](android/README.md#eigenes-https-zertifikat-im-heimnetz) beschrieben.
+
+56 Release-JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Neue Tests bestätigen die Ablehnung eines nicht ausgewählten oder abgelaufenen Zertifikats sowie eines abweichenden Hostnamens. Der zusätzliche lokale TLS-Test bestätigte eine von eigener CA signierte Serverkette und die Adressbindung. Die signierte APK 0.56 / Code 15 wurde lokal gebaut und verifiziert. Die Geräteprüfung im Heimnetz steht aus. [Android-Prüfung](ANDROID_REVIEW.md#eigene-https-zertifikate--11122026)
+
+Nach der Fehlermeldung im Heimnetz wurde die laufende Caddy-Instanz lesend geprüft. `root.crt` aus deren Datenvolume validiert die Live-Kette und den IP-SAN für den veröffentlichten HTTPS-Port 7000. OpenSSL bestätigte TLS 1.2 und 1.3 ohne SNI. Der App-TLS-Code erreichte `/api/session` mit HTTP 200 über SunJSSE und Conscrypt auf der JVM. In einer isolierten Caddy-Instanz ließ sich bei unterschiedlicher Listener- und Zertifikats-IP ein TLS-Abbruch ohne SNI reproduzieren. `default_sni` behebt diesen Fall und ist im laufenden Caddy bereits konfiguriert. Ob dies auch den früheren Gerätefehler erklärt, ist offen. Der Serverdialog gibt nun unterschiedliche Hinweise für eine fehlgeschlagene TLS-Aushandlung, einen abweichenden Hostnamen, die Gültigkeitsdauer und die Vertrauenskette aus. [Android-Prüfung](ANDROID_REVIEW.md#caddy-mit-lokalem-tls-geprüft--11122026)
+
+Der Betreiber bestätigte am 11.12.2026, dass die Android-Verbindung zur Caddy-Instanz im Heimnetz funktioniert. Zuvor wurde der Pfad des öffentlichen Stammzertifikats im Container abgeglichen.
+
+## Admin-Passwort und Benutzerzählung – 11.12.2026
+
+Der Reiter **Sicherheit** bündelt die Änderung der eigenen Admin-Zugangsdaten mit Prüfung des aktuellen Passworts. Für ausgesperrte Admins erzeugt der neue Terminalbefehl im App-Container ein Zufallspasswort und gibt es nach erfolgreicher Speicherung des Hashes auf stdout aus. Bei mehreren Admin-Konten ist der Benutzername erforderlich. Die Kennzahl „Registrierte Konten“ und der Reiter „Benutzer“ berücksichtigen ausschließlich reguläre Konten. Der PWA-Cache steht auf v48. Die Bereitstellung steht aus. [Serverbetrieb](docs/SERVER_BETRIEB.md#admin-passwort-ändern-oder-zurücksetzen) · [Prüfprotokoll](SERVER_REVIEW.md#admin-passwort-und-benutzerzählung--11122026)
+
+## Version 0.56 und Play-Bundle – 10.12.2026
+
+Die gemeinsame Version in `files/VERSION` steht auf **0.56**, der Android-VersionCode auf **15**. Das signierte lokale App-Bundle enthält die R8- und Anzeigeänderungen. Paket, Version, Uploadzertifikat und eingebettete R8-Zuordnungsdatei wurden geprüft. 54 Android-Release-Tests bestanden und Lint meldete 0 Befunde. Die APK enthält „Android-Version 0.56“. Ein neu gebautes lokales Podman-Image lieferte mit Gunicorn HTTP 200 für `/health` und zeigte „Web-Version 0.56“ in Web-App und Serververwaltung. Der Play-Upload und die erneute Console-Bewertung stehen aus. [Play-Bundle](android/PLAY_STORE.md#signiertes-app-bundle-056--10122026) · [Android-Prüfung](ANDROID_REVIEW.md#android-056--10122026) · [Serverprüfung](SERVER_REVIEW.md#serverweb-056--10122026)
+
+## Android-Play-Hinweise zu R8 und randloser Anzeige – 10.12.2026
+
+Auf Betreiberauftrag R8 für Android-Release-Builds aktiviert. Die vorhandene randlose Activity wurde um Insets für Displayausschnitte, Systemleisten und Tastatur in den eigenen Vollbilddialogen, der Navigation und der Suche ergänzt. Suchformular und Treffer scrollen gemeinsam. Der optimierte Vergleichsbuild bleibt bei 0.55 / Code 14. Die gemessene DEX-Größe sank von 22,37 auf 2,87 MB. Bundle-Struktur, Mapping und vorhandene Signierung sind geprüft. Die APK lief im Android-15-Emulator in beiden Designs. In Editorial Shelf funktionierte „Spiel hinzufügen“ im Querformat mit seitlicher Drei-Tasten-Navigation und ein Spiel ließ sich über den Editor speichern. Play listet den bisherigen Code 14 laut Betreiber-Screenshot. Die Korrektur liegt lokal vor. [Android-Prüfung](ANDROID_REVIEW.md#r8-und-randlose-anzeige--10122026) · [Play-Hinweise](android/PLAY_STORE.md#play-hinweise-zu-dex-und-randloser-anzeige--10122026)
+
 ## KI-Kennzeichnung für Play-Store-Assets geprüft – 10.12.2026
 
 Googles Hilfe sieht die Selbsterklärung je Asset vor und nennt keine Ausnahme für teilweise KI-generierte Bilder. Für die mit ImageGen erstellte Vorstellungsgrafik ist das KI-Label empfohlen. Rahmen, Hintergrund und Verpixelung der echten App-Aufnahmen wurden ohne generative KI erstellt. Der Betreiber bestätigte am 10.12.2026 den Upload der Vorstellungsgrafik mit KI-Label und der vier Smartphone-Screenshots ohne KI-Label. Die öffentliche Darstellung und Googles Prüfung wurden noch nicht verifiziert. [Einordnung](android/PLAY_STORE.md#ki-kennzeichnung-der-store-assets--10122026)
@@ -154,12 +206,12 @@ Geprüft: README-Inhalt vor und nach Entfernen des neuen Abschnitts identisch, b
 
 | Bereich | Verifizierter oder zuletzt dokumentierter Stand |
 | --- | --- |
-| Lokaler Quellstand | Arbeitsbaum auf `main` mit Server/Web und Android **0.55** aus `files/VERSION`, Android-Code 14. Änderungen und Prüfungen vom 08. und 09.12.2026 stehen in den neueren Einträgen oben. |
-| GitHub-Quellstand | Version 0.55 am 10.12.2026 per SSH auf `origin/main` gepusht. GitHubs öffentliche API bestätigte Commit `e94e1c1`. Der Status des Container-Builds wurde beim Push nicht geprüft. |
+| Lokaler Quellstand | `main` mit Server/Web und Android **0.56** aus `files/VERSION`, Android-Code 15. Änderungen und Prüfungen stehen in den datierten Einträgen oben. |
+| GitHub-Quellstand | Quellcodeübergabe **0.56** auf `main` am 12.12.2026. Der Container-Build und die Bereitstellung auf laufenden Instanzen sind separate Schritte. |
 | Direkte Android-APK | [GitHub-Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) seit 06.12.2026 veröffentlicht. Tag auf `6003b1e0138243a1fd34f674fd07b7b13bfd0417`. Der damals abgeglichene SHA-256 des Assets `games-collection-v0.50.apk` lautet `d1ba2a8d2b4257021a92f6322b5a594d384661292f406d9a0b2aeee1e9b40f4d`. |
 | Server-Image | GHCR `:latest` war für AMD64 und ARM64 auf Revision `6003b1e0138243a1fd34f674fd07b7b13bfd0417` veröffentlicht. Index-Digest `sha256:66b6216da2cd528a81e6d3aa4bbfb30035ed21cd28520a74dc2157c1cab0b3ff`. Ein numerischer GHCR-Tag `:0.50` wurde nicht gefunden. Der GitHub-Tag `v0.50` löst den nummerierten Workflow für `server-v*` nicht aus. |
 | Laufende Dienste | Lokaler Compose-Dienst aus dem Projektordner am 08.12.2026 als 0.51 auf Port 7000 mit `keep-id` und `:Z` verifiziert. Auf dem VPS waren beide persönlichen Importe laut Prüfung vom 06.12.2026 gesperrt. Registry-Abgleich und Bereitstellung auf einem laufenden Dienst sind getrennte Schritte. |
-| Google Play | Zuletzt bestätigt ist der interne Test 0.7 / Code 4. Details und offene Store-Schritte in [Google Play](android/PLAY_STORE.md). |
+| Google Play | Der interne Test 0.7 / Code 4 wurde im Oktober bestätigt. Der Betreiber-Screenshot vom 10.12.2026 zeigt ein von Play erfasstes Bundle 0.55 / Code 14. Das aktuelle signierte Bundle 0.56 / Code 15 wurde am 11.12.2026 lokal gebaut. Details und offene Store-Schritte in [Google Play](android/PLAY_STORE.md). |
 
 Offen bleiben die Entscheidung zur Registrierung, die VPS-Konfiguration und persönliche Testimporte sowie die Geräteprüfung in beiden Android-Designs. Die datierten Abschnitte darunter dokumentieren den jeweiligen Arbeits- und Prüfstand. Für diesen Abgleich wurden GitHub-Release, Tag und Branch, GHCR-Manifest und Plattform-Revisionen, der lokale APK-Hash, Quell- und Konfigurationsdateien sowie geänderte Dokumentationslinks und der Diff geprüft. Die funktionalen Prüfergebnisse darunter stammen aus den jeweiligen Sitzungen.
 

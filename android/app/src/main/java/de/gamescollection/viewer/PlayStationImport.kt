@@ -56,24 +56,28 @@ private fun JSONObject.psMinutes(field: String) = optLong(field, -1).takeIf { it
 internal data class PlayStationImportGame(
     val id: Int, val title: String, val platforms: List<String>, val addsCopy: Boolean,
     val canImport: Boolean, val reason: String, val minutes: Long?, val previous: Long?,
-    val existing: Boolean, val refreshTrophies: Boolean, val igdbMatch: Boolean,
+    val existing: Boolean, val refreshTrophies: Boolean, val igdbMatch: Boolean, val addsCover: Boolean,
 ) {
     val conflict: Boolean get() = minutes != null && previous != null && minutes != previous
-    val action: String get() = when {
-        reason.isNotEmpty() -> reason
-        addsCopy && existing -> "Digitales Exemplar ergänzen"
-        addsCopy && !igdbMatch -> "Neuer Titel · Digital · Ohne IGDB-Zuordnung"
-        addsCopy -> "Neuer Titel · Digital"
-        refreshTrophies -> "Trophäen und Fortschritt aktualisieren"
-        else -> "Vorhandenes Exemplar"
-    }
+    val action: String
+        get() {
+            if (reason.isNotEmpty()) return reason
+            val action = when {
+                addsCopy && existing -> "Digitales Exemplar ergänzen"
+                addsCopy && !igdbMatch -> "Neuer Titel · Digital · Ohne IGDB-Zuordnung"
+                addsCopy -> "Neuer Titel · Digital"
+                refreshTrophies -> "Trophäen und Fortschritt aktualisieren"
+                else -> "Vorhandenes Exemplar"
+            }
+            return if (addsCover) "$action · Cover ergänzen" else action
+        }
 
     companion object {
         fun parse(json: JSONObject) = PlayStationImportGame(json.getInt("id"), json.getString("title"),
             json.getJSONArray("platforms").strings(), json.getJSONArray("add_platforms").length() > 0,
             json.getBoolean("can_import"), json.text("reason"), json.psMinutes("minutes"),
             json.psMinutes("previous_minutes"), json.getBoolean("existing"), json.getBoolean("refresh_trophies"),
-            json.getBoolean("igdb_match"))
+            json.getBoolean("igdb_match"), json.optBoolean("add_cover"))
     }
 }
 

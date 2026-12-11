@@ -13,12 +13,13 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
 </head>
-<body class="admin-shell" data-account-id="{{ current_user.id }}">
+<body class="admin-shell">
     <svg class="admin-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <symbol id="admin-icon-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
         <symbol id="admin-icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/></symbol>
         <symbol id="admin-icon-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></symbol>
         <symbol id="admin-icon-game" viewBox="0 0 24 24"><path d="M7 6h10c2 0 3 1 3.5 3l1.2 6.5a3 3 0 0 1-5 2.5L14 15h-4l-2.7 3a3 3 0 0 1-5-2.5L3.5 9C4 7 5 6 7 6Z"/><path d="M7.5 9v4m-2-2h4m6.5-1h.01m2 3h.01"/></symbol>
+        <symbol id="admin-icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
         <symbol id="admin-icon-copies" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7l10-5Zm10 10-10 5-10-5m20 5-10 5-10-5"/></symbol>
         <symbol id="admin-icon-wishes" viewBox="0 0 24 24"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-5-7 5V5a1 1 0 0 1 1-1Z"/></symbol>
         <symbol id="admin-icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
@@ -46,7 +47,7 @@
                     <option value="editorial" {% if current_user.ui_theme == 'editorial' %}selected{% endif %}>Editorial Shelf</option>
                 </select>
                 <p id="adminThemeStatus" class="admin-feedback" role="status" hidden></p>
-                <button type="button" class="secondary-action" id="adminOwnAccountBtn">Kontodaten ändern</button>
+                <a class="secondary-action" id="adminOwnAccountLink" href="#sicherheit">Kontodaten ändern</a>
                 <form method="post" action="{{ url_for('auth.logout') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="secondary-action">Abmelden</button>
@@ -61,6 +62,7 @@
         <a href="#benutzer" data-admin-nav="benutzer">{{ icon('users') }} Benutzer</a>
         <a href="#registrierung" data-admin-nav="registrierung">{{ icon('wishes') }} Registrierung</a>
         <a href="#datenschutz" data-admin-nav="datenschutz">{{ icon('shield') }} Datenschutz &amp; Impressum</a>
+        <a href="#sicherheit" data-admin-nav="sicherheit">{{ icon('lock') }} Sicherheit</a>
         <a href="#wartung" data-admin-nav="wartung">{{ icon('database') }} Wartung</a>
     </nav>
 
@@ -78,7 +80,7 @@
             <dl class="admin-metrics">
                 <div class="admin-card admin-metric">
                     <dt>{{ icon('users') }} Registrierte Konten</dt>
-                    <dd><strong data-admin-metric="accounts">–</strong><small id="adminCountNote"></small></dd>
+                    <dd><strong data-admin-metric="accounts">–</strong></dd>
                 </div>
                 <div class="admin-card admin-metric">
                     <dt>{{ icon('game') }} Gespeicherte Spiele</dt>
@@ -257,6 +259,36 @@
             </div>
         </section>
 
+        <section data-admin-view="sicherheit" aria-labelledby="adminSecurityHeading" hidden>
+            <div class="admin-heading"><h1 id="adminSecurityHeading">Sicherheit</h1></div>
+            <section class="admin-card admin-security-card" aria-labelledby="adminOwnHeading">
+                <h2 id="adminOwnHeading">Eigene Zugangsdaten</h2>
+                <form id="adminOwnForm" method="post">
+                    <div class="admin-security-fields">
+                        <div>
+                            <label for="adminOwnName">Benutzername</label>
+                            <input id="adminOwnName" value="{{ current_user.username }}" required minlength="3" maxlength="150" autocomplete="username">
+                        </div>
+                        <div>
+                            <label for="adminOwnCurrentPassword">Aktuelles Passwort</label>
+                            <input id="adminOwnCurrentPassword" type="password" required autocomplete="current-password">
+                        </div>
+                        <div>
+                            <label for="adminOwnNewPassword">Neues Passwort</label>
+                            <input id="adminOwnNewPassword" type="password" minlength="8" maxlength="4096" autocomplete="new-password">
+                        </div>
+                        <div>
+                            <label for="adminOwnConfirmPassword">Neues Passwort wiederholen</label>
+                            <input id="adminOwnConfirmPassword" type="password" maxlength="4096" autocomplete="new-password">
+                        </div>
+                    </div>
+                    <p class="admin-feedback">Lass das neue Passwort leer, wenn du nur den Benutzernamen änderst.</p>
+                    <p id="adminOwnStatus" class="admin-feedback" role="status" hidden></p>
+                    <button type="submit" class="primary-action">Änderungen speichern</button>
+                </form>
+            </section>
+        </section>
+
         <section data-admin-view="wartung" aria-labelledby="adminMaintenanceHeading" hidden>
             <div class="admin-heading">
                 <h1 id="adminMaintenanceHeading">Wartung</h1>
@@ -285,10 +317,9 @@
         <article class="admin-user-row">
             <div class="admin-user-id">
                 <span class="admin-user-letter" aria-hidden="true"></span>
-                <div><strong></strong><small class="admin-user-role"></small></div>
+                <strong></strong>
             </div>
             <div class="admin-user-games"><span></span><small> Spiele</small></div>
-            <span class="admin-user-note" hidden></span>
             <button type="button" class="secondary-action">Bearbeiten</button>
         </article>
     </template>
@@ -314,25 +345,6 @@
             <div class="admin-dialog-actions">
                 <button type="button" class="secondary-action" id="adminBackToEdit">Abbrechen</button>
                 <button type="submit" class="danger-action">Konto löschen</button>
-            </div>
-        </form>
-    </dialog>
-
-    <dialog class="admin-dialog" id="adminOwnDialog" aria-labelledby="adminOwnHeading">
-        <form id="adminOwnForm">
-            <h2 id="adminOwnHeading">Eigene Kontodaten ändern</h2>
-            <label for="adminOwnName">Benutzername</label>
-            <input id="adminOwnName" required minlength="3" maxlength="150" autocomplete="username">
-            <label for="adminOwnCurrentPassword">Aktuelles Passwort</label>
-            <input id="adminOwnCurrentPassword" type="password" required autocomplete="current-password">
-            <label for="adminOwnNewPassword" class="admin-optional">Neues Passwort <small>Optional</small></label>
-            <input id="adminOwnNewPassword" type="password" minlength="8" maxlength="4096" autocomplete="new-password">
-            <label for="adminOwnConfirmPassword">Neues Passwort wiederholen</label>
-            <input id="adminOwnConfirmPassword" type="password" maxlength="4096" autocomplete="new-password">
-            <p id="adminOwnStatus" class="admin-feedback" role="status" hidden></p>
-            <div class="admin-dialog-actions">
-                <button type="button" class="secondary-action" data-close-dialog>Schließen</button>
-                <button type="submit" class="primary-action">Speichern</button>
             </div>
         </form>
     </dialog>

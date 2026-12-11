@@ -21,7 +21,7 @@ android {
         applicationId 'de.gamescollection.viewer'
         minSdk 26
         targetSdk 36
-        versionCode 14
+        versionCode 15
         versionName appVersion
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
@@ -51,9 +51,9 @@ android {
     buildTypes {
         release {
             debuggable false
-            // Shrinking is a separate change that needs runtime validation.
-            minifyEnabled false
-            shrinkResources false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
             if (releaseSigningReady) signingConfig signingConfigs.release
         }
     }

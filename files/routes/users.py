@@ -22,13 +22,11 @@ def get_users():
     statement = (
         db.select(User.id, User.username, User.is_admin, func.count(Game.id).label('games'))
         .outerjoin(Game, Game.user_id == User.id)
+        .where(User.is_admin.is_(False))
         .group_by(User.id, User.username, User.is_admin)
-        .order_by(User.is_admin.desc(), User.username_key, User.id)
+        .order_by(User.username_key, User.id)
     )
-    return [
-        {**row, 'games': None} if row['is_admin'] else dict(row)
-        for row in db.session.execute(statement).mappings()
-    ]
+    return [dict(row) for row in db.session.execute(statement).mappings()]
 
 @users_bp.route('/users/<int:user_id>', methods=['PUT', 'DELETE'])
 @login_required
@@ -73,7 +71,8 @@ def manage_account():
     if unexpected:
         return api_error(f'Unbekannte Felder: {", ".join(sorted(unexpected))}.')
     current_password = data.get('current_password')
-    if not isinstance(current_password, str) or not check_password_hash(current_user.password, current_password):
+    password_hash = current_user.password
+    if not isinstance(current_password, str) or not check_password_hash(password_hash, current_password):
         return api_error('Das aktuelle Passwort ist nicht korrekt.', 403)
     user = current_user._get_current_object()
     if request.method == 'DELETE':
@@ -109,10 +108,15 @@ def manage_account():
         return api_error('Das neue Passwort muss 8 bis 4096 Zeichen lang sein.')
     if new_password and new_password != confirmation:
         return api_error('Die neuen Passwörter stimmen nicht überein.')
+    if new_password:
+        # A concurrent reset must not be overwritten using the previous password.
+        changed = db.session.execute(db.update(User).where(User.id == user.id, User.password == password_hash)
+                                     .values(password=generate_password_hash(new_password)))
+        if not changed.rowcount:
+            db.session.rollback()
+            return api_error('Das Passwort wurde zwischenzeitlich geändert. Gib das aktuelle Passwort ein.', 409)
     user.username = username
     user.username_key = username_key
-    if new_password:
-        user.password = generate_password_hash(new_password)
     error = commit_changes('Benutzername existiert bereits.')
     return error or {'status': 'updated', 'username': user.username}
 

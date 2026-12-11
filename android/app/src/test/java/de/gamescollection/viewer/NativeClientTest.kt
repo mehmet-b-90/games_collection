@@ -117,5 +117,50 @@ class NativeClientTest {
         }
     }
 
+    @Test fun playStationReimportShowsCoverHintAndKeepsCoverInOfflineCollection() = runBlocking {
+        MockWebServer().use { server ->
+            val api = ApiClient.create(server.url("/").toString(), MemoryCookies())
+            server.enqueue(json("""{"api_version":1,"csrf_token":"token","authenticated":true}"""))
+            api.session()
+            server.takeRequest()
+            val row = JSONObject("""{
+                "id":1,"title":"Outlast 2","platforms":["PlayStation 4"],"add_platforms":[],
+                "can_import":true,"minutes":90,"previous_minutes":30,
+                "existing":true,"refresh_trophies":false,"igdb_match":false
+            }""")
+            fun preview() = json("""{
+                "preview_id":"test-preview","account_name":"Test","games":[$row],"warnings":[],"skipped":0
+            }""")
+            val code = "n".repeat(64)
+            server.enqueue(preview())
+            assertEquals("Vorhandenes Exemplar", api.playStationPreview(code).games.single().action)
+            assertEquals("/api/playstation/preview", server.takeRequest().path)
+            row.put("add_cover", true)
+            server.enqueue(preview())
+            val preview = api.playStationPreview(code)
+            assertEquals("Vorhandenes Exemplar · Cover ergänzen", preview.games.single().action)
+            val selection = PlayStationImportState(preview = preview, selected = setOf(1))
+            server.takeRequest()
+            server.enqueue(json("""{"imported":1}"""))
+            assertEquals(1, api.importPlayStation(preview, selection.selected, selection.replacements))
+            val request = server.takeRequest()
+            assertEquals("/api/playstation/import", request.path)
+            assertEquals(0, JSONObject(request.body.readUtf8()).getJSONArray("replace").length())
+
+            val cover = "https://image.api.playstation.com/vulcan/ap/rnd/cover.jpg"
+            server.enqueue(json("""{"platforms":["PlayStation 4"],"games":[{
+                "id":42,"version":2,"title":"Outlast 2","cover_url":"$cover","playtime_minutes":30,
+                "copies":[{"platform":"PlayStation 4","format":"Digital","edition":""}]
+            }]}"""))
+            val game = Game.fromJson(api.collection().getJSONArray("games").getJSONObject(0))
+            val offline = OfflineCollection("test-owner", "Test", listOf(game), listOf("PlayStation 4"))
+            val restored = OfflineCollection.decode(offline.encode()).visible().single()
+            assertEquals(42, restored.id)
+            assertEquals(cover, restored.cover)
+            assertEquals(1, restored.ownedCopies.size)
+            assertEquals(30, restored.playtimeMinutes)
+        }
+    }
+
     private fun json(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
 }

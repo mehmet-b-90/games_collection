@@ -406,9 +406,12 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(panel.status_code, 200)
         self.assertEqual(panel.headers['Cache-Control'], 'no-store')
         self.assertNotIn('id="gameModal"', panel.text)
+        self.assertIn('data-admin-view="sicherheit"', panel.text)
         self.assertTrue(admin.get('/api/session').json['capabilities']['admin_control_panel'])
-        self.assertEqual(admin.get(path).json, dict(accounts=1, admins=1, games=0, copies=0,
+        self.assertEqual(admin.get(path).json, dict(accounts=0, games=0, copies=0,
                                                     digital=0, physical=0, wishes=0))
+        self.assertEqual(admin.get('/api/users').json, [])
+        self.assertEqual(admin.delete('/api/account', json={'current_password': 'password1'}).status_code, 409)
 
         alice, bob, _ = self.friend_accounts()
         self.assertEqual(alice.get('/admin').status_code, 403)
@@ -424,6 +427,7 @@ class GamesCollectionTestCase(unittest.TestCase):
             })
             self.assertEqual(saved.status_code, 201, saved.json)
         with app.app_context():
+            db.session.add(User(username='Reserve', username_key='reserve', password=ADMIN_PASSWORD_HASH, is_admin=True))
             db.session.add(Game(user_id=1, title='Alter Admin-Titel', igdb_id=123))
             db.session.add(Friendship(user_low=1, user_high=2, requested_by=1, status='accepted'))
             for user_id in (1, 2):
@@ -433,10 +437,10 @@ class GamesCollectionTestCase(unittest.TestCase):
 
         overview = admin.get(path)
         self.assertEqual(overview.headers['Cache-Control'], 'no-store')
-        self.assertEqual(overview.json, dict(accounts=4, admins=1, games=2, copies=2, digital=1, physical=1, wishes=1))
+        self.assertEqual(overview.json, dict(accounts=3, games=2, copies=2, digital=1, physical=1, wishes=1))
         users = admin.get('/api/users').json
         self.assertEqual({user['username']: user['games'] for user in users},
-                         {'Admin': None, 'Alice': 1, 'Böb': 1, 'Charlie': 0})
+                         {'Alice': 1, 'Böb': 1, 'Charlie': 0})
         self.assertEqual(alice.get('/api/friends').json, {'friends': []})
         self.assertEqual(alice.post('/api/friends', json={'username': 'Admin'}).status_code, 404)
         self.assertEqual(alice.get('/api/friends/1/games').status_code, 403)
@@ -452,8 +456,113 @@ class GamesCollectionTestCase(unittest.TestCase):
             with self.subTest(method=method, url=url):
                 self.assertEqual(admin.open(url, method=method).status_code, 403)
         self.assertEqual(admin.delete('/api/users/1').status_code, 403)
-        self.assertEqual(admin.delete('/api/account', json={'current_password': 'password1'}).status_code, 409)
         self.assertFalse(alice.get('/api/session').json['user']['is_admin'])
+
+    def test_terminal_admin_reset_and_password_change_require_correct_credentials(self):
+        import re
+        from click.testing import CliRunner
+        from files.reset_admin_password import main
+
+        self.register()
+        self.add_game()
+        before = self.client.get('/api/games').json
+        reset = CliRunner().invoke(main)
+        temporary_password = reset.stdout.strip()
+        self.assertEqual(reset.exit_code, 0)
+        self.assertEqual(reset.stderr, '')
+        self.assertTrue(re.fullmatch(r'[A-Za-z0-9_-]{43}\n', reset.stdout))
+        self.assertEqual(self.client.get('/api/games').json, before)
+
+        anonymous = app.test_client()
+        self.assertEqual(anonymous.post('/api/session', json={'username': 'Admin', 'password': 'password1'}).status_code, 401)
+        app.config['WTF_CSRF_ENABLED'] = True
+        signed_in = anonymous.post('/api/session', json={'username': 'Admin', 'password': temporary_password},
+                                   headers={'X-CSRFToken': anonymous.get('/api/session').json['csrf_token']})
+        self.assertEqual(signed_in.status_code, 200)
+        headers = {'X-CSRFToken': signed_in.json['csrf_token']}
+        change = dict(username='Admin', current_password=temporary_password,
+                      new_password='new-password1', new_password_confirm='new-password1')
+        self.assertEqual(anonymous.put('/api/account', json=change).status_code, 400)
+        self.assertEqual(anonymous.put('/api/account', headers=headers,
+                                       json={**change, 'current_password': 'password1'}).status_code, 403)
+        self.assertEqual(anonymous.put('/api/account', headers=headers,
+                                       json={**change, 'new_password_confirm': 'mismatch'}).status_code, 400)
+        self.assertEqual(anonymous.put('/api/account', headers=headers, json=change).status_code, 200)
+        for password, status in ((temporary_password, 401), ('new-password1', 200)):
+            client = app.test_client()
+            token = client.get('/api/session').json['csrf_token']
+            login = client.post('/api/session', headers={'X-CSRFToken': token},
+                                json={'username': 'Admin', 'password': password})
+            self.assertEqual(login.status_code, status)
+        regular = app.test_client()
+        token = regular.get('/api/session').json['csrf_token']
+        self.assertEqual(regular.post('/api/session', headers={'X-CSRFToken': token},
+                                      json={'username': 'Tester', 'password': 'password1'}).status_code, 200)
+        self.assertEqual(regular.get('/api/games').json, before)
+
+    def test_terminal_reset_requires_admin_target_and_existing_writable_database(self):
+        from pathlib import Path
+        from click.testing import CliRunner
+        from werkzeug.security import check_password_hash
+        from files.reset_admin_password import main
+
+        self.register()
+        with app.app_context():
+            db.session.add(User(username='Reserve', username_key='reserve', password=ADMIN_PASSWORD_HASH, is_admin=True))
+            db.session.commit()
+        runner = CliRunner()
+        for args in ([], ['Tester'], ['Fehlt']):
+            result = runner.invoke(main, args)
+            self.assertEqual(result.exit_code, 1)
+            self.assertEqual(result.stdout, '')
+            self.assertTrue(result.stderr)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'nicht-vorhanden.db'
+            missing = runner.invoke(main, ['Admin'], env={'DATABASE_PATH': str(path)})
+            self.assertEqual(missing.exit_code, 1)
+            self.assertEqual(missing.stdout, '')
+            self.assertFalse(path.exists())
+
+        with app.app_context(), db.engine.begin() as connection:
+            connection.exec_driver_sql("""
+                CREATE TRIGGER reject_admin_password BEFORE UPDATE OF password ON user
+                BEGIN SELECT RAISE(ABORT, 'simulated failure'); END
+            """)
+        failed = runner.invoke(main, ['Reserve'])
+        self.assertEqual(failed.exit_code, 1)
+        self.assertEqual(failed.stdout, '')
+        with app.app_context(), db.engine.begin() as connection:
+            connection.exec_driver_sql('DROP TRIGGER reject_admin_password')
+        with app.app_context():
+            self.assertEqual(db.session.get(User, 1).password, ADMIN_PASSWORD_HASH)
+            self.assertEqual(User.query.filter_by(username='Reserve').one().password, ADMIN_PASSWORD_HASH)
+
+        targeted = runner.invoke(main, [' rEsErVe '])
+        self.assertEqual(targeted.exit_code, 0)
+        with app.app_context():
+            self.assertEqual(db.session.get(User, 1).password, ADMIN_PASSWORD_HASH)
+            self.assertTrue(check_password_hash(User.query.filter_by(username='Reserve').one().password,
+                                                targeted.stdout.strip()))
+
+    def test_terminal_reset_cannot_be_overwritten_using_prior_admin_password(self):
+        from click.testing import CliRunner
+        from files.reset_admin_password import main
+
+        admin = self.admin_client()
+        reset_password = []
+
+        def generate_after_terminal_reset(password):
+            reset = CliRunner().invoke(main)
+            self.assertEqual(reset.exit_code, 0)
+            reset_password.append(reset.stdout.strip())
+            return generate_password_hash(password)
+
+        with patch('files.routes.users.generate_password_hash', side_effect=generate_after_terminal_reset):
+            response = admin.put('/api/account', json=dict(username='Admin', current_password='password1',
+                                 new_password='other-password', new_password_confirm='other-password'))
+        self.assertEqual(response.status_code, 409)
+        login = app.test_client().post('/api/session', json={'username': 'Admin', 'password': reset_password[0]})
+        self.assertEqual(login.status_code, 200)
 
     def test_concurrent_admin_self_deletions_protect_last_admin(self):
         with app.app_context():

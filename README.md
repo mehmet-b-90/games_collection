@@ -29,7 +29,7 @@ Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
 - **Sammlung durchsuchen und auswerten** · Titel filtern und sortieren sowie Statistiken zu Spielen, Bewertungen, Plattformen und Formaten ansehen. Unter dem Cover stehen Besitzplattformen und Exemplarzahl. Die Position der Spieltitel lässt sich in den Darstellungseinstellungen wählen.
 - **Mit Freunden teilen** · Bestätigten Freunden Lesezugriff auf deine Sammlung geben und ihre Sammlungen ansehen.
 - **Profilbild personalisieren** · Unter **Einstellungen → Konto → Profilbild** einen von sechs Gaming-Avataren oder ein eigenes JPEG-, PNG- oder WebP-Bild wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch in Android und ist für bestätigte Freunde sichtbar.
-- **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Die Serververwaltung für Admin-Konten zeigt registrierte Konten, Spiele, Exemplare und Wunschlisteneinträge. Dort lassen sich Benutzer verwalten und konsistente SQLite-Backups exportieren.
+- **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Die Serververwaltung zeigt Kennzahlen zu den regulären Konten. Dort lassen sich Benutzer verwalten und konsistente SQLite-Backups exportieren.
 
 Die gemeinsame Versionsnummer von Server/Web und Android steht in [files/VERSION](files/VERSION). Beide Builds übernehmen sie automatisch. Unter **Einstellungen → Info** steht die Version des laufenden Webservers.
 
@@ -89,6 +89,10 @@ Compose lädt `ghcr.io/mehmet-b-90/games_collection:latest`. Öffne [http://loca
 ### Registrierung und Benachrichtigungen
 
 Unter **Serververwaltung → Registrierung** kannst du neue Konten per Einladungslink, per Admin-Freigabe oder über beide Wege zulassen. Bis du einen Modus speicherst, bleibt die Registrierung offen. Für jeden Einladungslink kannst du eine Gültigkeit von 1 bis 30 Tagen wählen. Sieben Tage sind vorausgewählt. Einladungen funktionieren einmal und können widerrufen werden. Anträge bleiben bis zur Freigabe ohne Anmeldemöglichkeit. SMTP benachrichtigt dich bei neuen Anfragen und lässt sich im Control Panel mit einer Testmail prüfen. Die Einrichtung steht im [Serverbetrieb](docs/SERVER_BETRIEB.md#registrierung-und-smtp).
+
+### Admin-Passwort
+
+Dein Passwort änderst du unter **Serververwaltung → Sicherheit** mit dem aktuellen Passwort. Bei vergessenem Passwort kannst du im App-Container ein neues erzeugen. [Terminalbefehl und Kontenauswahl](docs/SERVER_BETRIEB.md#admin-passwort-ändern-oder-zurücksetzen)
 
 ### Updates und Backups
 
