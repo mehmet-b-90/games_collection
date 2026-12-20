@@ -1,12 +1,17 @@
-import {gameCopies, setCopies, getCopies, hasCopyDraft, initializeCopies} from './copies.js';
+import {copyDescription, gameCopies, setCopies, getCopies, hasCopyDraft, initializeCopies, setCopyAddonContext} from './copies.js';
 import {applyGameDefaults} from './game-defaults.js';
 import {apiFetch, responseJson} from './api.js';
 import {renderPlayStation} from './playstation.js';
-import {addonChanges, initializeAddons, setGameAddons} from './game-addons.js';
 import {prepareJpeg} from './image-upload.js';
 import {initializeGameNavigation} from './game-navigation.js';
+import {categoryLabel} from './game-genres.js';
 
 const set = (id, value = '') => { document.getElementById(id).value = value; };
+
+export function renderGameCategories({genres, themes} = {}) {
+    document.getElementById('gameGenres').textContent = categoryLabel(genres);
+    document.getElementById('gameThemes').textContent = categoryLabel(themes);
+}
 
 let coverUrl = '';
 let storedCoverUrl = '';
@@ -155,10 +160,11 @@ export function resetForm() {
     resetPlaytime();
     refreshIgdbPlaytime();
     renderPlayStation();
-    setGameAddons();
+    setCopyAddonContext();
     resetCover();
     ['gameId', 'gameVersion', 'igdbIdInput', 'igdbUrlInput', 'releaseInput', 'devInput', 'pubInput', 'engineInput', 'platformsInput', 'ageRatingInput']
         .forEach(id => set(id));
+    renderGameCategories();
     document.getElementById('deleteBtn').classList.add('d-none');
     document.getElementById('igdbLinkBtn').classList.add('d-none');
     updateDekuDealsLink();
@@ -169,7 +175,7 @@ function draftSnapshot() {
     const fields = [...document.querySelectorAll('#gameForm input:not([type="file"]), #gameForm select')]
         .filter(field => !field.closest('#copyEditor, #addonsList'))
         .map(field => [field.id, field.value]);
-    return JSON.stringify([fields, getCopies(), addonChanges() ?? null, customCover ?? null]);
+    return JSON.stringify([fields, getCopies(), customCover ?? null]);
 }
 
 function canLeaveGame() {
@@ -192,6 +198,7 @@ function gamePreview(game) {
         statusSelect: game.status, ratingInput: game.rating,
         releaseInput: game.release_date, devInput: game.developer, pubInput: game.publisher,
         engineInput: game.game_engine, platformsInput: game.available_platforms, ageRatingInput: game.age_rating,
+        gameGenres: categoryLabel(game.genres), gameThemes: categoryLabel(game.themes),
         playtimeHours: game.playtime_minutes == null ? '' : Math.floor(game.playtime_minutes / 60),
         playtimeMinutes: game.playtime_minutes == null ? '' : game.playtime_minutes % 60
     })) field(id, value);
@@ -215,14 +222,7 @@ function gamePreview(game) {
     copies.forEach(copy => {
         const row = document.createElement('div');
         row.className = 'copy-row';
-        const description = document.createElement('div');
-        description.className = 'copy-description';
-        const title = document.createElement('strong');
-        title.textContent = copy.platform;
-        const subtitle = document.createElement('span');
-        subtitle.textContent = copy.format + ' · ' + (copy.edition || 'Ohne Ausgabenangabe');
-        description.append(title, subtitle);
-        row.append(description);
+        row.append(copyDescription(copy, game.igdb_addons ?? []));
         list.append(row);
     });
     for (const node of [clone, ...clone.querySelectorAll('*')]) {
@@ -236,7 +236,7 @@ function gamePreview(game) {
     return clone;
 }
 
-function openGameDetails(game) {
+export function openGameDetails(game) {
     clearWishAction();
     set('gameTypeSearch', '');
     document.getElementById('gameModal').dispatchEvent(new Event('game:change'));
@@ -248,13 +248,14 @@ function openGameDetails(game) {
     resetPlaytime(game.playtime_minutes ?? null);
     renderPlayStation(game);
     refreshIgdbPlaytime(game.igdb_id, game.igdb_playtime);
-    setGameAddons(game.igdb_id, game.igdb_addons, game.owned_addon_ids);
     resetCover(game);
     set('releaseInput', game.release_date || ''); set('devInput', game.developer || '');
     set('pubInput', game.publisher || ''); set('engineInput', game.game_engine || '');
     set('platformsInput', game.available_platforms || ''); set('igdbIdInput', game.igdb_id || '');
     set('igdbUrlInput', game.igdb_url || ''); set('ageRatingInput', game.age_rating || '');
+    renderGameCategories(game);
     setCopies(gameCopies(game));
+    setCopyAddonContext(game);
     const link = document.getElementById('igdbLinkBtn');
     link.classList.toggle('d-none', !game.igdb_url);
     if (game.igdb_url) link.href = game.igdb_url;
@@ -293,9 +294,8 @@ export async function saveGame() {
         if (total !== storedPlaytime) data.playtime_minutes = total;
     }
     if (customCover !== undefined) data.custom_cover = customCover && customCover.split(',')[1];
-    const addons = addonChanges();
-    if (addons !== undefined) data.owned_addon_ids = addons;
     if (id) data.version = document.getElementById('gameVersion').value;
+    if (id && !data.copies.length) data.clear_copy_addons = true;
     saving = true;
     updateSaveButton();
     try {
@@ -340,7 +340,6 @@ export function initializeGameModal() {
     updateSectionOrder();
     mobileLayout.addEventListener('change', updateSectionOrder);
     initializeCopies();
-    initializeAddons();
     navigation = initializeGameNavigation({
         open: openGameDetails, canLeave: canLeaveGame, canBrowse: () => !saving && !readingCover,
         preview: gamePreview
@@ -350,6 +349,12 @@ export function initializeGameModal() {
         button.disabled = false;
     }
     const grid = document.getElementById('gameGrid');
+    grid.addEventListener('categories:updated', () => {
+        const id = document.getElementById('gameId').value;
+        const igdbId = document.getElementById('igdbIdInput').value;
+        const card = [...grid.querySelectorAll('.game-card')].find(item => item.dataset.id === id && item.dataset.igdbId === igdbId);
+        if (card) renderGameCategories(JSON.parse(card.dataset.game));
+    });
     grid.addEventListener('click', event => {
         const card = event.target.closest('.game-card');
         if (card) openGameDetails(JSON.parse(card.dataset.game));
@@ -400,7 +405,8 @@ export function initializeGameModal() {
     document.getElementById('gameModal').addEventListener('hidden.bs.modal', () => {
         resetCover();
         refreshIgdbPlaytime();
-        setGameAddons();
+        setCopies([]);
+        setCopyAddonContext();
     });
     document.getElementById('titleInput').addEventListener('input', event => {
         clearWishAction();

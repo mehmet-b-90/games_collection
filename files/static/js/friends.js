@@ -52,7 +52,8 @@ export function initializeFriends() {
             details.append(node('summary', 'Exemplare und Spieldaten'));
             gameCopies(game).forEach(copy => details.append(node('p', `${copy.platform} · ${copy.format}${copy.edition ? ` · ${copy.edition}` : ''}`)));
             [['Entwickler', game.developer], ['Publisher', game.publisher], ['Engine', game.game_engine],
-                ['Verfügbare Plattformen', game.available_platforms]].forEach(([label, value]) => {
+                ['Verfügbare Plattformen', game.available_platforms], ['Genre', game.genres?.join(' · ')],
+                ['Thema', game.themes?.join(' · ')]].forEach(([label, value]) => {
                 if (value) details.append(node('p', `${label}: ${value}`));
             });
             card.append(details);

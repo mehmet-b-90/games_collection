@@ -68,6 +68,20 @@ class NativeClientTest {
         }
     }
 
+    @Test fun loginWaitMessageIsShownWithoutRetryingTheRequest() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(json("""{"api_version":1,"csrf_token":"login-token","authenticated":false}"""))
+            val message = "Zu viele fehlgeschlagene Anmeldeversuche. Bitte warte 5 Sekunden und versuche es erneut."
+            server.enqueue(json(JSONObject().put("error", message).toString())
+                .setResponseCode(429).addHeader("Retry-After", "5"))
+            val api = ApiClient.create(server.url("/").toString(), MemoryCookies())
+            val error = assertThrows(ApiException::class.java) { runBlocking { api.login("Tester", "wrong", false) } }
+            assertEquals(429, error.status)
+            assertEquals(message, error.message)
+            assertEquals(2, server.requestCount)
+        }
+    }
+
     @Test fun redirectsAreNotFollowedAndConflictsRemainVisible() = runBlocking {
         MockWebServer().use { server ->
             val api = ApiClient.create(server.url("/").toString(), MemoryCookies())
@@ -117,7 +131,7 @@ class NativeClientTest {
         }
     }
 
-    @Test fun playStationReimportShowsCoverHintAndKeepsCoverInOfflineCollection() = runBlocking {
+    @Test fun playStationReimportShowsEnrichmentAndKeepsItInOfflineCollection() = runBlocking {
         MockWebServer().use { server ->
             val api = ApiClient.create(server.url("/").toString(), MemoryCookies())
             server.enqueue(json("""{"api_version":1,"csrf_token":"token","authenticated":true}"""))
@@ -136,9 +150,11 @@ class NativeClientTest {
             assertEquals("Vorhandenes Exemplar", api.playStationPreview(code).games.single().action)
             assertEquals("/api/playstation/preview", server.takeRequest().path)
             row.put("add_cover", true)
+            row.put("add_metadata", true)
+            row.put("igdb_match", true)
             server.enqueue(preview())
             val preview = api.playStationPreview(code)
-            assertEquals("Vorhandenes Exemplar · Cover ergänzen", preview.games.single().action)
+            assertEquals("Vorhandenes Exemplar · Cover ergänzen · IGDB-Daten ergänzen", preview.games.single().action)
             val selection = PlayStationImportState(preview = preview, selected = setOf(1))
             server.takeRequest()
             server.enqueue(json("""{"imported":1}"""))
@@ -150,6 +166,7 @@ class NativeClientTest {
             val cover = "https://image.api.playstation.com/vulcan/ap/rnd/cover.jpg"
             server.enqueue(json("""{"platforms":["PlayStation 4"],"games":[{
                 "id":42,"version":2,"title":"Outlast 2","cover_url":"$cover","playtime_minutes":30,
+                "igdb_id":25332,"release_date":"2017","developer":"Red Barrels",
                 "copies":[{"platform":"PlayStation 4","format":"Digital","edition":""}]
             }]}"""))
             val game = Game.fromJson(api.collection().getJSONArray("games").getJSONObject(0))
@@ -157,6 +174,9 @@ class NativeClientTest {
             val restored = OfflineCollection.decode(offline.encode()).visible().single()
             assertEquals(42, restored.id)
             assertEquals(cover, restored.cover)
+            assertEquals(25332, restored.igdbId)
+            assertEquals("2017", restored.release)
+            assertEquals("Red Barrels", restored.developer)
             assertEquals(1, restored.ownedCopies.size)
             assertEquals(30, restored.playtimeMinutes)
         }

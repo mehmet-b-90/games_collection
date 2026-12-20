@@ -17,6 +17,16 @@ PSN_COVER = 'https://image.api.playstation.com/vulcan/ap/rnd/cover.jpg'
 IGDB_COVER = 'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg'
 HORIZON = {'platform': 'PS5', 'title_id': 'PPSA12345', 'title': 'Horizon Forbidden West', 'concept': '1'}
 RATCHET = {'platform': 'PS5', 'title_id': 'PPSA23456', 'title': 'Ratchet & Clank: Rift Apart', 'concept': '2'}
+BATMAN = {'platform': 'PS4', 'title_id': 'CUSA00133', 'title': 'BATMAN™: ARKHAM KNIGHT',
+          'concept': '200472', 'cover_url': PSN_COVER}
+BATMAN_IGDB = {'id': 5503, 'name': 'Batman: Arkham Knight', 'first_release_date': 1435017600,
+               'url': 'https://www.igdb.com/games/batman-arkham-knight', 'cover': {'image_id': 'co1234'},
+               'platforms': [{'id': 48, 'name': 'PlayStation 4'}, {'id': 49, 'name': 'Xbox One'}],
+               'involved_companies': [{'developer': True, 'company': {'name': 'Rocksteady Studios'}},
+                                      {'publisher': True, 'company': {'name': 'Warner Bros. Games'}}],
+               'game_engines': [{'name': 'Unreal Engine 3'}],
+               'genres': [{'name': 'Adventure'}], 'themes': [{'name': 'Action'}],
+               'age_ratings': [{'organization': {'name': 'USK'}, 'rating_category': {'rating': '16'}}]}
 HORIZON_TROPHY = {'id': 'NPWR12345_00', 'title': HORIZON['title'], 'platform': 'PS5', 'progress': 43,
                   'earned': {'platinum': 0, 'gold': 0, 'silver': 3, 'bronze': 21}, 'total': 59}
 GHOST_TROPHY = {**HORIZON_TROPHY, 'id': 'NPWR34567_00', 'title': 'Ghost of Tsushima', 'platform': 'PS4'}
@@ -69,7 +79,7 @@ class PlayStationImportTest(unittest.TestCase):
     def collection(self):
         return self.client.get('/api/games').json['games']
 
-    def preview(self, library=(HORIZON, RATCHET), trophies=(HORIZON_TROPHY, GHOST_TROPHY), *, matches=None):
+    def preview(self, library=(HORIZON, RATCHET), trophies=(HORIZON_TROPHY, GHOST_TROPHY), *, matches=None, igdb=False):
         from files.playstation import PlayStationClient
 
         psn = Mock(spec=PlayStationClient)
@@ -82,12 +92,13 @@ class PlayStationImportTest(unittest.TestCase):
         }
         psn.trophies.return_value = trophies
         if matches is None:
-            matches = {('PS5', 'horizon forbidden west'): {'igdb_id': 441}}
-        with (
-            patch('files.playstation_import.authenticate', return_value=(psn, int(time()) + 600)),
-            patch('files.playstation_import.find_igdb_games', return_value=matches),
-        ):
-            response = self.api('/api/playstation/preview', {'npsso': CODE})
+            matches = {('PS5', HORIZON['title_id']): {'igdb_id': 441}}
+        with patch('files.playstation_import.authenticate', return_value=(psn, int(time()) + 600)):
+            if igdb:
+                response = self.api('/api/playstation/preview', {'npsso': CODE})
+            else:
+                with patch('files.playstation_import.find_igdb_games', return_value=matches):
+                    response = self.api('/api/playstation/preview', {'npsso': CODE})
         self.assertEqual(response.status_code, 200, response.json)
         self.assertNotIn(ACCESS, response.get_data(as_text=True))
         return response.json
@@ -129,7 +140,7 @@ class PlayStationImportTest(unittest.TestCase):
 
     def test_import_uses_playstation_cover_only_when_igdb_cover_is_missing(self):
         library = ({**HORIZON, 'cover_url': PSN_COVER}, {**RATCHET, 'cover_url': PSN_COVER})
-        preview = self.preview(library, matches={('PS5', 'horizon forbidden west'): {
+        preview = self.preview(library, matches={('PS5', HORIZON['title_id']): {
             'igdb_id': 441, 'cover_url': IGDB_COVER,
         }})
         self.assertEqual(self.apply(preview).status_code, 200)
@@ -142,6 +153,119 @@ class PlayStationImportTest(unittest.TestCase):
             'version': ratchet['version'], 'rating': 9, 'cover_url': PSN_COVER,
         }, 'PUT')
         self.assertEqual(update.status_code, 200, update.json)
+
+    def test_reimport_finds_uppercase_igdb_title_and_fills_missing_fields(self):
+        library = ({**BATMAN, 'concept': None},)
+        self.assertEqual(self.apply(self.preview(library, trophies=(), matches={})).status_code, 200)
+        game = self.collection()[0]
+        self.assertIsNone(game['igdb_id'])
+        self.assertIsNone(game['release_date'])
+        response = self.api(f"/api/games/{game['id']}", {
+            'version': game['version'], 'title': 'Mein Batman', 'publisher': 'Eigene Angabe',
+            'rating': 9, 'status': 'Gespielt', 'playtime_minutes': 45,
+        }, 'PUT')
+        self.assertEqual(response.status_code, 200, response.json)
+        before = self.collection()[0]
+
+        result = Mock(status_code=200)
+        result.json.return_value = [BATMAN_IGDB]
+        with (
+            patch.dict(self.app.config, {'TWITCH_CLIENT_ID': 'client', 'TWITCH_CLIENT_SECRET': 'secret'}),
+            patch('files.playstation.get_igdb_credentials', return_value={'client_id': 'client', 'access_token': 'token'}),
+            patch('files.playstation.requests.post', return_value=result) as upstream,
+        ):
+            preview = self.preview(library, trophies=(), igdb=True)
+        self.assertEqual(preview['warnings'], [])
+        self.assertIn(b'name ~ "BATMAN: ARKHAM KNIGHT"', upstream.call_args.kwargs['data'])
+        row, = preview['games']
+        self.assertTrue(row['add_metadata'])
+        self.assertTrue(row['igdb_match'])
+        self.assertFalse(row['add_cover'])
+        self.assertEqual(row['add_platforms'], [])
+        self.assertEqual(self.collection(), [before])
+        self.assertEqual(self.apply(preview).json, {'imported': 1})
+        repaired, = self.collection()
+        self.assertEqual(repaired['genres'], ['Adventure'])
+        self.assertEqual(repaired['themes'], ['Action'])
+        self.assertEqual(repaired['version'], before['version'] + 1)
+        for field in ('id', 'copies', 'title', 'publisher', 'rating', 'status', 'playtime_minutes', 'cover_url'):
+            self.assertEqual(repaired[field], before[field], field)
+        self.assertEqual({field: repaired[field] for field in (
+            'igdb_id', 'igdb_url', 'release_date', 'developer', 'game_engine', 'available_platforms', 'age_rating',
+        )}, {
+            'igdb_id': 5503, 'igdb_url': BATMAN_IGDB['url'], 'release_date': '2015',
+            'developer': 'Rocksteady Studios', 'game_engine': 'Unreal Engine 3',
+            'available_platforms': 'PlayStation 4, Xbox One', 'age_rating': 'USK 16',
+        })
+
+    def test_new_import_uses_store_concept_and_keeps_good_results_if_name_lookup_fails(self):
+        library = ({**BATMAN, 'title': 'Abweichender Store-Titel'}, RATCHET)
+        external = Mock(status_code=200)
+        external.json.return_value = [{'uid': BATMAN['concept'], 'game': BATMAN_IGDB}]
+        broken = Mock(status_code=503)
+        with (
+            patch.dict(self.app.config, {'TWITCH_CLIENT_ID': 'client', 'TWITCH_CLIENT_SECRET': 'secret'}),
+            patch('files.playstation.get_igdb_credentials', return_value={'client_id': 'client', 'access_token': 'token'}),
+            patch('files.playstation.requests.post', side_effect=[external, broken]) as upstream,
+        ):
+            preview = self.preview(library, trophies=(), igdb=True)
+        external_call, name_call = upstream.call_args_list
+        self.assertIn(b'external_game_source = 36 & uid = ("2","200472")', external_call.kwargs['data'])
+        self.assertIn(b'Ratchet & Clank: Rift Apart', name_call.kwargs['data'])
+        self.assertNotIn(b'Abweichender Store-Titel', name_call.kwargs['data'])
+        self.assertEqual(len(preview['warnings']), 1)
+        self.assertIn('IGDB-Spieldaten', preview['warnings'][0])
+        self.assertEqual(self.apply(preview).json, {'imported': 2})
+        games = {game['title']: game for game in self.collection()}
+        self.assertEqual(games[library[0]['title']]['igdb_id'], 5503)
+        self.assertEqual(games[library[0]['title']]['release_date'], '2015')
+        self.assertEqual(games[library[0]['title']]['cover_url'], IGDB_COVER)
+        self.assertIsNone(games[RATCHET['title']]['igdb_id'])
+
+    def test_reimport_preserves_separate_entry_when_igdb_id_is_already_linked(self):
+        self.assertEqual(self.apply(self.preview((BATMAN,), trophies=(), matches={})).status_code, 200)
+        imported = self.collection()[0]
+        other = self.add_game('Batman', 'Steam', igdb_id=5503)
+        preview = self.preview((BATMAN,), trophies=(), matches={('PS4', BATMAN['title_id']): {'igdb_id': 5503}})
+        self.assertFalse(preview['games'][0]['add_metadata'])
+        self.assertEqual(self.apply(preview).json, {'imported': 1})
+        games = {game['id']: game for game in self.collection()}
+        self.assertEqual(set(games), {imported['id'], other['id']})
+        self.assertIsNone(games[imported['id']]['igdb_id'])
+        self.assertEqual(games[other['id']], other)
+
+    def test_reimport_blocks_a_link_claimed_elsewhere_since_preview(self):
+        self.assertEqual(self.apply(self.preview((BATMAN,), trophies=(), matches={})).status_code, 200)
+        original = self.collection()[0]
+        preview = self.preview((BATMAN,), trophies=(), matches={('PS4', BATMAN['title_id']): {'igdb_id': 5503}})
+        self.assertTrue(preview['games'][0]['add_metadata'])
+        self.add_game('Batman', 'Steam', igdb_id=5503)
+        self.assertEqual(self.apply(preview).status_code, 409)
+        self.assertEqual(next(game for game in self.collection() if game['id'] == original['id']), original)
+
+    def test_reimport_groups_new_platform_with_existing_source_for_same_igdb_title(self):
+        ps4 = {**HORIZON, 'platform': 'PS4', 'title_id': 'CUSA12345'}
+        ps5 = {**HORIZON, 'title': 'Horizon Forbidden West - PS5'}
+        self.assertEqual(self.apply(self.preview((ps4,), trophies=(), matches={})).status_code, 200)
+        original = self.collection()[0]
+        external = Mock(status_code=200)
+        external.json.return_value = []
+        names = Mock(status_code=200)
+        names.json.return_value = [{'id': 441, 'name': HORIZON['title'], 'platforms': [{'id': 48}, {'id': 167}]}]
+        with (
+            patch.dict(self.app.config, {'TWITCH_CLIENT_ID': 'client', 'TWITCH_CLIENT_SECRET': 'secret'}),
+            patch('files.playstation.get_igdb_credentials', return_value={'client_id': 'client', 'access_token': 'token'}),
+            patch('files.playstation.requests.post', side_effect=[external, names]),
+        ):
+            preview = self.preview((ps5, ps4), trophies=(), igdb=True)
+        row, = preview['games']
+        self.assertTrue(row['add_metadata'])
+        self.assertEqual(row['add_platforms'], ['PlayStation 5'])
+        self.assertEqual(self.apply(preview).json, {'imported': 1})
+        repaired, = self.collection()
+        self.assertEqual(repaired['id'], original['id'])
+        self.assertEqual(repaired['igdb_id'], 441)
+        self.assertEqual([copy['platform'] for copy in repaired['copies']], ['PlayStation 4', 'PlayStation 5'])
 
     def test_reimport_fills_missing_cover_on_same_game_and_preserves_existing_covers(self):
         self.assertEqual(self.apply(self.preview()).status_code, 200)

@@ -1,4 +1,5 @@
 """PlayStation library, play history and trophies via Sony's app endpoints."""
+from collections import defaultdict
 import json
 import re
 import unicodedata
@@ -22,6 +23,10 @@ GAMES_URL = 'https://m.np.playstation.com/api/gamelist/v2/users/me/titles'
 TROPHY_URL = 'https://m.np.playstation.com/api/trophy/v1'
 PROFILE_URL = 'https://m.np.playstation.com/api/userProfile/v1/internal/users'
 PLATFORMS = {'PS4': 'PlayStation 4', 'PS5': 'PlayStation 5'}
+IGDB_PLATFORM_IDS = {'PS4': 48, 'PS5': 167}
+IGDB_PLAYSTATION_STORE = 36
+IGDB_LOOKUP_WARNING = 'IGDB-Spieldaten konnten nicht vollständig geladen werden. Lade die Bibliothek erneut, um es noch einmal zu versuchen.'
+TITLE_MARKS = str.maketrans('', '', '™®©')
 RANKS = ('platinum', 'gold', 'silver', 'bronze')
 SERVICES = {'PS4': 'trophy', 'PS5': 'trophy2'}
 PAGE_SIZE = 100
@@ -125,8 +130,12 @@ def authenticate(npsso):
 
 
 def title_key(title):
-    normalized = unicodedata.normalize('NFKC', title.translate(str.maketrans('', '', '™®©')))
-    return ' '.join(normalized.casefold().split())
+    return _catalog_title(title).casefold()
+
+
+def _catalog_title(title):
+    normalized = unicodedata.normalize('NFKC', title.translate(TITLE_MARKS))
+    return ' '.join(normalized.split())
 
 
 def title_id(value):
@@ -296,37 +305,88 @@ def _counts(data):
     return {rank: data[rank] for rank in RANKS}
 
 
-def find_igdb_games(library):
-    if not library or not current_app.config['TWITCH_CLIENT_ID'] or not current_app.config['TWITCH_CLIENT_SECRET']:
+def _igdb_batches(endpoint, values, fields, where, headers, warnings):
+    values = sorted(set(values))
+    for start in range(0, len(values), 75):
+        quoted = [json.dumps(value, ensure_ascii=False) for value in values[start:start + 75]]
+        query = f'fields {fields}; where {where(quoted)}; limit 500;'
+        try:
+            response = requests.post(f'https://api.igdb.com/v4/{endpoint}', data=query.encode(), headers=headers,
+                                     timeout=7, allow_redirects=False)
+            response.raise_for_status()
+            rows = response.json()
+            if (response.status_code != 200 or not isinstance(rows, list) or len(rows) >= 500
+                    or any(not isinstance(row, dict) for row in rows)):
+                raise ValueError('Incomplete IGDB response')
+        except (requests.RequestException, ValueError) as error:
+            log_upstream_failure('IGDB-Zuordnung für PlayStation fehlgeschlagen', error)
+            if IGDB_LOOKUP_WARNING not in warnings:
+                warnings.append(IGDB_LOOKUP_WARNING)
+            return
+        yield from rows
+
+
+def _index_igdb_game(candidates, key, game):
+    game_id = game.get('id') if isinstance(game, dict) else None
+    if type(game_id) is not int or not 0 < game_id <= 2**63 - 1:
+        return
+    platforms = game.get('platforms')
+    if isinstance(platforms, list):
+        platform_ids = {row['id'] for row in platforms if isinstance(row, dict) and type(row.get('id')) is int}
+        for platform, platform_id in IGDB_PLATFORM_IDS.items():
+            if platform_id in platform_ids:
+                candidates[(platform, key)][game_id] = game
+
+
+def find_igdb_games(library, warnings):
+    if not library:
+        return {}
+    if not current_app.config['TWITCH_CLIENT_ID'] or not current_app.config['TWITCH_CLIENT_SECRET']:
+        warnings.append('IGDB ist auf diesem Server noch nicht eingerichtet. Der Import kann keine IGDB-Spieldaten ergänzen.')
         return {}
     credentials = get_igdb_credentials()
     if not credentials:
+        warnings.append(IGDB_LOOKUP_WARNING)
         return {}
     headers = {'Client-ID': credentials['client_id'], 'Authorization': 'Bearer ' + credentials['access_token']}
     fields = IGDB_GAME_FIELDS + ',platforms.id'
-    names = sorted({item['title'].translate(str.maketrans('', '', '™®©')).strip() for item in library})
-    # Only unique exact names for the actual platform are accepted.
-    candidates = {}
-    try:
-        for start in range(0, len(names), 75):
-            choices = ','.join(json.dumps(name, ensure_ascii=False) for name in names[start:start + 75])
-            query = f'fields {fields}; where name = ({choices}) & platforms = (48,167); limit 500;'
-            response = requests.post('https://api.igdb.com/v4/games', data=query.encode(), headers=headers,
-                                     timeout=7, allow_redirects=False)
-            response.raise_for_status()
-            games = response.json()
-            if response.status_code != 200 or not isinstance(games, list) or len(games) >= 500:
-                raise ValueError('Incomplete IGDB response')
-            for game in games:
-                if not isinstance(game, dict) or type(game.get('id')) is not int or not 0 < game['id'] <= 2**63 - 1:
-                    continue
-                name = title_key(clean_label(game.get('name'), 200))
-                platforms = game.get('platforms')
-                platform_ids = {row['id'] for row in platforms if isinstance(row, dict) and type(row.get('id')) is int} if isinstance(platforms, list) else set()
-                for platform, platform_id in (('PS4', 48), ('PS5', 167)):
-                    if platform_id in platform_ids:
-                        candidates.setdefault((platform, name), {})[game['id']] = game
-    except (requests.RequestException, ValueError) as error:
-        log_upstream_failure('IGDB-Zuordnung für PlayStation fehlgeschlagen', error)
-        return {}
-    return {key: igdb_metadata(next(iter(games.values()))) for key, games in candidates.items() if len(games) == 1}
+    concepts = defaultdict(dict)
+    external_fields = 'uid,' + ','.join(f'game.{field}' for field in fields.split(','))
+    for row in _igdb_batches('external_games', (item['concept'] for item in library if item['concept']),
+                             external_fields,
+                             lambda values: f'external_game_source = {IGDB_PLAYSTATION_STORE} & uid = ({",".join(values)})',
+                             headers, warnings):
+        if isinstance(row.get('uid'), str):
+            _index_igdb_game(concepts, row['uid'], row.get('game'))
+
+    names = defaultdict(dict)
+    unresolved = [item for item in library if (item['platform'], item['concept']) not in concepts]
+    for game in _igdb_batches('games', (_catalog_title(item['title']) for item in unresolved),
+                              fields, lambda values: '(' + ' | '.join(f'name ~ {value}' for value in values)
+                              + ') & platforms = (48,167)', headers, warnings):
+        _index_igdb_game(names, title_key(clean_label(game.get('name'), 200)), game)
+
+    matches = {}
+    confirmed_concepts = defaultdict(dict)
+    for item in library:
+        platform = item['platform']
+        concept = item['concept']
+        candidates = concepts.get((platform, concept), names.get((platform, title_key(item['title'])), {}))
+        if len(candidates) == 1:
+            matches[(platform, item['title_id'])] = igdb_metadata(next(iter(candidates.values())))
+            if concept:
+                confirmed_concepts[concept].update(candidates)
+
+    # Store variants can share a concept even when only one name matches IGDB.
+    # Apply that match to the other variant only if IGDB lists its platform too.
+    sibling_matches = defaultdict(dict)
+    for concept, candidates in confirmed_concepts.items():
+        if len(candidates) == 1:
+            _index_igdb_game(sibling_matches, concept, next(iter(candidates.values())))
+    for item in unresolved:
+        platform = item['platform']
+        source = (platform, item['title_id'])
+        candidates = sibling_matches.get((platform, item['concept']))
+        if source not in matches and not names.get((platform, title_key(item['title']))) and candidates:
+            matches[source] = igdb_metadata(next(iter(candidates.values())))
+    return matches

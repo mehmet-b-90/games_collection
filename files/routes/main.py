@@ -1,4 +1,4 @@
-from flask import Blueprint, current_app, jsonify, redirect, render_template, request, send_from_directory, url_for
+from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from flask_wtf.csrf import generate_csrf
 from sqlalchemy import text
@@ -7,6 +7,7 @@ from ..avatars import avatar_for, avatar_presets
 from ..config import PLATFORMS
 from ..extensions import db
 from ..igdb import IGDB_GAME_TYPES
+from ..igdb_genres import genre_work
 from ..game_defaults import get_defaults
 from ..models import Game, SteamAccount
 from ..playstation import enabled as playstation_enabled, secure_connection
@@ -34,13 +35,6 @@ def csrf_token():
     response.headers['Cache-Control'] = 'no-store'
     return response
 
-@main_bp.route('/service-worker.js')
-def service_worker():
-    response = send_from_directory(current_app.static_folder, 'service-worker.js')
-    response.headers['Cache-Control'] = 'no-cache'
-    response.headers['Service-Worker-Allowed'] = '/'
-    return response
-
 @main_bp.route('/')
 @login_required
 def index():
@@ -58,6 +52,7 @@ def index():
     playstation_configured = playstation_enabled()
     return render_template(
         'index.html', games=[game.to_dict() for game in games], engines=engines,
+        genre_work=genre_work(current_user.id),
         platforms=sorted(PLATFORMS), summary=summary, igdb_game_types=IGDB_GAME_TYPES,
         game_defaults=get_defaults(current_user.id),
         profile_avatar=avatar_for(current_user.id),

@@ -12,6 +12,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/app-icon-32.png') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+    {% include 'remove_legacy_pwa.html' %}
 </head>
 <body class="admin-shell">
     <svg class="admin-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

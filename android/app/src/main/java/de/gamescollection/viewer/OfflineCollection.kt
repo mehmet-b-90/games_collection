@@ -25,9 +25,16 @@ data class OfflineCollection(val owner: String, val username: String,
                 val game = entry.write.game
                 val confirmed = result[entry.localId]?.takeIf { it.igdbId == game.igdbId }
                 val ownedAddons = if (game.addonsEdited) game.ownedAddonIds else confirmed?.ownedAddonIds ?: game.ownedAddonIds
-                result[entry.localId] = game.copy(id = entry.localId,
-                    igdbPlaytime = confirmed?.igdbPlaytime ?: game.igdbPlaytime, ownedAddonIds = ownedAddons,
-                    igdbAddons = confirmed?.igdbAddons?.let { addonOptions(it, game.igdbAddons, ownedAddons) }
+                val confirmedCopies = confirmed?.ownedCopies.orEmpty()
+                val sameCopies = game.ownedCopies == confirmedCopies.map { it.copy(ownedAddonIds = null) }
+                val display = game.copy(id = entry.localId,
+                    copies = if (!game.addonsEdited && sameCopies && confirmed?.writesCopyAddons == true) confirmedCopies else game.copies,
+                    ownedAddonIds = ownedAddons, unassignedAddonIds = confirmed?.unassignedAddonIds ?: game.unassignedAddonIds)
+                result[entry.localId] = display.copy(
+                    genres = confirmed?.genres ?: game.genres,
+                    themes = confirmed?.themes ?: game.themes,
+                    igdbPlaytime = confirmed?.igdbPlaytime ?: game.igdbPlaytime,
+                    igdbAddons = confirmed?.igdbAddons?.let { addonOptions(it, game.igdbAddons, display.addonIdsForCatalog) }
                         ?: game.igdbAddons, playStation = confirmed?.playStation.orEmpty())
             }
         }

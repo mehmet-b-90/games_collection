@@ -9,10 +9,11 @@ from ..config import PLATFORMS
 from ..extensions import db
 from ..idempotency import idempotent_game_write
 from ..igdb import IGDB_GAME_TYPES, get_igdb_token, get_preferred_age_rating, log_upstream_failure
-from ..igdb_addons import game_addons, set_owned_addons, validate_owned_addons
+from ..igdb_addons import game_addons, set_unassigned_addons, validate_owned_addons
+from ..igdb_genres import assign_game_categories, collection_genres, genre_work, refresh_genres
 from ..igdb_playtime import game_time_to_beat
 from ..models import Game, GameCover
-from ..ownership import legacy_copies, set_copies
+from ..ownership import copy_addon_changes, legacy_copies, set_copies
 from ..playstation import title_key
 from ..popscore import IGDB_GAME_FIELDS, PopScoreError, popular_games
 from ..validation import validate_game_payload, validate_integer, validate_playtime_status
@@ -60,9 +61,27 @@ def json_object():
 def list_games():
     games = Game.query.filter_by(user_id=current_user.id).order_by(Game.id.desc()).all()
     response = jsonify({'api_version': 1, 'games': [game.to_dict() for game in games],
-                        'platforms': sorted(PLATFORMS)})
+                        'platforms': sorted(PLATFORMS), 'genre_work': genre_work(current_user.id)})
     response.headers['Cache-Control'] = 'no-store'
     return response
+
+@games_bp.get('/games/genres')
+@login_required
+def list_collection_genres():
+    if request.args:
+        return api_error('Diese Genreabfrage unterstützt keine Abfrageparameter.')
+    genres, complete = collection_genres(current_user.id)
+    return jsonify({'genres': genres, 'complete': complete})
+
+
+@games_bp.post('/games/genres/refresh')
+@login_required
+def refresh_collection_genres():
+    data = json_object()
+    if request.args or data is None or set(data) != {'backfill'} or type(data['backfill']) is not bool:
+        return api_error('Die Genreabfrage erwartet nur die Angabe zum Nachimport.')
+    return jsonify({'state': refresh_genres(current_user.id, data['backfill'])})
+
 
 @games_bp.route('/discover', methods=['GET'])
 @login_required
@@ -177,23 +196,38 @@ def add_game():
     try:
         game_data = validate_game_payload(data, creating=True)
         validate_playtime_status(game_data)
-        addon_ids = game_data.pop('owned_addon_ids', set())
-        validate_owned_addons(game_data.get('igdb_id'), addon_ids)
+        addon_ids = game_data.pop('owned_addon_ids', None)
+        copies = game_data.pop('copies', None)
+        validate_copy_addons(game_data.get('igdb_id'), copies, addon_ids)
+        if copies and copies[0].get('resolve_unassigned_addons'):
+            raise ValueError('Für einen neuen Titel gibt es keine bisherige DLC-Auswahl.')
     except ValueError as error:
         return api_error(str(error))
-    copies = game_data.pop('copies', None)
     if copies is None:
         copies = [{'platform': p, 'format': game_data.get('format', 'Digital'), 'edition': ''}
                   for p in game_data.pop('owned_platform')]
     cover = game_data.pop('custom_cover', None)
     game = Game(user_id=current_user.id, **game_data)
+    if game.igdb_id is not None:
+        assign_game_categories(game, game.igdb_id)
     if cover is not None:
         set_custom_cover(game, cover)
+    if addon_ids is not None and copies:
+        copies = [{**copy, 'owned_addon_ids': addon_ids} for copy in copies]
     set_copies(game, copies)
-    set_owned_addons(game, addon_ids)
+    if not copies and addon_ids:
+        set_unassigned_addons(game, addon_ids)
     db.session.add(game)
     error = commit_changes('Dieses IGDB-Spiel ist bereits in deiner Sammlung.')
     return error or ({'status': 'success'}, 201)
+
+
+def validate_copy_addons(igdb_id, copies, legacy_addons):
+    ids = set(legacy_addons or ())
+    for copy in copies or ():
+        ids.update(copy.get('owned_addon_ids', ()))
+    validate_owned_addons(igdb_id, ids)
+
 
 @games_bp.route('/games/<int:game_id>', methods=['PUT', 'DELETE'])
 @login_required
@@ -219,25 +253,26 @@ def manage_game(game_id):
         return api_error('Die Versionsnummer des Spiels fehlt.')
     if game.version != expected_version:
         return api_error('Das Spiel wurde zwischenzeitlich geändert. Bitte lade die Seite neu.', 409)
-    try:
-        validate_playtime_status(game_data, game.status)
-        addon_ids = game_data.get('owned_addon_ids')
-        new_igdb_id = game_data.get('igdb_id', game.igdb_id)
-        if addon_ids is not None:
-            validate_owned_addons(new_igdb_id, addon_ids)
-    except ValueError as error:
-        return api_error(str(error))
     if not game_data:
         return api_error('Keine Änderungen übermittelt.')
-    game_data.pop('owned_addon_ids', None)
-    if addon_ids is None and new_igdb_id != game.igdb_id and game.owned_addons:
-        return api_error('Für diesen Titel sind DLCs gespeichert. Bitte lade die Seite neu und bestätige den Titelwechsel.', 409)
+    addon_ids = game_data.pop('owned_addon_ids', None)
     copies = game_data.pop('copies', None)
-    if copies is None and ('owned_platform' in game_data or 'format' in game_data):
-        try:
+    clear_copy_addons = game_data.pop('clear_copy_addons', False)
+    new_igdb_id = game_data.get('igdb_id', game.igdb_id)
+    try:
+        validate_playtime_status(game_data, game.status)
+        validate_copy_addons(new_igdb_id, copies, addon_ids)
+    except ValueError as error:
+        return api_error(str(error))
+    try:
+        if copies is None and ('owned_platform' in game_data or 'format' in game_data):
             copies = legacy_copies(game, game_data)
-        except ValueError as error:
-            return api_error(str(error), 409)
+        copies, unassigned = copy_addon_changes(game, copies, addon_ids,
+            title_changed=new_igdb_id != game.igdb_id, clear_copy_addons=clear_copy_addons)
+    except ValueError as error:
+        return api_error(str(error), 409)
+    if new_igdb_id != game.igdb_id:
+        assign_game_categories(game, new_igdb_id)
     if 'custom_cover' in game_data:
         set_custom_cover(game, game_data.pop('custom_cover'))
     if (game.playstation is not None and 'igdb_id' in game_data and game_data['igdb_id'] != game.igdb_id
@@ -247,8 +282,8 @@ def manage_game(game_id):
         setattr(game, key, value)
     if copies is not None:
         set_copies(game, copies)
-    if addon_ids is not None:
-        set_owned_addons(game, addon_ids)
+    if unassigned is not None:
+        set_unassigned_addons(game, unassigned)
     # Relationship-only changes must also participate in optimistic locking.
     game.version = expected_version + 1
     return commit_changes('Dieses IGDB-Spiel ist bereits in deiner Sammlung.') or {'status': 'updated'}

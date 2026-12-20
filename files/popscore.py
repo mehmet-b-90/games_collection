@@ -8,12 +8,12 @@ from datetime import datetime, timezone
 import requests
 from flask import current_app
 
-from .igdb import get_igdb_credentials, get_preferred_age_rating, log_upstream_failure
+from .igdb import IGDB_GENRE_FIELDS, get_igdb_credentials, get_preferred_age_rating, log_upstream_failure
 
 IGDB_GAME_FIELDS = ('id,name,cover.image_id,first_release_date,platforms.name,'
                     'involved_companies.company.name,involved_companies.developer,'
                     'involved_companies.publisher,url,game_engines.name,'
-                    'age_ratings.organization.name,age_ratings.rating_category.rating')
+                    'age_ratings.organization.name,age_ratings.rating_category.rating,' + IGDB_GENRE_FIELDS)
 CACHE_SECONDS = 86400
 RETRY_SECONDS = 60
 STALE_SECONDS = 7 * CACHE_SECONDS
@@ -53,7 +53,7 @@ def _fetch():
             ids.append(game_id)
     if not ids:
         return []
-    games = _post('games', f'fields {IGDB_GAME_FIELDS},genres.name,rating; '
+    games = _post('games', f'fields {IGDB_GAME_FIELDS},rating; '
                   f'where id = ({",".join(map(str, ids))}); limit 100;', credentials)
     by_id = {}
     for game in games:

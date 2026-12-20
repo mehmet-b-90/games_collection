@@ -78,7 +78,8 @@ class ApiClient private constructor(
         private set
 
     private var supportsGamePlaytime = false
-    var supportsGameAddons = false
+    private var supportsGameAddons = false
+    var supportsCopyAddons = false
         private set
 
     internal fun coverLoader(context: Context) = ImageLoader.Builder(context)
@@ -97,6 +98,7 @@ class ApiClient private constructor(
         supportsGameCopies = capabilities?.optBoolean("game_copies") == true
         supportsGamePlaytime = capabilities?.optBoolean("game_playtime") == true
         supportsGameAddons = capabilities?.optBoolean("game_addons") == true
+        supportsCopyAddons = capabilities?.optBoolean("game_copy_addons") == true
     }
 
     suspend fun session(): JSONObject {
@@ -163,6 +165,8 @@ class ApiClient private constructor(
     internal suspend fun saveProfileAvatar(change: AvatarChange): AccountAvatar = AccountAvatar.fromJson(
         JSONObject(request("PUT", "/api/account/avatar", change.json())))
     suspend fun collection(): JSONObject = JSONObject(request("GET", "/api/games"))
+    internal suspend fun refreshCollectionGenres(backfill: Boolean): String = JSONObject(
+        request("POST", "/api/games/genres/refresh", JSONObject().put("backfill", backfill))).getString("state")
     private fun requirePlayStationTransport() {
         check(base.isHttps || base.host in setOf("localhost", "127.0.0.1", "::1")) {
             "Für PlayStation ist HTTPS erforderlich."
@@ -205,6 +209,8 @@ class ApiClient private constructor(
         if (game.copies != null && !supportsGameCopies) throw ApiException(426, "Bitte aktualisiere den Server für die Verwaltung einzelner Exemplare. Deine lokalen Änderungen bleiben erhalten.")
         if (game.writesPlaytime && !supportsGamePlaytime) throw ApiException(426, "Bitte aktualisiere den Server, damit eigene Spielzeiten gespeichert werden können.")
         if (game.addonsEdited && !supportsGameAddons) throw ApiException(426, "Bitte aktualisiere den Server, damit DLC-Besitz gespeichert werden kann. Deine lokalen Änderungen bleiben erhalten.")
+        if (game.writesCopyAddons && !supportsCopyAddons) throw ApiException(426,
+            "Bitte aktualisiere den Server, damit DLCs je Exemplar gespeichert werden können. Deine lokalen Änderungen bleiben erhalten.")
     }
     suspend fun delete(game: Game, operationKey: String) {
         requireIdempotency()

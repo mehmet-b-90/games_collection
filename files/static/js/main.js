@@ -3,10 +3,11 @@ import {initializeCharts} from './charts.js';
 import {initializeIgdbSearch} from './igdb-search.js';
 import {deleteGame, initializeGameModal, saveGame} from './games.js';
 import {deleteOwnAccount, initializeCoverTitlePosition, initializeSettingsTabs, initializeThemePicker, openAccountModal, saveAccount} from './account.js';
-import {initializePwa} from './pwa.js';
 import {initializeSteamImport} from './steam-import.js';
 import {initializePlayStationImport} from './playstation.js';
 import {initializeProfileAvatar} from './profile-avatar.js';
+import {initializeRecommendations} from './recommendations.js';
+import {initializeGenreRefresh} from './game-genres.js';
 
 Object.assign(window, {
     resetFilters, setQuickFilter, saveGame, deleteGame,
@@ -18,10 +19,10 @@ initializeUi();
 initializeCharts();
 initializeIgdbSearch();
 initializeGameModal();
+initializeRecommendations();
 initializeThemePicker();
 initializeSettingsTabs();
 initializeProfileAvatar();
-initializePwa();
 initializeSteamImport();
 initializePlayStationImport();
 
@@ -36,3 +37,4 @@ initializeGameDefaults();
 
 import {initializeCoverStatus} from './cover-status.js';
 initializeCoverStatus();
+initializeGenreRefresh();

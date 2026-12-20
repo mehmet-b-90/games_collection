@@ -6,7 +6,7 @@ Am 20.10.2026 hat der Betreiber Variante 5 (Controller vor drei violett/blauen S
 - `play-store-icon-512.png`: 512 × 512 Pixel, RGBA-PNG, deckend, ohne vorgerundete äußere Ecken; bereit für den Store-Eintrag.
 - `github-icon-512.png`: 512 × 512 Pixel mit Sicherheitsrand für runde Darstellung; auch im Repository-README eingebunden.
 - Android: adaptives Launcher-Icon mit dunkelblauem Hintergrund und gepolsterter Bildebene. minSdk 26 erlaubt die direkte Verwendung ohne Legacy-Mipmaps. Für Android-Themensymbole liegt eine vereinfachte monochrome Vektorsilhouette desselben Motivs vor. Anmelde- und Serveransicht verwenden das farbige Original.
-- Web: Favicons, Apple-Touch-Icon, PWA-Icons, Offline-Seite und sichtbares Projektlogo verwenden das neue Motiv. Die Service-Worker-Cache-Version wurde angehoben.
+- Web: Das 32-Pixel-Favicon und das sichtbare Projektlogo aus dem 192-Pixel-Export verwenden das Motiv.
 
 Alle Ableitungen werden rein technisch skaliert und nötigenfalls mit einem Hintergrundrand versehen. Keine Neugenerierung oder Änderung des Motivs.
 

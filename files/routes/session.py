@@ -2,16 +2,14 @@
 from flask import Blueprint, current_app, jsonify, request, session
 from flask_login import current_user, login_user, logout_user, login_required
 from flask_wtf.csrf import generate_csrf
-from werkzeug.security import check_password_hash
 from ..avatars import avatar_for, avatar_presets
 from ..igdb import get_igdb_credentials
 from ..database import api_error
 from ..game_defaults import get_defaults
 from ..imprint import imprint_enabled
-from ..models import User
+from ..login_throttle import authenticate, login_wait_message
 from ..playstation import import_blocker
 from ..privacy import privacy_enabled
-from ..validation import normalize_username
 
 session_bp = Blueprint('session', __name__, url_prefix='/api')
 
@@ -29,7 +27,8 @@ def session_response():
                          'game_defaults': True, 'game_copies': True, 'wishlist': True, 'game_playtime': True,
                          'steam_import': bool(current_app.config['STEAM_WEB_API_KEY']),
                          'playstation_import': playstation, 'playstation_trophy_refresh': playstation,
-                         'game_addons': True, 'profile_avatars': True, 'admin_control_panel': True},
+                         'game_addons': True, 'game_copy_addons': True,
+                         'profile_avatars': True, 'admin_control_panel': True},
         'privacy_enabled': privacy_enabled(),
         'imprint_enabled': imprint_enabled(),
         'authenticated': user is not None,
@@ -60,8 +59,11 @@ def manage_session():
         return api_error('Ungültige Anmeldedaten.')
     if not 1 <= len(username.strip()) <= 150 or not 1 <= len(password) <= 4096:
         return api_error('Ungültige Anmeldedaten.')
-    user = User.query.filter_by(username_key=normalize_username(username)).first()
-    if user is None or not check_password_hash(user.password, password):
+    user, wait = authenticate(username, password)
+    if wait:
+        response, status = api_error(login_wait_message(wait), 429)
+        return response, status, {'Retry-After': str(wait)}
+    if user is None:
         return api_error('Falscher Benutzername oder Passwort.', 401)
     # Rotate the previous session and its CSRF token on account changes.
     session.clear()

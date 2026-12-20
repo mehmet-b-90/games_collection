@@ -11,6 +11,7 @@ _token_expires = 0
 _token_owner = None
 _token_lock = threading.Lock()
 _playtime_fields = ('hastily', 'normally', 'completely')
+IGDB_GENRE_FIELDS = 'genres.name,themes.name'
 
 # Current IGDB game_types (live verified on 2026-10-30), shared by search validation and UI.
 IGDB_GAME_TYPES = {
@@ -27,6 +28,25 @@ def log_upstream_failure(operation, error=None):
     current_app.logger.warning('%s [Fehler-ID: %s; Typ: %s; HTTP: %s]', operation,
                                request_id(), type(error).__name__ if error else 'Antwortformat',
                                status if type(status) is int else 'unbekannt')
+
+
+IGDB_CATEGORY_KEYS = ('genres', 'themes')
+
+
+def igdb_category_names(game, field):
+    records = game.get(field)
+    if records is None:
+        return []
+    if not isinstance(records, list):
+        raise ValueError('Invalid IGDB genre or theme list')
+    values = set()
+    for record in records:
+        value = record.get('name') if isinstance(record, dict) else None
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError('Invalid IGDB genre or theme name')
+        values.add(value.strip())
+    return sorted(values, key=lambda value: (value.casefold(), value))
+
 
 def get_preferred_age_rating(age_ratings):
     """Liefert bevorzugt USK, andernfalls PEGI; andere Systeme werden ignoriert."""

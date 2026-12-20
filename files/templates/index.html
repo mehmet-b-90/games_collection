@@ -5,16 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#111e2d">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Games Collection">
     <title>Games Collection</title>
-    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/app-icon-32.png') }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/apple-touch-icon-180.png') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% include 'remove_legacy_pwa.html' %}
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -138,11 +133,15 @@
                             <option value="release_asc">Release (Alt–Neu)</option>
                         </select>
                     </label>
+                    <button class="secondary-action recommendation-trigger" type="button" aria-haspopup="dialog" data-bs-toggle="modal" data-bs-target="#recommendationModal">
+                        Was soll ich spielen?
+                    </button>
                     <label class="size-control" title="Cover-Größe"><span>Cover</span><input type="range" id="coverSizeSlider" min="130" max="320" value="200"></label>
                 </div>
             </div>
 
-            <div class="grid-container" id="gameGrid">
+            <p class="recommendation-notice" id="genreRefreshNotice" role="status" hidden></p>
+            <div class="grid-container" id="gameGrid" data-genre-work='{{ genre_work|tojson }}'>
                 {% for game in games %}
                 <article class="game-card" tabindex="0" role="group"
                     data-igdb-id="{{ game.igdb_id or '' }}" data-id="{{ game.id }}" data-release="{{ game.release_date or '0' }}"
@@ -241,6 +240,43 @@
         <button type="button" onclick="openAccountModal(true)"><span class="avatar mobile-avatar" data-own-avatar aria-hidden="true">{{ current_user.username[0] | upper }}{% if profile_avatar.avatar_url %}<img src="{{ profile_avatar.avatar_url }}" alt="">{% endif %}</span>Profil</button>
     </nav>
 
+    <div class="modal fade" id="recommendationModal" tabindex="-1" aria-labelledby="recommendationTitle">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content app-modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="recommendationTitle">Was soll ich spielen?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+            </div>
+            <div class="modal-body recommendation-body">
+                <div class="recommendation-filters">
+                    <label>Genre<select id="recommendationGenre" disabled><option value="">Alle Genres</option></select></label>
+                    <label>Thema<select id="recommendationTheme" disabled><option value="">Alle Themen</option></select></label>
+                    <label>Besitzplattform<select id="recommendationPlatform"><option value="">Alle Plattformen</option></select></label>
+                    <label>Spielstatus<select id="recommendationStatus">
+                        <option value="">Alle Status</option>
+                        <option>Nicht gespielt</option><option>Gespielt</option><option>Abgebrochen</option>
+                    </select></label>
+                </div>
+                <div aria-live="polite" aria-atomic="true">
+                    <p id="recommendationEmpty" class="recommendation-notice" hidden></p>
+                    <div class="recommendation-result" id="recommendationResult" hidden>
+                        <div id="recommendationCover" class="recommendation-cover" aria-hidden="true"></div>
+                        <div>
+                            <h3 id="recommendationGameTitle"></h3>
+                            <p id="recommendationGameGenres"></p>
+                            <p id="recommendationGameThemes"></p>
+                            <p id="recommendationGamePlatforms"></p>
+                            <p id="recommendationGameStatus"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="secondary-action" id="recommendationDetails" hidden>Spiel öffnen</button>
+                <button type="button" class="primary-action" id="recommendationDraw">Spiel vorschlagen</button>
+            </div>
+        </div></div>
+    </div>
+
     <div class="modal fade" id="statsModal" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content app-modal">
             <div class="modal-header"><div><span class="eyebrow">Überblick</span><h2 class="modal-title">Sammlungs-Statistiken</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
@@ -292,6 +328,8 @@
                                 <div><strong>Engine</strong><span id="engineInput">–</span></div>
                                 <div><strong>Plattformen</strong><span id="platformsInput">–</span></div>
                                 <div><strong>Altersfreigabe</strong><span id="ageRatingInput">–</span></div>
+                                <div><strong>Genre</strong><span id="gameGenres">–</span></div>
+                                <div><strong>Thema</strong><span id="gameThemes">–</span></div>
                             </div>
                         </section>
                         <section class="igdb-playtime" id="igdbPlaytime" aria-labelledby="igdbPlaytimeTitle" aria-live="polite" hidden>
@@ -330,17 +368,17 @@
                                 <label>Plattform<select id="copyPlatform">{% for platform in platforms %}<option value="{{ platform }}">{{ platform }}</option>{% endfor %}</select></label>
                                 <label>Format<select id="copyFormat"><option>Digital</option><option>Physisch</option></select></label>
                                 <label>Ausgabe (optional)<input id="copyEdition" maxlength="80" placeholder="z. B. Collector’s Edition"></label>
+                                <section class="addons-section" id="gameAddons" aria-labelledby="addonsTitle" hidden>
+                                    <h3 id="addonsTitle">DLCs und Erweiterungen</h3>
+                                    <p id="unassignedAddonsHint" hidden>Deine bisher gespeicherten DLCs sind vorausgewählt. Prüfe, welche zu diesem Exemplar gehören.</p>
+                                    <div id="addonsList"></div>
+                                    <p id="addonsMessage" role="status" hidden></p>
+                                    <button type="button" class="secondary-action" id="retryAddons" hidden>Erneut versuchen</button>
+                                </section>
                                 <p id="copyError" role="alert"></p>
                                 <div class="copy-actions"><button type="button" class="primary-action" id="applyCopyBtn">Übernehmen</button><button type="button" class="secondary-action" id="cancelCopyBtn">Abbrechen</button></div>
                             </fieldset>
                             <p class="setting-status">Exemplare werden zusammen mit dem Spiel gespeichert. Status, Bewertung und Spielzeit gelten gemeinsam für den Titel.</p>
-                        </section>
-                        <section class="addons-section" id="gameAddons" aria-labelledby="addonsTitle" hidden>
-                            <h3 id="addonsTitle">DLCs und Erweiterungen</h3>
-                            <p id="addonsCount" role="status" hidden></p>
-                            <div id="addonsList"></div>
-                            <p id="addonsMessage" role="status" hidden></p>
-                            <button type="button" class="secondary-action" id="retryAddons" hidden>Erneut versuchen</button>
                         </section>
                     </div>
                     <input type="hidden" id="igdbIdInput"><input type="hidden" id="igdbUrlInput">
@@ -359,7 +397,6 @@
             <div class="settings-tabs" role="tablist" aria-label="Einstellungskategorien"><button type="button" id="settings-tab-appearance" role="tab" aria-controls="settings-appearance" aria-selected="true" tabindex="0">Darstellung</button>
 <button type="button" id="settings-tab-defaults" role="tab" aria-controls="settings-defaults" aria-selected="false" tabindex="-1">Spielvorgaben</button>
 <button type="button" id="settings-tab-profile" role="tab" aria-controls="settings-profile" aria-selected="false" tabindex="-1">Konto</button>
-<button type="button" id="settings-tab-app" role="tab" aria-controls="settings-app" aria-selected="false" tabindex="-1">App</button>
 <button type="button" id="settings-tab-info" role="tab" aria-controls="settings-info" aria-selected="false" tabindex="-1">Info</button>
 </div>
             <div class="modal-body account-settings"><section id="settings-appearance" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-appearance">                <fieldset class="theme-picker">
@@ -412,11 +449,6 @@
                 </div>
                 <button type="button" class="secondary-action account-logout-action" onclick="document.getElementById('logoutForm').requestSubmit()">↪ Abmelden</button>
                 <div class="danger-zone"><div><strong>Konto löschen</strong><small>Löscht dein Konto und deine gesamte Sammlung dauerhaft.</small></div><button type="button" class="danger-action" onclick="deleteOwnAccount()">Konto löschen</button></div>
-</section>
-<section id="settings-app" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-app" hidden>                <div class="install-setting">
-                    <div><strong>Web-App installieren</strong><small>Installiert Games Collection auf dem Startbildschirm und öffnet es ohne Browserleiste.</small><span id="installAppStatus" class="setting-status" role="status"></span></div>
-                    <button type="button" class="secondary-action d-none" id="installAppBtn">App installieren</button>
-                </div>
 </section>
                 <section id="settings-info" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-info" tabindex="0" hidden>
                     <div class="settings-info-heading">

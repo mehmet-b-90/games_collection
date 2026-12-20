@@ -1,9 +1,8 @@
 package de.gamescollection.viewer
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -15,8 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-@Composable internal fun GameCopiesList(copies: List<GameCopy>, enabled: Boolean,
+@Composable internal fun GameCopiesList(game: Game, enabled: Boolean,
     add: () -> Unit, edit: (Int) -> Unit, remove: (Int) -> Unit) {
+    val copies = game.ownedCopies
+    val names = game.igdbAddons.orEmpty().associate { it.id to it.title }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -37,9 +38,14 @@ import androidx.compose.ui.unit.dp
                             Text(copy.platform, style = MaterialTheme.typography.titleSmall)
                             Text("${copy.format} · ${copy.edition.ifEmpty { "Ohne Ausgabenangabe" }}",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val addons = game.addonsForCopy(copy).sorted()
+                            Text(addons.joinToString(" · ") { names[it] ?: "DLC #$it" }.ifEmpty { "Keine DLCs ausgewählt" },
+                                style = MaterialTheme.typography.bodySmall, color = if (addons.isEmpty())
+                                    MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                         }
-                        IconButton(onClick = { edit(index) }, enabled = enabled) { Icon(Icons.Default.Edit, "${copy.platform} ${copy.format} bearbeiten") }
-                        IconButton(onClick = { remove(index) }, enabled = enabled) { Icon(Icons.Default.Delete, "${copy.platform} ${copy.format} entfernen") }
+                        val name = listOf(copy.platform, copy.format, copy.edition).filter(String::isNotEmpty).joinToString(" · ")
+                        IconButton(onClick = { edit(index) }, enabled = enabled) { Icon(Icons.Default.Edit, "$name bearbeiten") }
+                        IconButton(onClick = { remove(index) }, enabled = enabled) { Icon(Icons.Default.Delete, "$name entfernen") }
                     }
                 }
             }
@@ -52,24 +58,46 @@ import androidx.compose.ui.unit.dp
     }
 }
 
+internal data class CopyDlcOptions(val catalog: List<GameAddon>, val selection: Set<Long>, val offered: Set<Long>,
+    val writeExplicit: Boolean, val selectable: Boolean, val message: String?, val retry: (() -> Unit)?)
+
 @Composable internal fun GameCopyEditor(title: String, original: GameCopy?, platforms: List<String>,
     defaultFormat: String, enabled: Boolean, editingGame: Boolean, dismissible: Boolean,
-    close: () -> Unit, save: (GameCopy) -> Unit) {
+    addons: CopyDlcOptions, close: () -> Unit, save: (GameCopy) -> Unit) {
     var platform by rememberSaveable { mutableStateOf(original?.platform ?: platforms.firstOrNull().orEmpty()) }
     var format by rememberSaveable { mutableStateOf(original?.format ?: defaultFormat) }
     var edition by rememberSaveable { mutableStateOf(original?.edition.orEmpty()) }
+    val initial = addons.selection + addons.offered
+    var selectedIds by rememberSaveable { mutableStateOf(initial.toLongArray()) }
+    val selected = selectedIds.toSet()
+    val resolve = original?.resolveUnassignedAddons == true || addons.offered.isNotEmpty()
+    val known = addons.catalog.mapTo(mutableSetOf()) { it.id }
+    val choices = addons.catalog + (initial + selected).filterNot { it in known }.sorted()
+        .map { GameAddon(it, "DLC #$it", "dlc", null) }
     FullScreenDialog(if (original == null) "Exemplar hinzufügen" else "Exemplar bearbeiten", dismissible, close) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            ChoiceField("Plattform", platform, platforms, enabled = enabled) { platform = it }
-            ChoiceField("Format", format, listOf("Digital", "Physisch"), enabled = enabled) { format = it }
-            FormTextField(edition, { edition = it.take(80) }, "Ausgabe (optional)", Modifier.fillMaxWidth(),
-                placeholder = "z. B. Collector’s Edition", enabled = enabled)
-            if (editingGame) Text("Das Exemplar wird mit dem Spiel gespeichert.", style = MaterialTheme.typography.bodySmall)
-            Button(onClick = { save(GameCopy(platform, format, edition.trim())) }, enabled = enabled && platform in platforms,
-                modifier = Modifier.fillMaxWidth()) { Text(if (editingGame) "Übernehmen" else "Exemplar speichern") }
-            TextButton(onClick = close, enabled = dismissible, modifier = Modifier.fillMaxWidth()) { Text("Abbrechen") }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleLarge)
+                    ChoiceField("Plattform", platform, platforms, enabled = enabled) { platform = it }
+                    ChoiceField("Format", format, listOf("Digital", "Physisch"), enabled = enabled) { format = it }
+                    FormTextField(edition, { edition = it.take(80) }, "Ausgabe (optional)", Modifier.fillMaxWidth(),
+                        placeholder = "z. B. Collector’s Edition", enabled = enabled)
+                }
+            }
+            copyAddons(choices, selected, enabled && addons.selectable, resolve, addons.message, addons.retry) { id, checked ->
+                selectedIds = (if (checked) selected + id else selected - id).toLongArray()
+            }
+            item {
+                Button(onClick = {
+                    val ids = if (addons.writeExplicit || resolve || selected != initial) selected else original?.ownedAddonIds
+                    save(GameCopy(platform, format, edition.trim(), ids, resolve))
+                }, enabled = enabled && platform in platforms, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (editingGame) "Übernehmen" else "Exemplar speichern")
+                }
+                TextButton(onClick = close, enabled = dismissible, modifier = Modifier.fillMaxWidth()) { Text("Abbrechen") }
+            }
         }
     }
 }

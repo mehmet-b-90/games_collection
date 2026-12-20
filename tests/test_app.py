@@ -1,10 +1,11 @@
 from base64 import b64encode
 from io import BytesIO
+from ipaddress import ip_network
 import os
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 from uuid import uuid4
 from unittest.mock import Mock, patch
 
@@ -25,7 +26,7 @@ from PIL import Image
 from sqlalchemy import event
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
-from files.models import GameWriteReceipt
+from files.models import GameWriteReceipt, LoginThrottle
 from files.database import commit_changes as real_commit_changes
 from files.config import PLATFORMS  # noqa: E402
 
@@ -199,6 +200,99 @@ class GamesCollectionTestCase(unittest.TestCase):
                 self.assertEqual(connection.exec_driver_sql('PRAGMA integrity_check').scalar(), 'ok')
         self.assertEqual(self.client.get('/api/games').json, before)
 
+    def test_copy_dlc_migration_and_first_copy_offer_are_repeatable(self):
+        from files.migrations import COPIES_MIGRATION, migrate_game_copies
+        from files.models import GameAddon, GameCopyAddon, IgdbAddonCatalog, SchemaMigration
+
+        self.register()
+        copy = dict(platform='Steam', format='Digital', edition='')
+        for igdb_id, copies in ((100, [copy, copy]), (200, []), (300, [copy])):
+            self.assertEqual(self.client.post('/api/games', json={'title': str(igdb_id),
+                'igdb_id': igdb_id, 'copies': copies}).status_code, 201)
+        games = {game['igdb_id']: game for game in self.client.get('/api/games').json['games']}
+        with app.app_context():
+            db.session.add(SchemaMigration(name=COPIES_MIGRATION))
+            for game in games.values():
+                entry = dict(id=12, title='Zusatz', kind='dlc', year=None)
+                db.session.add(IgdbAddonCatalog(igdb_id=game['igdb_id'], checked_at=0,
+                                              active_ids=[], entries={'12': entry}))
+                db.session.add(GameAddon(game_id=game['id'], addon_id=12))
+            db.session.commit()
+            GameCopyAddon.__table__.drop(db.engine)
+            migrate_game_copies()
+            self.assertEqual(GameCopyAddon.query.count(), 3)
+            self.assertEqual(GameAddon.query.one().game_id, games[200]['id'])
+        migrated = {game['igdb_id']: game for game in self.client.get('/api/games').json['games']}
+        self.assertEqual([item['owned_addon_ids'] for item in migrated[100]['copies']], [[12], [12]])
+        self.assertEqual(migrated[300]['copies'][0]['owned_addon_ids'], [12])
+        self.assertEqual(migrated[200]['copies'], [])
+        self.assertEqual(migrated[200]['unassigned_addon_ids'], [12])
+        self.assertEqual(migrated[200]['igdb_addons'][0]['title'], 'Zusatz')
+        self.assertTrue(all(game['version'] == games[igdb_id]['version'] for igdb_id, game in migrated.items()))
+
+        path = f"/api/games/{games[200]['id']}"
+        no_choice = dict(copy, owned_addon_ids=[])
+        self.assertEqual(self.client.put(path, json={'version': 1, 'copies': [no_choice]}).status_code, 200)
+        pending = next(game for game in self.client.get('/api/games').json['games'] if game['igdb_id'] == 200)
+        self.assertEqual(pending['unassigned_addon_ids'], [12])
+        offered = dict(copy, owned_addon_ids=[12], resolve_unassigned_addons=True)
+        self.assertEqual(self.client.put(path, json={'version': 2, 'copies': [offered, no_choice]}).status_code, 200)
+        with app.app_context():
+            self.assertEqual(GameAddon.query.count(), 0)
+            migrate_game_copies()
+            self.assertEqual(GameCopyAddon.query.count(), 4)
+            with db.engine.connect() as connection:
+                self.assertEqual(connection.exec_driver_sql('PRAGMA foreign_key_check').fetchall(), [])
+        saved = next(game for game in self.client.get('/api/games').json['games'] if game['igdb_id'] == 200)
+        self.assertEqual(saved['unassigned_addon_ids'], [])
+        self.assertEqual([item['owned_addon_ids'] for item in saved['copies']], [[12], []])
+
+    def test_copy_dlc_writes_validate_preserve_and_remove_individual_selections(self):
+        from files.models import GameCopyAddon, IgdbAddonCatalog
+
+        alice, bob, _ = self.friend_accounts()
+        entry = dict(id=12, title='Zusatz', kind='dlc', year=None)
+        with app.app_context():
+            db.session.add(IgdbAddonCatalog(igdb_id=100, checked_at=0, active_ids=[], entries={'12': entry}))
+            db.session.commit()
+        base = dict(platform='Steam', format='Digital', edition='')
+        selected = dict(base, owned_addon_ids=[12])
+        empty = dict(base, owned_addon_ids=[])
+        self.assertTrue(alice.get('/api/session').json['capabilities']['game_copy_addons'])
+        self.assertEqual(alice.post('/api/games', json={'title': 'Zweimal', 'igdb_id': 100,
+                                                       'copies': [selected, empty]}).status_code, 201)
+        game, = alice.get('/api/games').json['games']
+        self.assertEqual(game['copies'], [selected, empty])
+        path = f"/api/games/{game['id']}"
+        for invalid in (None, '12', [True], [12, 12], [13]):
+            self.assertEqual(alice.put(path, json={'version': 1, 'copies': [dict(base, owned_addon_ids=invalid)]})
+                             .status_code, 400)
+        self.assertEqual(alice.put(path, json={'version': 1, 'igdb_id': 123, 'copies': [selected]}).status_code, 400)
+        self.assertEqual(alice.put(path, json={'version': 1, 'igdb_id': 123, 'copies': [base]}).status_code, 409)
+        self.assertEqual(alice.put(path, json={'version': 1, 'copies': [base]}).status_code, 409)
+        self.assertEqual(alice.put(path, json={'version': 1, 'copies': []}).status_code, 409)
+        self.assertEqual(alice.put(path, json={'version': 1, 'owned_addon_ids': []}).status_code, 409)
+        self.assertEqual(bob.put(path, json={'version': 1, 'copies': [empty]}).status_code, 403)
+        self.assertEqual(alice.post('/api/friends', json={'username': 'Böb'}).status_code, 201)
+        self.assertEqual(bob.put('/api/friends/2', json={}).status_code, 200)
+        friends_game = bob.get('/api/friends/2/games').json['games'][0]
+        self.assertEqual(friends_game['copies'], [base, base])
+        self.assertNotIn('owned_addon_ids', friends_game)
+        self.assertNotIn('unassigned_addon_ids', friends_game)
+        self.assertEqual(alice.put(path, json={'version': 1, 'copies': [base, base]}).status_code, 200)
+        self.assertEqual(alice.get('/api/games').json['games'][0]['copies'], [selected, empty])
+
+        headers = {'Idempotency-Key': str(uuid4())}
+        clear = {'version': 2, 'copies': [], 'igdb_id': 123, 'clear_copy_addons': True}
+        with patch.object(db.session, 'commit', side_effect=SQLAlchemyError('test')):
+            self.assertEqual(alice.put(path, json=clear, headers=headers).status_code, 503)
+        self.assertEqual(alice.get('/api/games').json['games'][0]['copies'], [selected, empty])
+        self.assertEqual(alice.put(path, json=clear, headers=headers).status_code, 200)
+        self.assertEqual(alice.put(path, json=clear, headers=headers).headers['Idempotency-Replayed'], '1')
+        self.assertEqual(alice.get('/api/games').json['games'][0]['copies'], [])
+        with app.app_context():
+            self.assertEqual(GameCopyAddon.query.count(), 0)
+
     def test_personal_playtime_validation_status_changes_and_privacy(self):
         alice, bob, _ = self.friend_accounts()
         data = {'title': 'Spielzeit', 'copies': [], 'playtime_minutes': 125}
@@ -244,6 +338,153 @@ class GamesCollectionTestCase(unittest.TestCase):
         post.side_effect = Timeout('upstream')
         self.assertEqual(self.client.get('/api/igdb/playtime/3').status_code, 502)
         self.assertEqual(self.client.get('/api/igdb/playtime/0').status_code, 400)
+
+    @patch('files.igdb_genres.BATCH_SIZE', 1)
+    @patch('files.igdb_genres.get_igdb_credentials', return_value={'client_id': 'test', 'access_token': 'sample'})
+    @patch('files.igdb_genres.requests.post')
+    def test_060_genre_backfill_resumes_across_sessions_and_preserves_versions(self, post, _credentials):
+        from requests import Timeout
+        from files.models import GameGenreRefresh
+
+        path = '/api/games/genres/refresh'
+        payload = {'backfill': True}
+        self.assertEqual(self.client.post(path, json=payload).status_code, 401)
+        self.assertEqual(self.admin_client().post(path, json=payload).status_code, 403)
+        alice, bob, _ = self.friend_accounts()
+        android = app.test_client()
+        self.assertTrue(android.post('/api/session', json={'username': 'Alice', 'password': 'password1'}).json['authenticated'])
+        with app.app_context():
+            alice_id = User.query.filter_by(username='Alice').one().id
+            bob_id = User.query.filter_by(username='Böb').one().id
+            db.session.add_all([Game(user_id=owner, igdb_id=igdb_id, title=title, version=7, rating=9)
+                                for owner, igdb_id, title in ((alice_id, 42, 'RPG'), (alice_id, 43, 'Kein Genre'),
+                                                             (alice_id, None, 'Manuell'), (bob_id, 44, 'Fremd'))])
+            db.session.add(GameGenreRefresh(user_id=alice_id, completed_060=True))
+            db.session.commit()
+        self.assertEqual(alice.post(path, json={**payload, 'id': 44}).status_code, 400)
+        before = alice.get('/api/games').json
+        self.assertTrue(before['genre_work']['backfill'])
+        post.return_value.json.return_value = [
+            {'id': 42, 'genres': [{'name': 'Role-playing (RPG)'}], 'themes': [{'name': 'Action'}, {'name': 'Fantasy'}]},
+        ]
+        self.assertEqual(alice.post(path, json=payload).json, {'state': 'more'})
+        self.assertIn('where id = (42);', post.call_args.kwargs['data'])
+        post.side_effect = Timeout('upstream')
+        self.assertEqual(android.post(path, json=payload).json, {'state': 'unavailable'})
+        self.assertEqual(alice.get('/api/games/genres').json, {
+            'genres': {'42': ['Role-playing (RPG)']}, 'complete': False,
+        })
+        post.side_effect = None
+        post.return_value.json.return_value = []
+        self.assertEqual(android.post(path, json=payload).json, {'state': 'complete'})
+        self.assertIn('where id = (43);', post.call_args.kwargs['data'])
+        self.assertEqual(alice.post(path, json=payload).json, {'state': 'complete'})
+        self.assertEqual(post.call_count, 3)
+        result = alice.get('/api/games').json
+        self.assertFalse(result['genre_work']['backfill'])
+        expected = {42: {'genres': ['Role-playing (RPG)'], 'themes': ['Action', 'Fantasy']}, 43: {'genres': [], 'themes': []}}
+        self.assertEqual(result['games'], [{**game, **expected.get(game['igdb_id'], {})} for game in before['games']])
+        self.assertIsNone(bob.get('/api/games').json['games'][0]['genres'])
+        with patch.dict(app.config, APP_VERSION='0.61'):
+            self.assertEqual(bob.post(path, json=payload).json, {'state': 'complete'})
+            self.assertFalse(bob.get('/api/games').json['genre_work']['backfill'])
+        self.assertEqual(post.call_count, 3)
+
+    @patch('files.igdb_genres.get_igdb_credentials', return_value={'client_id': 'test', 'access_token': 'sample'})
+    @patch('files.igdb_genres.requests.post')
+    def test_new_and_relinked_games_store_genres_after_060(self, post, _credentials):
+        from requests import Timeout
+
+        self.register()
+        post.return_value.json.return_value = [{'id': 42, 'genres': [{'name': 'Shooter'}], 'themes': [{'name': 'Action'}]}]
+        self.assertEqual(self.add_game(igdb_id=42).status_code, 201)
+        game, = self.client.get('/api/games').json['games']
+        self.assertEqual(game['genres'], ['Shooter'])
+        self.assertEqual(game['themes'], ['Action'])
+        path = f"/api/games/{game['id']}"
+        self.assertEqual(self.client.put(path, json={'version': game['version'], 'genres': ['Action']}).status_code, 400)
+        post.side_effect = Timeout('upstream')
+        key = str(uuid4())
+        data = {'version': game['version'], 'igdb_id': 43}
+        self.assertEqual(self.client.put(path, json=data, headers={'Idempotency-Key': key}).status_code, 200)
+        replay = self.client.put(path, json=data, headers={'Idempotency-Key': key})
+        self.assertEqual(replay.headers['Idempotency-Replayed'], '1')
+        self.assertEqual(post.call_count, 2)
+        result = self.client.get('/api/games').json
+        self.assertIsNone(result['games'][0]['genres'])
+        self.assertTrue(result['genre_work']['pending'])
+        post.side_effect = None
+        post.return_value.json.return_value = [{'id': 43, 'genres': [{'name': 'Adventure'}]}]
+        with patch.dict(app.config, APP_VERSION='0.61'):
+            result = self.client.post('/api/games/genres/refresh', json={'backfill': False})
+            self.assertEqual(result.json, {'state': 'complete'})
+        self.assertIn('where id = (43);', post.call_args.kwargs['data'])
+        game, = self.client.get('/api/games').json['games']
+        self.assertEqual(game['genres'], ['Adventure'])
+        self.assertEqual(self.client.put(path, json={'version': game['version'], 'igdb_id': None}).status_code, 200)
+        self.assertIsNone(self.client.get('/api/games').json['games'][0]['genres'])
+        self.assertIsNone(self.client.get('/api/games').json['games'][0]['themes'])
+
+    def test_genre_backfill_serializes_clients_and_ignores_a_replaced_link(self):
+        self.register()
+        android = app.test_client()
+        self.assertTrue(android.post('/api/session', json={'username': 'Tester', 'password': 'password1'}).json['authenticated'])
+        with app.app_context():
+            db.session.add(Game(user_id=User.query.filter_by(username='Tester').one().id, title='Spiel', igdb_id=42))
+            db.session.commit()
+        game, = self.client.get('/api/games').json['games']
+        started = Event()
+        resume = Event()
+
+        def lookup(ids):
+            if ids == [42]:
+                started.set()
+                self.assertTrue(resume.wait(5))
+                return {42: {'genres': ['Shooter'], 'themes': ['Action']}}
+            return {43: {'genres': ['Adventure'], 'themes': ['Fantasy']}}
+
+        path = '/api/games/genres/refresh'
+        payload = {'backfill': True}
+        with patch('files.igdb_genres.lookup_genres_and_themes', side_effect=lookup) as fetch, ThreadPoolExecutor(1) as pool:
+            first = pool.submit(self.client.post, path, json=payload)
+            try:
+                self.assertTrue(started.wait(5))
+                self.assertEqual(android.post(path, json=payload).json, {'state': 'running'})
+                changed = android.put(f"/api/games/{game['id']}", json={'version': game['version'], 'igdb_id': 43})
+                self.assertEqual(changed.status_code, 200)
+            finally:
+                resume.set()
+            self.assertEqual(first.result(timeout=5).json, {'state': 'complete'})
+            self.assertEqual(fetch.call_count, 2)
+        final, = self.client.get('/api/games').json['games']
+        self.assertEqual((final['igdb_id'], final['genres'], final['version']), (43, ['Adventure'], game['version'] + 1))
+        self.assertEqual(final['themes'], ['Fantasy'])
+
+    def test_theme_migration_corrects_old_genres_and_reopens_completed_060_account(self):
+        from files.migrations import migrate_game_genres
+        from files.models import GameGenreRefresh
+
+        self.register()
+        with app.app_context():
+            user_id = User.query.filter_by(username='Tester').one().id
+            game = Game(user_id=user_id, title='Spiel', igdb_id=42, genres=['Action', 'Shooter'], rating=8)
+            db.session.add_all([game, GameGenreRefresh(user_id=user_id, completed_060=True)])
+            db.session.commit()
+            before = game.to_dict()
+            db.session.remove()
+            with db.engine.begin() as connection:
+                connection.exec_driver_sql('ALTER TABLE game DROP COLUMN themes')
+                connection.exec_driver_sql('ALTER TABLE game_genre_refresh DROP COLUMN themes_completed_060')
+            migrate_game_genres()
+            migrate_game_genres()
+        result = self.client.get('/api/games').json
+        self.assertEqual(result['games'], [{**before, 'genres': ['Shooter']}])
+        self.assertTrue(result['genre_work']['backfill'])
+        with patch('files.igdb_genres.lookup_genres_and_themes', return_value={42: {'genres': ['Adventure'], 'themes': ['Action']}}) as fetch:
+            for _ in range(2):
+                self.assertEqual(self.client.post('/api/games/genres/refresh', json={'backfill': True}).json['state'], 'complete')
+            fetch.assert_called_once_with([42])
+        self.assertEqual(self.client.get('/api/games').json['games'], [{**before, 'genres': ['Shooter'], 'themes': ['Action']}])
 
     def test_retired_admin_playtime_import_preserves_saved_durations(self):
         from files.models import IgdbPlaytime, SchemaMigration
@@ -653,6 +894,7 @@ class GamesCollectionTestCase(unittest.TestCase):
                     name = table.__tablename__
                     before[name] = [row for row in before[name] if row['game_id'] != admin_game_id]
                 before['schema_migration'] += [{'name': ADMIN_COLLECTION_MIGRATION}]
+                before['schema_migration'].sort(key=lambda row: row['name'])
                 self.assertEqual(snapshot(), before)
                 migrate_admin_collection()
                 self.assertEqual(snapshot(), before)
@@ -1230,6 +1472,75 @@ class GamesCollectionTestCase(unittest.TestCase):
         }).status_code, 302)
         self.assertEqual(self.client.get('/api/session').json['user']['username'], username)
 
+    def test_login_wait_is_shared_by_username_and_does_not_extend_on_blocked_requests(self):
+        self.assertEqual(self.register('StraßeÄ').status_code, 302)
+        with patch('files.login_throttle.time', return_value=1000) as clock:
+            for attempt in range(4):
+                result = app.test_client().post('/api/session', json={'username': 'strasseä', 'password': 'wrong'},
+                                                environ_overrides={'REMOTE_ADDR': f'192.0.2.{attempt + 1}'})
+                self.assertEqual(result.status_code, 401)
+            web = self.client.post('/login', data={'username': ' StraßeÄ ', 'password': 'wrong'})
+            self.assertEqual(web.status_code, 429)
+            self.assertEqual(web.headers['Retry-After'], '5')
+            self.assertIn('warte 5 Sekunden', web.get_data(as_text=True))
+            self.assertEqual(web.headers['Cache-Control'], 'no-store')
+
+            fresh = app.test_client()
+            login = {'username': 'STRASSEÄ', 'password': 'password1'}
+            clock.return_value = 1004.2
+            native = fresh.post('/api/session', json=login, environ_overrides={'REMOTE_ADDR': '192.0.2.9'})
+            self.assertEqual(native.status_code, 429)
+            self.assertEqual(native.headers['Retry-After'], '1')
+            self.assertIn('warte 1 Sekunde', native.json['error'])
+            self.assertNotIn('X-CSRF-Error', native.headers)
+            self.assertFalse(fresh.get('/api/session').json['authenticated'])
+
+            clock.return_value = 1005
+            again = fresh.post('/api/session', json={**login, 'password': 'wrong'})
+            self.assertEqual(again.status_code, 429)
+            self.assertEqual(again.headers['Retry-After'], '10')
+            clock.return_value = 1015
+            self.assertEqual(fresh.post('/api/session', json=login).status_code, 200)
+            self.assertEqual(fresh.post('/api/session', json={**login, 'password': 'wrong'}).status_code, 401)
+
+    def test_login_wait_uses_the_first_untrusted_source_and_does_not_trust_direct_headers(self):
+        def attempts(peer, forwarded, name, password='wrong'):
+            return app.test_client().post('/api/session', json={'username': name, 'password': password},
+                                          headers={'X-Forwarded-For': forwarded}, environ_overrides={'REMOTE_ADDR': peer})
+
+        trusted = (ip_network('10.0.0.2'), ip_network('10.0.0.3'))
+        with patch.dict(app.config, {'LOGIN_TRUSTED_PROXIES': trusted}), patch('files.login_throttle.time', return_value=1000) as clock:
+            for peer, chain in (('10.0.0.2', '192.0.2.11, 10.0.0.3'), ('192.0.2.12', '')):
+                for attempt in range(11):
+                    result = attempts(peer, f'198.51.100.{attempt + 1}, {chain}'.rstrip(', '), f'unknown-{attempt}')
+                    self.assertEqual(result.status_code, 401)
+                # A successful account login cannot clear the failures for a whole IP.
+                self.assertEqual(attempts(peer, chain, 'Admin', 'password1').status_code, 200)
+                blocked = attempts(peer, chain, 'another-name')
+                self.assertEqual(blocked.status_code, 429)
+                self.assertEqual(blocked.headers['Retry-After'], '5')
+
+            self.assertEqual(attempts('10.0.0.2', '192.0.2.13', 'Admin', 'password1').status_code, 200)
+            clock.return_value = 1301
+            self.assertEqual(attempts('192.0.2.12', '', 'another-name').status_code, 401)
+            with app.app_context():
+                self.assertEqual(db.session.scalar(db.select(db.func.count()).select_from(LoginThrottle)), 2)
+
+    def test_concurrent_login_failures_share_the_same_counter(self):
+        ready = Barrier(6, timeout=10)
+
+        def wrong_password(*_):
+            ready.wait()
+            return False
+
+        def attempt(number):
+            return app.test_client().post('/api/session', json={'username': 'Admin', 'password': 'wrong'},
+                                          environ_overrides={'REMOTE_ADDR': f'192.0.2.{number + 1}'}).status_code
+
+        with patch('files.login_throttle.check_password_hash', side_effect=wrong_password), \
+             patch('files.login_throttle.time', return_value=1000), ThreadPoolExecutor(max_workers=6) as pool:
+            self.assertEqual(sorted(pool.map(attempt, range(6))), [401, 401, 401, 401, 429, 429])
+
     def test_native_session_login_logout_and_csrf_rotation(self):
         self.register()
         self.client.post('/logout')
@@ -1496,14 +1807,18 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertIn('id="gameTypeSearch"', response.get_data(as_text=True))
         self.assertIn('<option value="0">Spielevollversion</option>', response.get_data(as_text=True))
         self.assertIn('Nintendo Entertainment System (NES)', response.get_data(as_text=True))
-        self.assertIn('rel="manifest"', response.get_data(as_text=True))
-        self.assertIn('id="installAppBtn"', response.get_data(as_text=True))
+        self.assertNotIn('rel="manifest"', response.get_data(as_text=True))
+        self.assertNotIn('mobile-web-app-capable', response.get_data(as_text=True))
+        self.assertNotIn('apple-touch-icon', response.get_data(as_text=True))
+        self.assertNotIn('id="settings-tab-app"', response.get_data(as_text=True))
+        self.assertIn('id="settings-tab-info"', response.get_data(as_text=True))
         self.assertIn('account-logout-action', response.get_data(as_text=True))
         self.assertIn('id="logoutForm" class="d-none"', response.get_data(as_text=True))
         self.assertIn('aria-current="page"', response.get_data(as_text=True))
         self.assertIn('class="filter-panel-content"', response.get_data(as_text=True))
         static_response = self.client.get('/static/js/main.js')
         self.assertEqual(static_response.status_code, 200)
+        self.assertNotIn('pwa.js', static_response.get_data(as_text=True))
         static_response.close()
         games_script = self.client.get('/static/js/games.js')
         self.assertIn('https://www.dekudeals.com/search?q=', games_script.get_data(as_text=True))
@@ -1525,33 +1840,23 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertIn('latestThemeRequest', account_script)
         account_response.close()
 
-    def test_pwa_manifest_icons_and_service_worker(self):
-        manifest_response = self.client.get('/static/manifest.webmanifest')
-        self.assertEqual(manifest_response.status_code, 200)
-        manifest = manifest_response.get_json()
-        self.assertEqual(manifest['start_url'], '/')
-        self.assertEqual(manifest['display'], 'standalone')
-        self.assertEqual({icon['sizes'] for icon in manifest['icons']}, {'192x192', '512x512'})
-        manifest_response.close()
-
+    def test_web_pwa_assets_are_gone(self):
         for path in (
-            '/static/icons/app-icon-192.png',
+            '/service-worker.js',
+            '/static/manifest.webmanifest',
+            '/static/js/pwa.js',
+            '/static/service-worker.js',
+            '/static/offline.html',
+            '/static/icons/apple-touch-icon-180.png',
             '/static/icons/app-icon-512.png',
             '/static/icons/app-icon-maskable-512.png',
-            '/static/offline.html',
         ):
-            asset = self.client.get(path)
-            self.assertEqual(asset.status_code, 200, path)
-            asset.close()
+            with self.subTest(path=path), self.client.get(path) as asset:
+                self.assertEqual(asset.status_code, 404)
 
-        worker_response = self.client.get('/service-worker.js')
-        self.assertEqual(worker_response.status_code, 200)
-        self.assertEqual(worker_response.headers.get('Service-Worker-Allowed'), '/')
-        self.assertEqual(worker_response.headers.get('Cache-Control'), 'no-cache')
-        worker = worker_response.get_data(as_text=True)
-        self.assertIn("url.pathname.startsWith('/api/')", worker)
-        self.assertNotIn("'/api/", worker.split('STATIC_ASSETS', 1)[1].split('];', 1)[0])
-        worker_response.close()
+        for path in ('/static/icons/app-icon-32.png', '/static/icons/app-icon-192.png'):
+            with self.subTest(path=path), self.client.get(path) as asset:
+                self.assertEqual(asset.status_code, 200)
 
     def test_theme_can_be_changed_and_is_rendered(self):
         self.register()
@@ -1877,7 +2182,7 @@ class GamesCollectionTestCase(unittest.TestCase):
             migrate_game_copies()
             migrate_game_copies()
             self.assertEqual(GameCopy.query.count(), 3)
-            self.assertEqual(SchemaMigration.query.count(), 1)
+            self.assertEqual(SchemaMigration.query.count(), 2)
             self.assertTrue(all(copy.edition == '' for copy in GameCopy.query.all()))
             with db.engine.connect() as connection:
                 after = {t: connection.exec_driver_sql(f'SELECT * FROM "{t}"').fetchall() for t in tables}
@@ -1885,7 +2190,7 @@ class GamesCollectionTestCase(unittest.TestCase):
                 self.assertEqual(connection.exec_driver_sql('PRAGMA integrity_check').scalar(), 'ok')
             self.assertEqual(before, after)
         game = next(g for g in alice.get('/api/games').json['games'] if g['title'] == 'Altbestand')
-        self.assertEqual(game['copies'], [{'platform': p, 'format': 'Physisch', 'edition': ''}
+        self.assertEqual(game['copies'], [{'platform': p, 'format': 'Physisch', 'edition': '', 'owned_addon_ids': []}
                                          for p in ['PlayStation 4', 'Steam']])
         # A later deliberately empty copy list must not be backfilled on restart.
         self.assertEqual(alice.put(f"/api/games/{game['id']}", json={'version': game['version'], 'copies': []}).status_code, 200)
@@ -1916,12 +2221,12 @@ class GamesCollectionTestCase(unittest.TestCase):
             list(pool.map(lambda _: migrate(), range(2)))
         with app.app_context():
             self.assertEqual(GameCopy.query.count(), 1)
-            self.assertEqual(SchemaMigration.query.count(), 1)
+            self.assertEqual(SchemaMigration.query.count(), 2)
 
     def test_copies_validation_replacement_version_and_legacy_protection(self):
         self.register()
-        copies = [dict(platform='PlayStation 4', format='Digital', edition=''),
-                  dict(platform='PlayStation 4', format='Physisch', edition="Collector's Edition")]
+        copies = [dict(platform='PlayStation 4', format='Digital', edition='', owned_addon_ids=[]),
+                  dict(platform='PlayStation 4', format='Physisch', edition="Collector's Edition", owned_addon_ids=[])]
         self.assertEqual(self.client.post('/api/games', json={'title': 'Doppelt', 'copies': copies}).status_code, 201)
         game = self.client.get('/api/games').json['games'][0]
         url = f"/api/games/{game['id']}"
@@ -1983,7 +2288,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(self.client.put(url, json={'version': 2, 'copies': copies}).status_code, 200)
         replay = self.client.post('/api/games', json=payload, headers={'Idempotency-Key': key})
         self.assertEqual(replay.headers['Idempotency-Replayed'], '1')
-        self.assertEqual(self.client.get('/api/games').json['games'][0]['copies'], copies)
+        self.assertEqual(self.client.get('/api/games').json['games'][0]['copies'], [dict(copies[0], owned_addon_ids=[])])
 
 
 if __name__ == '__main__':

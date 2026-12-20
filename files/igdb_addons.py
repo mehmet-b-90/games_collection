@@ -104,7 +104,7 @@ def validate_owned_addons(game_id, ids):
         raise ValueError('Die Auswahl enthält einen DLC, der bei IGDB nicht für dieses Hauptspiel hinterlegt ist.')
 
 
-def set_owned_addons(game, ids):
-    current = {item.addon_id for item in game.owned_addons}
-    game.owned_addons[:] = [item for item in game.owned_addons if item.addon_id in ids]
-    game.owned_addons.extend(GameAddon(addon_id=addon_id) for addon_id in sorted(ids - current))
+def set_unassigned_addons(game, ids):
+    current = {item.addon_id for item in game.unassigned_addons}
+    game.unassigned_addons[:] = [item for item in game.unassigned_addons if item.addon_id in ids]
+    game.unassigned_addons.extend(GameAddon(addon_id=addon_id) for addon_id in sorted(ids - current))

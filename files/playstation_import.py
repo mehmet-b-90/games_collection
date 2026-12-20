@@ -12,7 +12,8 @@ from sqlalchemy import delete, select
 
 from .config import MAX_PLAYTIME_MINUTES
 from .extensions import db
-from .import_support import begin_write
+from .igdb import IGDB_CATEGORY_KEYS
+from .import_support import begin_write, fill_game_categories, missing_game_categories
 from .models import Game, GameCopy, PlayStationGame, PlayStationImportPreview, PlayStationTrophyAccess
 from .ownership import set_copies
 from .playstation import (PLATFORMS, PREVIEW_SECONDS, PlayStationClient, PlayStationError,
@@ -82,40 +83,52 @@ def _index(games, account):
 
 def _groups(library, matches, games, account):
     by_igdb, by_source, by_name = _index(games, account)
-    concepts = defaultdict(set)
+    by_match = defaultdict(set)
+    purchases = []
     for item in library:
-        match = matches.get((item['platform'], title_key(item['title'])), {})
-        if item['concept'] and match:
-            concepts[item['concept']].add(match['igdb_id'])
-    by_match = {detail['igdb_id']: detail for detail in matches.values()}
-    groups = {}
-    for item in library:
-        name = title_key(item['title'])
-        match = matches.get((item['platform'], name), {})
-        concept_matches = concepts.get(item['concept'], set())
-        if not match and len(concept_matches) == 1:
-            match = by_match[next(iter(concept_matches))]
+        match = matches.get(_source(item), {})
+        igdb_id = match.get('igdb_id')
         candidates = by_source.get(_source(item), set())
-        if not candidates and match.get('igdb_id') in by_igdb:
-            candidates = {by_igdb[match['igdb_id']]}
+        if not candidates and igdb_id in by_igdb:
+            candidates = {by_igdb[igdb_id]}
         if not candidates:
-            candidates = {game for game in by_name.get((item['platform'], name), set())
-                          if not match or game.igdb_id in {None, match['igdb_id']}}
+            candidates = {game for game in by_name.get((item['platform'], title_key(item['title'])), set())
+                          if not match or game.igdb_id in {None, igdb_id}}
+        if match and len(candidates) == 1:
+            game = next(iter(candidates))
+            if game.igdb_id in {None, igdb_id}:
+                by_match[igdb_id].add(game)
+        purchases.append((item, match, candidates))
+
+    # A second purchase of the same IGDB game can join an existing entry found
+    # by its first purchase, for example when it adds a PS5 copy to a PS4 title.
+    groups = {}
+    for item, match, candidates in purchases:
+        igdb_id = match.get('igdb_id')
+        candidates = candidates or by_match.get(igdb_id, set())
         existing = next(iter(candidates)) if len(candidates) == 1 else None
         if existing:
             key = ('game', existing.id)
         elif match:
-            key = ('igdb', match['igdb_id'])
+            key = ('igdb', igdb_id)
         elif item['concept']:
             key = ('concept', item['concept'])
         else:
             key = ('source', _source(item))
-        group = groups.setdefault(key, {'existing': existing, 'purchases': [], 'metadata': match, 'ambiguous': False})
+        group = groups.setdefault(key, {'existing': existing, 'purchases': [], 'matches': {}, 'ambiguous': False})
         group['purchases'].append(item)
         group['ambiguous'] |= len(candidates) > 1
+        if match and (not existing or existing.igdb_id in {None, igdb_id}):
+            group['matches'][igdb_id] = match
+    for group in groups.values():
+        existing, matches = group['existing'], group['matches']
+        if existing and existing.igdb_id is None and len(matches) == 1:
+            igdb_id = next(iter(matches))
+            if igdb_id in by_igdb or by_match[igdb_id] != {existing}:
+                matches.clear()
     for game in games:
         if any(copy.platform in PS_BY_PLATFORM for copy in game.copies):
-            groups.setdefault(('game', game.id), {'existing': game, 'purchases': [], 'metadata': {}, 'ambiguous': False})
+            groups.setdefault(('game', game.id), {'existing': game, 'purchases': [], 'matches': {}, 'ambiguous': False})
     return groups.values()
 
 
@@ -198,12 +211,16 @@ def _entries(groups, account, history, trophies):
         add_platforms = sorted(set(platforms) - owned_digital)
         count = len(existing.copies) if existing else 0
         title = existing.title if existing else purchases[0]['title']
-        metadata = group['metadata']
-        cover = None
-        if not existing or not existing.cover_url:
-            if not existing or existing.igdb_id == metadata.get('igdb_id'):
-                cover = metadata.get('cover_url')
-            cover = cover or next((item['cover_url'] for item in purchases if item.get('cover_url')), None)
+        matches = group['matches']
+        metadata = next(iter(matches.values())) if len(matches) == 1 else {}
+        cover = metadata.get('cover_url') or next((item['cover_url'] for item in purchases if item.get('cover_url')), None)
+        if existing:
+            if existing.cover_url:
+                cover = None
+            categories = missing_game_categories(existing, metadata)
+            metadata = {field: value for field, value in metadata.items()
+                        if field != 'cover_url' and field not in IGDB_CATEGORY_KEYS and value and not getattr(existing, field)}
+            metadata.update(categories)
         entries.append({
             'title': title, 'platforms': platforms or sorted({PLATFORMS[p] for p in group['names'] if p in snapshots}),
             'add_platforms': add_platforms, 'can_import': not group['ambiguous'] and count + len(add_platforms) <= MAX_COPIES,
@@ -216,8 +233,8 @@ def _entries(groups, account, history, trophies):
             'snapshots': [snapshots[key] for key in sorted(snapshots)], 'sources': list(sources.values()),
             'refresh_trophies': fresh_trophies,
             'cover_url': cover,
-            'igdb_match': bool(existing.igdb_id if existing else metadata.get('igdb_id')),
-            'metadata': metadata if existing is None else {},
+            'igdb_match': bool((existing and existing.igdb_id) or metadata.get('igdb_id')),
+            'metadata': metadata,
         })
     entries.sort(key=lambda entry: (entry['title'].casefold(), entry['platforms']))
     for index, entry in enumerate(entries, start=1):
@@ -232,7 +249,7 @@ def prepare_preview(user_id, npsso):
     warnings = []
     history = _optional(client.history, {}, 'Die Spielzeit konnte nicht von PlayStation geladen werden.', warnings)
     trophies = _optional(client.trophies, [], 'Die Trophäen konnten nicht von PlayStation geladen werden.', warnings)
-    matches = find_igdb_games(library)
+    matches = find_igdb_games(library, warnings)
     begin_write()
     games = db.session.scalars(select(Game).where(Game.user_id == user_id)).all()
     groups = list(_groups(library, matches, games, account))
@@ -248,7 +265,8 @@ def prepare_preview(user_id, npsso):
               'refresh_trophies', 'igdb_match')
     return {'preview_id': preview.token, 'account_name': name, 'warnings': warnings, 'skipped': skipped,
             'games': [{**{key: entry[key] for key in public}, 'existing': entry['game_id'] is not None,
-                       'add_cover': bool(entry['cover_url']) and entry['game_id'] is not None} for entry in entries]}
+                       'add_cover': bool(entry['cover_url']) and entry['game_id'] is not None,
+                       'add_metadata': bool(entry['metadata']) and entry['game_id'] is not None} for entry in entries]}
 
 
 def _conflict_time(entry):
@@ -307,11 +325,20 @@ def apply_preview(user_id, token, selected, replace):
             raise PlayStationError(CONFLICT, 409)
         if any(sources.get(_source(item), set()) - {game} for item in entry['sources']):
             raise PlayStationError(CONFLICT, 409)
+        metadata = entry['metadata']
+        igdb_id = metadata.get('igdb_id')
+        if igdb_id in by_igdb and by_igdb[igdb_id] != game:
+            raise PlayStationError(CONFLICT, 409)
         if game is None:
-            if entry['metadata'].get('igdb_id') in by_igdb:
-                raise PlayStationError(CONFLICT, 409)
-            game = Game(user_id=user_id, title=entry['title'], **entry['metadata'], status='Nicht gespielt')
+            game = Game(user_id=user_id, title=entry['title'], status='Nicht gespielt')
             db.session.add(game)
+        for field, value in metadata.items():
+            if field not in IGDB_CATEGORY_KEYS:
+                setattr(game, field, value)
+        if igdb_id is not None or any(field in metadata for field in IGDB_CATEGORY_KEYS):
+            fill_game_categories(game, metadata)
+        if igdb_id is not None:
+            by_igdb[igdb_id] = game
         if not game.cover_url and entry.get('cover_url'):
             game.cover_url = entry['cover_url']
         copies = [copy.to_dict() for copy in game.copies]

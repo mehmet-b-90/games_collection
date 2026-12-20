@@ -1,4 +1,5 @@
 import os
+from ipaddress import ip_network
 from pathlib import Path
 
 APP_VERSION = Path(__file__).with_name('VERSION').read_text(encoding='utf-8').strip()
@@ -35,6 +36,10 @@ def configure_app(app):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE='Lax',
         SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '').lower() in {'1', 'true', 'yes'},
+        LOGIN_TRUSTED_PROXIES=tuple(
+            ip_network(network.strip())
+            for network in os.environ.get('LOGIN_TRUSTED_PROXIES', '').split(',') if network.strip()
+        ),
         TWITCH_CLIENT_ID=os.environ.get('TWITCH_CLIENT_ID', ''),
         TWITCH_CLIENT_SECRET=os.environ.get('TWITCH_CLIENT_SECRET', ''),
         STEAM_WEB_API_KEY=os.environ.get('STEAM_WEB_API_KEY', '').strip(),

@@ -20,21 +20,18 @@ internal suspend fun loadGameAddons(client: ApiClient, id: Int): Result<List<Gam
     Result.failure(error)
 }
 
-internal fun LazyListScope.gameAddons(addons: List<GameAddon>, owned: Set<Long>, editing: Boolean,
-    enabled: Boolean, message: String?, action: Pair<String, () -> Unit>?, actionEnabled: Boolean,
-    toggle: (Long, Boolean) -> Unit) {
-    if (addons.isEmpty() && message == null && action == null) return
+internal fun LazyListScope.copyAddons(addons: List<GameAddon>, owned: Set<Long>, enabled: Boolean,
+    offered: Boolean, message: String?, retry: (() -> Unit)?, toggle: (Long, Boolean) -> Unit) {
+    if (addons.isEmpty() && message == null && !offered) return
     item(key = "addons-heading") {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("DLCs und Erweiterungen", style = MaterialTheme.typography.titleMedium)
-            if (addons.isNotEmpty()) {
-                val count = if (editing) "${owned.size} von ${addons.size} im Besitz" else "${addons.size} im Besitz"
-                Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (offered) Text("Deine bisher gespeicherten DLCs sind vorausgewählt. Prüfe, welche zu diesem Exemplar gehören.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (message != null) {
                 Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            action?.let { (label, run) -> TextButton(onClick = run, enabled = actionEnabled) { Text(label) } }
+            retry?.let { TextButton(onClick = it, enabled = enabled) { Text("Erneut versuchen") } }
         }
     }
     items(addons.chunked(12), key = { "addons:${it.first().id}" }) { group ->
@@ -43,9 +40,8 @@ internal fun LazyListScope.gameAddons(addons: List<GameAddon>, owned: Set<Long>,
                 group.forEachIndexed { index, addon ->
                     if (index > 0) HorizontalDivider()
                     val checked = addon.id in owned
-                    val choice = if (editing) Modifier.toggleable(checked, enabled = enabled,
-                        role = Role.Checkbox, onValueChange = { toggle(addon.id, it) }) else Modifier
-                    Row(Modifier.fillMaxWidth().then(choice).heightIn(min = 48.dp)
+                    Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled,
+                        role = Role.Checkbox, onValueChange = { toggle(addon.id, it) }).heightIn(min = 48.dp)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -54,7 +50,7 @@ internal fun LazyListScope.gameAddons(addons: List<GameAddon>, owned: Set<Long>,
                             Text(addon.description, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (editing) Checkbox(checked, onCheckedChange = null, enabled = enabled)
+                        Checkbox(checked, onCheckedChange = null, enabled = enabled)
                     }
                 }
             }

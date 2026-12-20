@@ -2,111 +2,115 @@ import {apiFetch, responseJson} from './api.js';
 
 let gameId;
 let request;
-let original = new Set();
-let owned = new Set();
+let retain = new Set();
 let options;
-let renderedOptions;
-let replaceLinkedSelection = false;
+let owned;
+let resolveUnassigned = false;
+let attempted = false;
+let message = '';
+let failed = false;
+let onOptionsChange;
 
 const element = id => document.getElementById(id);
+const linked = () => Number.isSafeInteger(gameId) && gameId > 0;
 
-function updateCount() {
-    const count = element('addonsCount');
-    count.textContent = `${owned.size} von ${options.length} im Besitz`;
-    count.hidden = !options.length;
+export function addonName(id, catalog = options) {
+    return catalog?.find(addon => addon.id === id)?.title ?? `DLC #${id}`;
 }
 
-function render(message = '', retry = false) {
-    element('gameAddons').hidden = !options?.length && !message;
-    element('addonsMessage').textContent = message;
-    element('addonsMessage').hidden = !message;
-    element('retryAddons').hidden = !retry;
-
+function render() {
     const list = element('addonsList');
-    const key = JSON.stringify(options);
-    if (renderedOptions !== key) {
-        renderedOptions = key;
-        const activeId = list.contains(document.activeElement) ? document.activeElement.value : null;
-        const rows = (options || []).map(addon => {
-            const row = document.createElement('label');
-            row.className = 'addon-row';
-            const description = document.createElement('span');
-            const title = document.createElement('strong');
-            title.textContent = addon.title;
+    const focused = list.contains(document.activeElement) ? document.activeElement.value : null;
+    const choices = options?.slice() ?? [];
+    const known = new Set(choices.map(addon => addon.id));
+    for (const id of owned ?? []) {
+        if (!known.has(id)) choices.push({id, title: addonName(id)});
+    }
+    const status = linked() ? message : 'Wähle im Spieleditor einen IGDB-Titel, um DLCs auszuwählen.';
+    element('gameAddons').hidden = !owned || (!choices.length && !status);
+    element('addonsMessage').textContent = status;
+    element('addonsMessage').hidden = !status;
+    element('retryAddons').hidden = !failed;
+    element('unassignedAddonsHint').hidden = !resolveUnassigned;
+    list.replaceChildren(...choices.map(addon => {
+        const row = document.createElement('label');
+        row.className = 'addon-row';
+        const description = document.createElement('span');
+        const title = document.createElement('strong');
+        title.textContent = addon.title;
+        description.append(title);
+        if (addon.kind) {
             const metadata = document.createElement('small');
             metadata.textContent = [addon.kind === 'expansion' ? 'Erweiterung' : 'DLC', addon.year]
                 .filter(Boolean).join(' · ');
-            description.append(title, metadata);
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.value = addon.id;
-            checkbox.addEventListener('change', () => {
-                if (checkbox.checked) owned.add(addon.id);
-                else owned.delete(addon.id);
-                updateCount();
-            });
-            row.append(description, checkbox);
-            return row;
+            description.append(metadata);
+        }
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = addon.id;
+        checkbox.checked = owned?.has(addon.id) ?? false;
+        checkbox.addEventListener('change', () => {
+            if (checkbox.checked) owned.add(addon.id);
+            else owned.delete(addon.id);
         });
-        list.replaceChildren(...rows);
-        if (activeId !== null) [...list.querySelectorAll('input')].find(input => input.value === activeId)?.focus();
-    }
-    for (const input of list.querySelectorAll('input')) input.checked = owned.has(Number(input.value));
-    if (options) updateCount();
-    else element('addonsCount').hidden = true;
+        row.append(description, checkbox);
+        if (String(addon.id) === focused) queueMicrotask(() => checkbox.focus());
+        return row;
+    }));
 }
 
 async function loadOptions() {
-    const id = gameId;
-    if (!Number.isSafeInteger(id) || id <= 0) return;
+    if (!linked()) return;
+    attempted = true;
     const controller = new AbortController();
     request?.abort();
     request = controller;
-    render(options ? '' : 'DLCs und Erweiterungen werden geladen …');
+    failed = false;
+    message = options ? '' : 'DLCs und Erweiterungen werden geladen …';
+    render();
     try {
-        const response = await apiFetch(`/api/igdb/addons/${id}`, {signal: controller.signal});
+        const response = await apiFetch(`/api/igdb/addons/${gameId}`, {signal: controller.signal});
         const result = await responseJson(response, 'DLCs und Erweiterungen sind derzeit nicht verfügbar.');
         if (!Array.isArray(result.addons)) throw new Error('Ungültiger DLC-Katalog.');
         if (controller.signal.aborted) return;
         const active = new Set(result.addons.map(addon => addon.id));
-        const retained = (options || []).filter(addon =>
-            !active.has(addon.id) && (original.has(addon.id) || owned.has(addon.id)));
+        const retained = (options || []).filter(addon => !active.has(addon.id) &&
+            (retain.has(addon.id) || owned?.has(addon.id)));
         options = [...result.addons, ...retained];
+        message = '';
         render();
+        onOptionsChange();
     } catch {
-        if (!controller.signal.aborted) render('DLCs und Erweiterungen konnten nicht aktualisiert werden.', true);
+        if (controller.signal.aborted) return;
+        message = 'DLCs und Erweiterungen konnten nicht aktualisiert werden.';
+        failed = true;
+        render();
     } finally {
         if (request === controller) request = undefined;
     }
 }
 
-export function setGameAddons(id, cached, ownedIds = []) {
+export function setGameAddons(id, cached, retainedIds) {
     request?.abort();
     gameId = id;
     options = cached;
-    original = new Set(ownedIds);
-    owned = new Set(ownedIds);
-    replaceLinkedSelection = false;
+    retain = new Set(retainedIds);
+    owned = undefined;
+    resolveUnassigned = attempted = failed = false;
+    message = '';
     render();
-    loadOptions();
 }
 
-export function selectAddonGame(id) {
-    if (id === gameId) return true;
-    if ((original.size || owned.size) &&
-        !confirm('Beim Speichern für einen anderen IGDB-Titel wird die bisherige DLC-Auswahl entfernt. Titel wechseln?')) return false;
-    const replace = replaceLinkedSelection || original.size > 0;
-    setGameAddons(id);
-    replaceLinkedSelection = replace;
-    return true;
+export function startCopyAddons(ids, unassigned) {
+    owned = new Set(ids);
+    resolveUnassigned = unassigned;
+    render();
+    if (!attempted) loadOptions();
 }
 
-export function addonChanges() {
-    if (replaceLinkedSelection || owned.size !== original.size || [...owned].some(id => !original.has(id))) {
-        return [...owned].sort((a, b) => a - b);
-    }
-}
+export const copyAddonSelection = () => [...owned].sort((a, b) => a - b);
 
-export function initializeAddons() {
+export function initializeAddons(refreshCopyNames) {
+    onOptionsChange = refreshCopyNames;
     element('retryAddons').addEventListener('click', loadOptions);
 }

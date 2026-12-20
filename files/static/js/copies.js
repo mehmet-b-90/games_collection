@@ -1,3 +1,5 @@
+import {addonName, copyAddonSelection, initializeAddons, setGameAddons, startCopyAddons} from './game-addons.js';
+
 // One title owns an ordered list of copies; identical editions are allowed.
 export function gameCopies(game) {
     return game.copies ?? (game.owned_platform || '').split(',').map(p => p.trim()).filter(Boolean)
@@ -7,6 +9,9 @@ export function gameCopies(game) {
 let copies = [];
 let editing = null;
 let defaultFormat = 'Digital';
+let linkedGame;
+let unassigned = [];
+let initiallySelected = [];
 const byId = id => document.getElementById(id);
 
 function formatIcon(format) {
@@ -26,10 +31,44 @@ export const getCopies = () => copies.map(copy => ({...copy}));
 export const hasCopyDraft = () => editing !== null;
 
 export function setCopies(values, format = 'Digital') {
-    copies = values.map(copy => ({...copy}));
+    copies = values.map(copy => ({...copy, owned_addon_ids: copy.owned_addon_ids ?? []}));
     defaultFormat = format;
     editing = null;
     render();
+}
+
+export function setCopyAddonContext(game = {}) {
+    linkedGame = game.igdb_id;
+    unassigned = game.unassigned_addon_ids ?? [];
+    initiallySelected = [...unassigned, ...copies.flatMap(copy => copy.owned_addon_ids)];
+    setGameAddons(linkedGame, game.igdb_addons, initiallySelected);
+    render();
+}
+
+export function selectAddonGame(id) {
+    if (id === linkedGame) return true;
+    if (hasCopyDraft()) {
+        alert('Bitte übernimm zuerst das bearbeitete Exemplar oder brich seine Bearbeitung ab.');
+        return false;
+    }
+    if ((initiallySelected.length || copies.some(copy => copy.owned_addon_ids.length)) &&
+        !confirm('Beim Speichern für einen anderen IGDB-Titel wird die bisherige DLC-Auswahl entfernt. Titel wechseln?')) return false;
+    copies = copies.map(({platform, format, edition}) => ({platform, format, edition, owned_addon_ids: []}));
+    setCopyAddonContext({igdb_id: id});
+    return true;
+}
+
+export function copyDescription(copy, catalog) {
+    const info = document.createElement('div'); info.className = 'copy-description';
+    const title = document.createElement('strong'); title.textContent = copy.platform;
+    const description = document.createElement('span');
+    description.textContent = `${copy.format} · ${copy.edition || 'Ohne Ausgabenangabe'}`;
+    const addons = document.createElement('span');
+    const selected = copy.owned_addon_ids ?? [];
+    addons.classList.toggle('copy-addons', selected.length > 0);
+    addons.textContent = selected.map(id => addonName(id, catalog)).join(' · ') || 'Keine DLCs ausgewählt';
+    info.append(title, description, addons);
+    return info;
 }
 
 function render() {
@@ -41,26 +80,26 @@ function render() {
     if (!copies.length) list.textContent = 'Noch keine Exemplare erfasst.';
     copies.forEach((copy, index) => {
         const row = document.createElement('div'); row.className = 'copy-row';
-        const info = document.createElement('div'); info.className = 'copy-description';
-        const title = document.createElement('strong'); title.textContent = copy.platform;
-        const description = document.createElement('span');
-        description.textContent = `${copy.format} · ${copy.edition || 'Ohne Ausgabenangabe'}`;
-        info.append(title, description);
         const actions = document.createElement('div'); actions.className = 'copy-actions';
         [['Bearbeiten', () => open(index)], ['Entfernen', () => {
-            if (confirm('Dieses Exemplar entfernen? Der Spieleintrag mit Bewertung und Status bleibt erhalten.')) {
+            const message = copy.owned_addon_ids.length ? 'Dieses Exemplar samt seiner DLC-Auswahl entfernen?' : 'Dieses Exemplar entfernen?';
+            if (confirm(message)) {
                 copies.splice(index, 1); render();
             }
         }]].forEach(([label, action]) => {
             const button = document.createElement('button'); button.type = 'button';
             button.className = 'secondary-action'; button.textContent = label;
-            button.setAttribute('aria-label', `${copy.platform} · ${copy.format}: ${label}`);
+            button.setAttribute('aria-label', `${copy.platform} · ${copy.format}${copy.edition ? ` · ${copy.edition}` : ''}: ${label}`);
             button.disabled = editing !== null; button.addEventListener('click', action); actions.append(button);
         });
         const identity = document.createElement('div'); identity.className = 'copy-identity';
-        identity.append(formatIcon(copy.format), info);
+        identity.append(formatIcon(copy.format), copyDescription(copy));
         row.append(identity, actions); list.append(row);
     });
+}
+
+function offerUnassigned(index) {
+    return unassigned.length > 0 && (index === 0 || (index === -1 && copies.length === 0));
 }
 
 function open(index) {
@@ -71,14 +110,20 @@ function open(index) {
     byId('copyEdition').value = copy.edition;
     byId('copyEditorTitle').textContent = index < 0 ? 'Exemplar hinzufügen' : 'Exemplar bearbeiten';
     byId('copyError').textContent = '';
+    const offered = offerUnassigned(index);
+    const selected = copy.owned_addon_ids ?? [];
+    startCopyAddons(offered && !copy.resolve_unassigned_addons ? [...selected, ...unassigned] : selected, offered);
     render(); byId('copyPlatform').focus();
 }
 
 export function initializeCopies() {
+    initializeAddons(render);
     byId('addCopyBtn').addEventListener('click', () => open(-1));
     byId('cancelCopyBtn').addEventListener('click', () => { editing = null; render(); byId('addCopyBtn').focus(); });
     byId('applyCopyBtn').addEventListener('click', () => {
-        const copy = {platform: byId('copyPlatform').value, format: byId('copyFormat').value, edition: byId('copyEdition').value.trim()};
+        const copy = {platform: byId('copyPlatform').value, format: byId('copyFormat').value,
+            edition: byId('copyEdition').value.trim(), owned_addon_ids: copyAddonSelection()};
+        if (offerUnassigned(editing)) copy.resolve_unassigned_addons = true;
         if (!copy.platform || copy.edition.length > 80) {
             byId('copyError').textContent = 'Wähle eine Plattform und eine Ausgabe mit höchstens 80 Zeichen.'; return;
         }

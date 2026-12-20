@@ -5,7 +5,8 @@ from time import time
 from sqlalchemy import delete, select
 
 from .extensions import db
-from .import_support import begin_write
+from .igdb import IGDB_CATEGORY_KEYS
+from .import_support import begin_write, fill_game_categories, missing_game_categories
 from .models import Game, SteamAccount, SteamGame, SteamImportPreview
 from .ownership import set_copies
 from .steam import PREVIEW_SECONDS, SteamError, fetch_library, find_igdb_games
@@ -52,6 +53,9 @@ def prepare_preview(user_id, steam_id):
         add_copy = existing is None or not _has_steam_copy(existing)
         playable = existing is None or not add_copy or len(existing.copies) < MAX_COPIES
         status = _status_from_minutes(item['minutes'])
+        if existing is not None:
+            same_link = existing.igdb_id is not None and detail.get('igdb_id') == existing.igdb_id
+            detail = missing_game_categories(existing, detail) if same_link else {}
         entries.append({
             'app_id': app_id, 'title': existing.title if existing else item['title'],
             'minutes': item['minutes'],
@@ -61,7 +65,7 @@ def prepare_preview(user_id, steam_id):
             'igdb_match': bool(existing.igdb_id if existing else detail.get('igdb_id')),
             'game_id': existing.id if existing else None,
             'version': existing.version if existing else None,
-            'metadata': detail if existing is None else {},
+            'metadata': detail,
         })
 
     now = int(time())
@@ -110,13 +114,18 @@ def apply_preview(user_id, token, app_ids):
             raise SteamError('Deine Sammlung wurde seit der Vorschau geändert. Lade die Steam-Bibliothek erneut.', 409)
         minutes = entry['minutes']
         status = _status_from_minutes(minutes)
+        metadata = entry['metadata']
         if game is None:
-            game = Game(user_id=user_id, title=entry['title'], **entry['metadata'], playtime_minutes=minutes,
+            game = Game(user_id=user_id, title=entry['title'], playtime_minutes=minutes,
+                        **{field: value for field, value in metadata.items() if field not in IGDB_CATEGORY_KEYS},
                         status=status or 'Nicht gespielt')
+            fill_game_categories(game, metadata)
             set_copies(game, [STEAM_COPY])
             db.session.add(game)
             db.session.add(SteamGame(user_id=user_id, app_id=entry['app_id'], game=game))
         else:
+            if metadata:
+                fill_game_categories(game, metadata)
             if entry['add_copy']:
                 set_copies(game, [copy.to_dict() for copy in game.copies] + [STEAM_COPY])
             changed_time = minutes is not None and minutes != game.playtime_minutes

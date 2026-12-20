@@ -20,6 +20,13 @@ class User(UserMixin, db.Model):
         return {'id': self.id, 'username': self.username, 'is_admin': self.is_admin}
 
 
+class LoginThrottle(db.Model):
+    key = db.Column(db.String(64), primary_key=True)
+    failures = db.Column(db.Integer, nullable=False)
+    blocked_until = db.Column(db.Float, nullable=False)
+    expires_at = db.Column(db.Float, nullable=False, index=True)
+
+
 class Imprint(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     enabled = db.Column(db.Boolean, nullable=False)
@@ -94,6 +101,14 @@ class IgdbPlaytime(db.Model):
     durations = db.Column(db.JSON, nullable=False)
 
 
+class GameGenreRefresh(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)
+    completed_060 = db.Column(db.Boolean, nullable=False, default=False)
+    themes_completed_060 = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    lease = db.Column(db.String(32))
+    lease_until = db.Column(db.Float, nullable=False, default=0)
+
+
 class IgdbAddonCatalog(db.Model):
     igdb_id = db.Column(db.Integer, primary_key=True)
     checked_at = db.Column(db.Integer, nullable=False)
@@ -102,7 +117,7 @@ class IgdbAddonCatalog(db.Model):
 
     def options(self, owned_ids=()):
         ids = dict.fromkeys((*self.active_ids, *owned_ids))
-        return [self.entries[str(addon_id)] for addon_id in ids]
+        return [self.entries[str(addon_id)] for addon_id in ids if str(addon_id) in self.entries]
 
 
 class Game(db.Model):
@@ -135,6 +150,9 @@ class Game(db.Model):
     publisher = db.Column(db.Text)
     game_engine = db.Column(db.Text)
     available_platforms = db.Column(db.Text)
+    genres = db.Column(db.JSON(none_as_null=True))
+    themes = db.Column(db.JSON(none_as_null=True))
+    genre_lookup_pending = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     format = db.Column(db.String(50), nullable=False, default='Digital')
     rating = db.Column(db.Integer)
     playtime_minutes = db.Column(db.Integer, db.CheckConstraint(PLAYTIME_CONSTRAINT, name='playtime_range'))
@@ -145,8 +163,8 @@ class Game(db.Model):
     owned_platforms = db.relationship('GamePlatformOwnership', backref='game', lazy='selectin', cascade='all, delete-orphan', passive_deletes=True)
     copies = db.relationship('GameCopy', lazy='selectin', order_by='GameCopy.id',
                              cascade='all, delete-orphan', passive_deletes=True)
-    owned_addons = db.relationship('GameAddon', lazy='selectin', order_by='GameAddon.addon_id',
-                                  cascade='all, delete-orphan', passive_deletes=True)
+    unassigned_addons = db.relationship('GameAddon', lazy='selectin', order_by='GameAddon.addon_id',
+                                       cascade='all, delete-orphan', passive_deletes=True)
 
     custom_cover = db.relationship('GameCover', lazy='selectin', uselist=False,
                                    cascade='all, delete-orphan', passive_deletes=True)
@@ -163,6 +181,7 @@ class Game(db.Model):
 
     def to_dict(self, *, include_playtime=True, include_addons=True):
         data = {column.name: getattr(self, column.name) for column in self.__table__.columns}
+        data.pop('genre_lookup_pending')
         if not include_playtime:
             data.pop('playtime_minutes')
         elif self.playstation:
@@ -171,11 +190,15 @@ class Game(db.Model):
             if entries:
                 data['playstation'] = entries
         data['owned_platform'] = ', '.join(item.platform for item in self.owned_platforms)
-        data['copies'] = [item.to_dict() for item in self.copies]
+        data['copies'] = [item.to_dict(include_addons=include_addons) for item in self.copies]
         if self.igdb_playtime is not None:
             data['igdb_playtime'] = self.igdb_playtime.durations
         if include_addons:
-            data['owned_addon_ids'] = [item.addon_id for item in self.owned_addons]
+            data['unassigned_addon_ids'] = [item.addon_id for item in self.unassigned_addons]
+            owned_ids = set(data['unassigned_addon_ids'])
+            for copy in data['copies']:
+                owned_ids.update(copy['owned_addon_ids'])
+            data['owned_addon_ids'] = sorted(owned_ids)
             if self.addon_catalog is not None:
                 data['igdb_addons'] = self.addon_catalog.options(data['owned_addon_ids'])
         if self.custom_cover:
@@ -184,6 +207,8 @@ class Game(db.Model):
 
 
 class GameAddon(db.Model):
+    """Previous DLC selections still waiting for the owner's first exemplar."""
+
     game_id = db.Column(db.Integer, db.ForeignKey('game.id', ondelete='CASCADE'), primary_key=True)
     addon_id = db.Column(db.Integer, primary_key=True)
 
@@ -198,9 +223,23 @@ class GameCopy(db.Model):
     platform = db.Column(db.String(50), nullable=False)
     format = db.Column(db.String(50), nullable=False)
     edition = db.Column(db.String(80), nullable=False, default='', server_default='')
+    owned_addons = db.relationship('GameCopyAddon', lazy='selectin', order_by='GameCopyAddon.addon_id',
+                                  cascade='all, delete-orphan', passive_deletes=True)
 
-    def to_dict(self):
-        return {'platform': self.platform, 'format': self.format, 'edition': self.edition}
+    @property
+    def addon_ids(self):
+        return [item.addon_id for item in self.owned_addons]
+
+    def to_dict(self, *, include_addons=True):
+        data = {'platform': self.platform, 'format': self.format, 'edition': self.edition}
+        if include_addons:
+            data['owned_addon_ids'] = self.addon_ids
+        return data
+
+
+class GameCopyAddon(db.Model):
+    copy_id = db.Column(db.Integer, db.ForeignKey('game_copy.id', ondelete='CASCADE'), primary_key=True)
+    addon_id = db.Column(db.Integer, primary_key=True)
 
 
 class SchemaMigration(db.Model):

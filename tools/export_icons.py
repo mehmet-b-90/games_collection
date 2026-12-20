@@ -39,10 +39,8 @@ def main():
         raise ValueError("The approved master must be square.")
     export(image, BRAND / "play-store-icon-512.png", 512)
     export(image, BRAND / "github-icon-512.png", 512, 0.88)
-    for size in (32, 192, 512):
+    for size in (32, 192):
         export(image, WEB / f"app-icon-{size}.png", size)
-    export(image, WEB / "apple-touch-icon-180.png", 180)
-    export(image, WEB / "app-icon-maskable-512.png", 512, 0.88)
     # 108dp at xxxhdpi; 66dp square contains the complete source image.
     # Its artwork also stays within the central 66dp safe circle.
     export(image, RES / "drawable-nodpi/ic_launcher_foreground.png", 432, 66 / 108)

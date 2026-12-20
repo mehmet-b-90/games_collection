@@ -137,6 +137,42 @@ class OfflineCollectionTest {
         assertFalse(restored.queue.single().write.game.payload().has("owned_addon_ids"))
     }
 
+    @Test fun firstCopyCanDeclineMigratedDlcAndKeepsThatDecisionOffline() {
+        val prior = game.copy(igdbId = 1942, copies = emptyList(), unassignedAddonIds = setOf(12L))
+        assertEquals(setOf(12L), prior.offeredAddonIds(-1))
+        val first = GameCopy("Steam", ownedAddonIds = emptySet(), resolveUnassignedAddons = true)
+        val second = GameCopy("Steam", ownedAddonIds = setOf(13L))
+        val draft = prior.withCopies(listOf(first, second))
+        val queued = collection.copy(games = listOf(prior)).enqueue(draft, false)
+        val restored = OfflineCollection.decode(queued.encode())
+        assertEquals(listOf(first, second), restored.visible().single().ownedCopies)
+        assertTrue(restored.visible().single().offeredAddonIds(0).isEmpty())
+        assertEquals(setOf(12L), draft.withCopies(emptyList()).offeredAddonIds(-1))
+        val payload = restored.queue.single().write.game.payload()
+        val copies = payload.getJSONArray("copies")
+        assertTrue(copies.getJSONObject(0).getBoolean("resolve_unassigned_addons"))
+        assertEquals(0, copies.getJSONObject(0).getJSONArray("owned_addon_ids").length())
+        assertEquals(13L, copies.getJSONObject(1).getJSONArray("owned_addon_ids").getLong(0))
+        assertFalse(payload.has("owned_addon_ids"))
+        assertFalse(payload.has("unassigned_addon_ids"))
+        val removed = OfflineCollection.decode(queued.enqueue(draft.withCopies(emptyList()), false).encode())
+        assertTrue(removed.queue.single().write.game.payload().getBoolean("clear_copy_addons"))
+        assertEquals(setOf(12L), removed.visible().single().offeredAddonIds(-1))
+    }
+
+    @Test fun migratedCopySelectionsDisplayWithAnUnchangedLegacyRetry() {
+        val legacy = game.copy(igdbId = 1942).withCopies(listOf(GameCopy("Steam"), GameCopy("Steam")))
+        val saved = collection.copy(games = listOf(legacy)).enqueue(legacy.copy(title = "Neu"), false)
+        val sent = saved.queue.single().copy(attempted = true)
+        val migrated = legacy.copy(copies = listOf(GameCopy("Steam", ownedAddonIds = setOf(12L)),
+            GameCopy("Steam", ownedAddonIds = emptySet())), unassignedAddonIds = emptySet())
+        val restored = OfflineCollection.decode(saved.copy(games = listOf(migrated), queue = listOf(sent)).encode())
+        assertEquals(migrated.copies, restored.visible().single().ownedCopies)
+        assertEquals(sent.write.key, restored.queue.single().write.key)
+        assertEquals(sent.write.game.payload().toString(), restored.queue.single().write.game.payload().toString())
+        assertFalse(restored.queue.single().write.game.payload().getJSONArray("copies").getJSONObject(0).has("owned_addon_ids"))
+    }
+
     @Test fun offlineChangesSurviveSerializationWithStableKeysAndVersion() {
         val queued = collection.enqueue(game.copy(title = "Geändert"), false)
             .enqueue(Game(title = "Neu", platforms = listOf("PC")), false)

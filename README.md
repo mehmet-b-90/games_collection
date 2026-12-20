@@ -4,13 +4,13 @@
 
 Games Collection verwaltet deine Videospielesammlung auf einem eigenen Server. Die Webanwendung und die native Android-App greifen auf dasselbe Konto und dieselbe Sammlung zu.
 
-Die Webanwendung ist im Browser nutzbar und als Web-App installierbar. Die native Android-App bietet zusätzlich eine Offline-Sammlung mit späterer Synchronisierung deiner Änderungen. Beide Oberflächen stehen in **Cinematic Dark** und **Editorial Shelf** zur Verfügung.
+Du öffnest die Webanwendung im Browser. Die native Android-App bietet eine Offline-Sammlung mit späterer Synchronisierung deiner Änderungen. Beide Oberflächen stehen in **Cinematic Dark** und **Editorial Shelf** zur Verfügung.
 
 Der Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
 
 Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStation** und auf Android unter **Profil → Einstellungen → PlayStation**. Der Menüpunkt bleibt für reguläre Benutzerkonten sichtbar. Die Aktionen sind bei eingerichteter PlayStation-Anbindung über HTTPS oder im zugelassenen lokalen Testbetrieb verfügbar. Andernfalls steht der Grund direkt unter den Schaltflächen. Die Vorschau zeigt aktive digitale PS4-/PS5-Käufe und zuordenbare Aktivitäten für vorhandene PlayStation-Exemplare. Bestätige die Auswahl und entscheide bei abweichenden Zeiten pro Titel, ob die bisherige eigene Spielzeit ersetzt werden soll. Die PlayStation-Zeit und der Trophäenfortschritt erscheinen in den Spieldetails der eigenen Sammlung. PlayStation-Plus-Zugänge werden beim Kaufimport ausgelassen. Einzelne Trophäen werden beim ersten Öffnen online geladen.
 
-Fehlt ein IGDB-Cover, kann der Import das von PlayStation gelieferte Bild verwenden. Lade für bereits importierte Titel die Bibliothek erneut. Wähle im Web die mit **Cover ergänzen** markierten Titel und bestätige die Auswahl. Der Import ergänzt das Cover am vorhandenen Titel und verwendet seine vorhandenen digitalen Exemplare weiter.
+Fehlt ein IGDB-Cover, kann der Import das von PlayStation gelieferte Bild verwenden. Lade für bereits importierte Titel die Bibliothek erneut. Wähle die mit **IGDB-Daten ergänzen** oder **Cover ergänzen** markierten Titel und bestätige die Auswahl. Der Import füllt verfügbare Daten in leere Felder am vorhandenen Titel ein und verwendet dessen digitale Exemplare weiter.
 
 **Trophäen aktualisieren** gleicht den PSN-Trophäenstand separat mit vorhandenen PS4-/PS5-Exemplaren ab. Die Aktion erhält deine Sammlung und Spielzeiten. Bei abgelaufenem PSN-Zugang fragt der Dialog erneut nach dem Sitzungscode. Verwende dieselbe Aktion, wenn einzelne Trophäen wegen einer abgelaufenen Sitzung noch nicht geladen wurden.
 
@@ -20,9 +20,10 @@ Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
 ## Funktionen und Möglichkeiten
 
 - **Sammlung verwalten** · Spiele mit Status, persönlicher Bewertung und eigenen Covern erfassen. Einzelne Exemplare mit Besitzplattform, Digital-/Physisch-Format und optionaler Ausgabe verwalten.
+- **Ein Spiel vorschlagen lassen** · Öffne in der Sammlung **Was soll ich spielen?** und ziehe einen Titel aus deiner Sammlung. Genre, Thema, Besitzplattform und Spielstatus sind optionale, kombinierbare Filter. Die gespeicherten IGDB-Genres und -Themen stehen nebeneinander in den Spieldaten.
 - **Zwischen Titeln wechseln** · Im mobilen Web-Spieledialog nach links oder rechts wischen, auf Desktop die seitlichen Pfeile nutzen. Die Reihenfolge folgt der gefilterten und sortierten Sammlung. Vor dem Verwerfen ungespeicherter Änderungen erscheint eine Rückfrage.
 - **Spiele suchen und entdecken** · Spieldaten und Cover über IGDB suchen, beliebte Titel unter **Entdecken** ansehen und Spiele auf der eigenen Wunschliste vormerken.
-- **DLCs und Erweiterungen auswählen** · Zugehörige DLCs und Erweiterungen im Spieleditor auswählen und den Besitz direkt beim Hauptspiel speichern.
+- **DLCs und Erweiterungen je Exemplar** · Unter „Mein Besitz“ für jedes Exemplar auswählen, welche DLCs und Erweiterungen dazugehören.
 - **Bibliotheken importieren** · Spiele aus der Steam- und PlayStation-Bibliothek in Games Collection importieren. Dabei werden auch die Spielzeiten übernommen.
 - **PlayStation-Trophäen ansehen** · Trophäen aus deinem PlayStation-Profil in den Spieleinträgen deiner Games-Collection-Sammlung anzeigen.
 - **Spielzeiten im Blick behalten** · IGDB-Richtwerte für Hauptgeschichte, Nebeninhalte und 100 % Abschluss ansehen. Bei **Gespielt** kannst du deine eigene Spielzeit in Stunden und Minuten erfassen und zwischen Web und Android synchronisieren.

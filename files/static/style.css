@@ -141,6 +141,19 @@ input:not([type="range"]):not([type="radio"]):not([type="checkbox"]):focus, sele
 .toolbar-controls label { display: grid; gap: 5px; color: var(--text-muted); font-size: .7rem; }
 .sort-control select { min-width: 175px; }
 .size-control input { width: 110px; accent-color: var(--accent); }
+.recommendation-trigger { min-height: 40px; padding-inline: 12px; font-size: .85rem; }
+.recommendation-body { display: grid; gap: 12px; }
+.recommendation-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.recommendation-filters label { display: grid; min-width: 0; gap: 4px; color: var(--text-muted); font-size: .8rem; }
+.recommendation-filters select { width: 100%; min-width: 0; font-size: .9rem; }
+.recommendation-notice { margin: 0; color: var(--text-muted); font-size: .9rem; }
+.recommendation-result { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 14px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.recommendation-cover { overflow: hidden; border-radius: var(--radius-sm); }
+.recommendation-result h3 { margin: 0 0 4px; font-size: 1.05rem; overflow-wrap: anywhere; }
+.recommendation-result p { margin: 0; color: var(--text-muted); font-size: .85rem; overflow-wrap: anywhere; }
+#recommendationModal [hidden] { display: none; }
+#recommendationDraw { margin-inline-start: auto; }
+#recommendationDraw:disabled { opacity: .55; cursor: default; transform: none; }
 
 .grid-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--cover-size), 1fr)); gap: clamp(15px, 1.7vw, 25px); padding: 24px 0; }
 .game-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text); background: var(--surface); cursor: pointer; box-shadow: 0 3px 16px rgba(0, 0, 0, .08); transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition); }
@@ -203,6 +216,7 @@ html[data-ui-theme="cinematic"] .btn-close { filter: invert(1) grayscale(100%); 
 .game-metadata h3 { display: none; margin: 0 0 8px; font-size: 1rem; }
 .metadata-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--border); }
 .metadata-panel div { display: grid; gap: 2px; padding: 10px 12px; background: var(--surface); }
+#genreRefreshNotice:not([hidden]) { margin-top: 12px; }
 .metadata-panel strong { color: var(--text-muted); font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; }
 .metadata-panel span { min-width: 0; overflow-wrap: anywhere; font-size: .83rem; }
 .cover-editor { grid-area: cover; display: grid; align-content: start; gap: 6px; min-width: 0; }
@@ -240,8 +254,6 @@ html[data-ui-theme="cinematic"] .btn-close { filter: invert(1) grayscale(100%); 
 .setting-status { grid-column: 1 / -1; min-height: 18px; margin: 0; color: var(--text-muted); font-size: .75rem; }
 .account-settings { display: grid; gap: 14px; }
 .account-settings hr { width: 100%; margin: 2px 0; border-color: var(--border); }
-.install-setting { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--surface) 72%, transparent); }
-.install-setting > div { display: grid; gap: 3px; }.install-setting small { color: var(--text-muted); font-size: .72rem; }.install-setting .setting-status { min-height: 0; }
 .danger-zone { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 5px; padding: 14px; border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--border)); border-radius: 12px; }
 .danger-zone > div { display: grid; }.danger-zone small { font-size: .72rem; }
 .account-logout-action { justify-self: start; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 34%, var(--border)); }
@@ -301,6 +313,12 @@ body.vh-100 .form-check-label { cursor: pointer; }
 }
 
 @media (max-width: 680px) {
+    .collection-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+    .toolbar-controls { display: contents; }
+    .recommendation-trigger { grid-column: 1 / -1; justify-self: start; }
+    #recommendationModal .modal-footer { gap: 8px; padding: 14px; }
+    #recommendationModal .modal-footer button { margin: 0; padding-inline: 12px; font-size: .9rem; }
+    #recommendationModal #recommendationDraw { margin-inline-start: auto; }
     .collection-toolbar h2 { font-size: 1.25rem; }.sort-control > span { display: none; }.sort-control select { min-width: 155px; }
     .grid-container { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
     .game-card { border-radius: 12px; }.game-card-title { font-size: .85rem; }
@@ -314,7 +332,6 @@ body.vh-100 .form-check-label { cursor: pointer; }
     .igdb-search-fields { grid-template-columns: 1fr; }
     #searchResults { width: calc(100% + 104px); }
     .theme-picker { grid-template-columns: 1fr; }.setting-status { grid-column: 1; }
-    .install-setting { align-items: stretch; flex-direction: column; }
     .danger-zone { align-items: stretch; flex-direction: column; }
     .modal-dialog { margin: 10px; }.modal-body, .modal-header, .modal-footer { padding: 17px; }
     .mobile-grid-footer { align-items: stretch; flex-direction: column; }
@@ -402,7 +419,7 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 
 /* Categorized account settings; tab changes preserve all form drafts. */
 .settings-dialog { max-width: 700px; }
-.settings-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.settings-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
 .settings-tabs button { min-width: 0; min-height: 44px; padding: 10px 4px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-muted); font-size: .85rem; font-weight: 700; }
 .settings-tabs button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 #accountModal [hidden] { display: none !important; }
@@ -532,16 +549,11 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
     .library-dialog .library-actions button { padding-inline: 10px; font-size: .84rem; }
 }
 @media (max-width: 575px) {
-    .settings-tabs { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.4fr) repeat(3, minmax(0, .7fr)); padding: 12px 10px; gap: 2px; }
+    .settings-tabs { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.4fr) repeat(2, minmax(0, .7fr)); padding: 12px 10px; gap: 2px; }
     .settings-tabs button { font-size: .75rem; font-weight: 600; padding-inline: 2px; overflow-wrap: anywhere; }
     .settings-field-grid { grid-template-columns: 1fr; }
     .settings-footer .setting-status { flex-basis: 100%; }
     .settings-panel .default-platforms { grid-template-columns: 1fr; }
-}
-@media (max-width: 380px) {
-    .settings-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .settings-tabs button { grid-column: span 2; }
-    .settings-tabs button:nth-child(-n+2) { grid-column: span 3; }
 }
 
 /* Compact monochrome status picker, shared by both collection designs. */
@@ -563,6 +575,7 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 .copy-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 0; }
 .copy-row + .copy-row { border-top: 1px solid var(--border); }
 .copy-description { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.copy-description .copy-addons { color: var(--text); font-weight: 500; }
 .copy-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .copy-format-icon { width: 20px; height: 20px; flex: 0 0 20px; color: var(--text-muted); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .copy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -573,7 +586,6 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 #copyError { color: var(--danger); margin: 0; }
 
 .addons-section {
-    grid-column: 1 / -1;
     align-self: start;
     min-width: 0;
     padding: 12px;
@@ -601,10 +613,6 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 .addon-row strong, .addon-row small { display: block; }
 .addon-row input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent-strong); }
 .addon-row:focus-within { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
-@media (min-width: 992px) {
-    .editor-grid:has(.addons-section:not([hidden])) { grid-template-columns: minmax(0, .8fr) repeat(2, minmax(0, 1fr)); }
-    .addons-section { grid-column: auto; }
-}
 
 #wishNotices:empty { display:none; }
 .wish-tabs, .wish-dialog[open], .wish-card { display:flex; gap:.7rem; }

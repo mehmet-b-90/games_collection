@@ -69,6 +69,17 @@ Trage für Benachrichtigungen in der privaten `.env` `SMTP_HOST`, `SMTP_FROM` (A
 
 Erstelle nach einer Änderung der `.env` den App-Container neu (`docker compose up -d --force-recreate games_collection`) und klicke in der Serververwaltung auf **Testmail senden**. Kontrolliere den Eingang im Admin-Postfach. Die SQLite-Sicherung enthält auch offene Anfragen mit ihren Passwort-Hashes und Hashes der Einladungen. Die SMTP-Zugangsdaten liegen in der Serverumgebung.
 
+## Anmeldedrosselung und Reverse-Proxy
+
+Der Server zählt fehlgeschlagene Passwortprüfungen für Web (`POST /login`) und Android (`POST /api/session`) gemeinsam. Der fünfte Fehlversuch für denselben normalisierten Benutzernamen oder der zwölfte für dieselbe IP startet eine Wartezeit von fünf Sekunden. Weitere Fehlversuche nach Ablauf erhöhen die Wartezeit auf 10, 20 und höchstens 30 Sekunden. Während der Wartezeit antwortet der Server mit HTTP 429 und `Retry-After`. Abgewiesene Anfragen verlängern die Wartezeit nicht. Nach fünf Minuten ohne gezählten Fehlversuch verfällt der jeweilige Zähler. Eine erfolgreiche Anmeldung setzt den Zähler des Namens zurück. Der IP-Zähler läuft davon unabhängig weiter.
+
+Die Startmigration ergänzt `login_throttle` mit kurzlebigen, per HMAC abgeleiteten Schlüsseln. Die Zähler werden gemeinsam in SQLite geführt und überstehen einen Neustart. Abgelaufene Einträge werden bei der nächsten gezählten Fehlanmeldung entfernt.
+
+- **Ohne Reverse-Proxy** bleibt `LOGIN_TRUSTED_PROXIES` leer. Die Anwendung verwendet die IP der direkten Verbindung.
+- **Hinter Caddy oder einem anderen Reverse-Proxy** trage in der privaten `.env` die vertrauenswürdigen Proxy-IP-Adressen wie `LOGIN_TRUSTED_PROXIES=172.30.0.2` ein. Bei mehreren Proxys trenne die Adressen durch Kommas. Ein CIDR-Netz eignet sich nur für ein Netz, in dem alle erfassten Absender vertrauenswürdige Proxys sind. Verwende die Adressen, unter denen der App-Container seine Proxy-Verbindungen tatsächlich empfängt. Der öffentliche Proxy muss eingehende `X-Forwarded-For`-Werte bereinigen oder die tatsächliche Absender-IP korrekt anhängen. Der Server liest die Kette vom unmittelbaren Proxy rückwärts bis zur ersten nicht vertrauenswürdigen Adresse. Halte den App-Port von außen unerreichbar. Ohne passende Proxy-Konfiguration teilen sich Zugriffe über denselben Proxy dessen IP-Zähler.
+
+Erstelle den App-Container nach der Änderung der `.env` neu (`docker compose up -d --force-recreate games_collection`). Prüfe bei öffentlichem Betrieb über die HTTPS-Adresse mit `SESSION_COOKIE_SECURE=true` sowohl die Web- als auch die Android-Anmeldung. Die Drosselung greift nur bei Anmeldeversuchen und ändert den Registrierungsmodus nicht.
+
 ## Admin-Passwort ändern oder zurücksetzen
 
 Unter **Serververwaltung → Sicherheit** gibst du das aktuelle Passwort und zweimal das neue ein. Dort kannst du auch deinen eigenen Benutzernamen ändern.

@@ -42,6 +42,7 @@ data class ViewerState(
     val playStationImportBlocker: String? = null,
     val avatar: AccountAvatar = AccountAvatar(), val avatarPresets: List<AvatarPreset> = emptyList(),
     val defaultsMessage: String? = null,
+    val genreMessage: String? = null,
     val summary: CollectionSummary = CollectionSummary()
 )
 
@@ -79,6 +80,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     var discovery by mutableStateOf(DiscoveryState())
         private set
     private var filterJob: Job? = null
+    private var genreRefreshJob: Job? = null
     var state by mutableStateOf(ViewerState(server = preferences.getString("server", "").orEmpty(),
         serverCertificate = preferences.getString("server_certificate", null),
         theme = preferences.getString("native_theme", "cinematic").orEmpty(),
@@ -100,6 +102,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         private set
 
     init {
+        preferences.edit { preferences.all.keys.filter { it.startsWith("recommendation_genres:") }.forEach { remove(it) } }
         state = state.copy(busy = true)
         viewModelScope.launch {
             try {
@@ -119,9 +122,9 @@ class CollectionViewModel(application: Application, private val savedState: Save
         }
     }
 
-    private fun action(block: suspend () -> Unit) {
+    private fun action(clearError: Boolean = true, block: suspend () -> Unit) {
         if (state.busy) return
-        state = state.copy(busy = true, error = null)
+        state = state.copy(busy = true, error = if (clearError) null else state.error)
         viewModelScope.launch {
             try { block() }
             catch (error: CancellationException) { throw error }
@@ -162,6 +165,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         action {
             val changed = normalized != state.server
             if (changed || certificate != state.serverCertificate || api == null) {
+                genreRefreshJob?.cancel()
                 if (changed) {
                     resetAccount()
                     state = ViewerState(server = normalized, busy = true, theme = state.theme,
@@ -169,7 +173,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
                         titleInsideCover = state.titleInsideCover)
                 }
                 val previous = api
-                state = state.copy(connected = false)
+                state = state.copy(connected = false, genreMessage = null)
                 api = null
                 api = withContext(Dispatchers.IO) {
                     if (changed) { previous?.clearSession(); persistence.write(emptyList()) }
@@ -198,6 +202,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
             resetFriendNotifications()
             closeFriends()
             resetDiscovery()
+            genreRefreshJob?.cancel()
             val nextOffline = if (nextOwner == null || administrationOnly) null
                 else withContext(Dispatchers.IO) { offlineStore.read(nextOwner) }
             searchResults = emptyList(); clearLinkSearch()
@@ -207,7 +212,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
             if (owner != null) withContext(Dispatchers.IO) { igdbStore.write(emptyList()) }
             owner = nextOwner
             offline = nextOffline
-            state = state.copy(games = emptyList(), queue = emptyList(), summary = CollectionSummary())
+            state = state.copy(games = emptyList(), queue = emptyList(), summary = CollectionSummary(), genreMessage = null)
             // Keep a restored draft while anonymous; release it only after a verified account change or logout.
             if (nextOwner != null && !administrationOnly) updateEditor(editor)
         }
@@ -243,6 +248,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         resetFriendNotifications()
         closeFriends()
         resetDiscovery()
+        genreRefreshJob?.cancel()
         withContext(Dispatchers.IO) { igdbStore.write(emptyList()) }
         state = state.copy(igdbStatus = "IGDB-Zugang noch nicht eingerichtet.")
         offline = null
@@ -253,7 +259,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
             steamImportOffered = null, supportsPlayStation = false, supportsPlayStationTrophyRefresh = false,
             playStationImportBlocker = null,
             avatar = AccountAvatar(), avatarPresets = emptyList(),
-            defaultsMessage = null)
+            defaultsMessage = null, genreMessage = null)
         filterJob?.cancel(); owner = null; editor = EditorState(); searchResults = emptyList(); clearLinkSearch()
         filter = CollectionFilter(); sort = GameSort.NEWEST; visibleGames = emptyList()
         if (!preserveDraft) { savedState.remove<String>("editor"); savedState.remove<String>("editor_owner") }
@@ -275,7 +281,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         calculateVisible()
     }
 
-    private suspend fun loadCollection(completedKey: String? = null) {
+    private suspend fun loadCollection(completedKey: String? = null, checkGenres: Boolean = true) {
         val result = withContext(Dispatchers.IO) { api!!.collection() }
         val games = withContext(Dispatchers.Default) { result.getJSONArray("games").objects().map(Game::fromJson) }
         val value = offline ?: return
@@ -290,6 +296,54 @@ class CollectionViewModel(application: Application, private val savedState: Save
             else if (current != details) updateEditor(editor.copy(game = current))
         }
         state = state.copy(connected = true)
+        if (completedKey == null && checkGenres) {
+            val work = result.optJSONObject("genre_work")
+            val backfill = BuildConfig.VERSION_NAME == "0.60" && work?.optBoolean("backfill") == true
+            if (backfill || work?.optBoolean("pending") == true) refreshGenres(backfill)
+            else state = state.copy(genreMessage = null)
+        }
+    }
+
+    private fun refreshGenres(backfill: Boolean) {
+        val client = coverClient ?: return
+        val account = owner ?: return
+        if (genreRefreshJob?.isActive == true) return
+        state = state.copy(genreMessage = "Genres und Themen werden ergänzt …")
+        genreRefreshJob = viewModelScope.launch {
+            var result: String
+            var waits = 0
+            try {
+                do {
+                    result = withContext(Dispatchers.IO) { client.refreshCollectionGenres(backfill) }
+                    if (owner != account || coverClient !== client) return@launch
+                    if (result == "running") {
+                        delay(2000)
+                        waits += 1
+                    } else {
+                        waits = 0
+                        if (result == "more") delay(300)
+                    }
+                } while (result == "more" || (result == "running" && waits < 32))
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                result = "unavailable"
+            }
+            // Serialize snapshot persistence with normal collection actions.
+            while (state.busy && owner == account && coverClient === client) delay(100)
+            if (owner != account || coverClient !== client) return@launch
+            action(clearError = false) {
+                state = state.copy(genreMessage = "Genres und Themen werden bei der nächsten Synchronisierung weiter ergänzt.")
+                try {
+                    loadCollection(checkGenres = false)
+                    if (result == "complete") state = state.copy(genreMessage = null)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    // This optional metadata refresh can resume on the next synchronization.
+                }
+            }
+        }
     }
 
     private suspend fun synchronize() {
@@ -409,7 +463,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         val value = offline ?: return
         if (coverClient !== client || state.busy) return
         val game = value.games.firstOrNull { it.id == id && it.igdbId == igdbId } ?: return
-        val catalog = addonOptions(options, game.igdbAddons, game.ownedAddonIds)
+        val catalog = addonOptions(options, game.igdbAddons, game.addonIdsForCatalog)
         if (game.igdbAddons == catalog) return
         action {
             persist(value.copy(games = value.games.map {
@@ -635,12 +689,13 @@ class CollectionViewModel(application: Application, private val savedState: Save
         if (state.connected) synchronize()
     }
     fun save(game: Game) { write(PendingGameWrite(game.withCopies(game.ownedCopies))) }
-    fun saveCopies(game: Game) = action {
+    fun saveCopies(game: Game, saved: () -> Unit) = action {
         val value = offline ?: error("Bitte lade deine Sammlung zunächst einmal online.")
         val updated = game.withCopies(game.ownedCopies)
         if (state.connected) api!!.requireGameWriteSupport(updated)
         persist(value.enqueue(updated, deleting = false))
         updateEditor(editor.copy(game = updated, editing = false))
+        saved()
         if (state.connected) synchronize()
     }
     fun delete(game: Game) { write(PendingGameWrite(game, deleting = true)) }

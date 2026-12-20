@@ -7,10 +7,11 @@ from flask_login import login_required, login_user, logout_user
 from markupsafe import Markup
 from mistune import create_markdown
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import generate_password_hash
 from ..extensions import db
 from ..database import log_exception, request_id
 from ..imprint import imprint_enabled
+from ..login_throttle import authenticate, login_wait_message
 from ..models import Imprint, RegistrationRequest, User
 from ..privacy import get_privacy_policy, privacy_enabled
 from ..registration import (MAX_PENDING_REQUESTS, REGISTRATION_MODES, REQUESTS_PER_WINDOW, REQUEST_WINDOW,
@@ -182,8 +183,11 @@ def login():
         # Existing accounts may have passwords longer than the new write limit.
         if not 1 <= len(username) <= 150 or not password:
             return render_template('auth.html', action='login', error='Falscher Benutzername oder Passwort.')
-        user = User.query.filter_by(username_key=normalize_username(username)).first()
-        if user and check_password_hash(user.password, password):
+        user, wait = authenticate(username, password)
+        if wait:
+            return render_template('auth.html', action='login', username=username,
+                                   error=login_wait_message(wait)), 429, {'Retry-After': str(wait)}
+        if user is not None:
             steam_browser_ticket = session.get('steam_browser_ticket')
             session.clear()
             logout_user()

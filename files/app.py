@@ -100,9 +100,10 @@ def create_app():
         return error
 
     with application.app_context():
-        from .migrations import migrate_admin_collection, migrate_game_copies, migrate_game_playtime
+        from .migrations import migrate_admin_collection, migrate_game_copies, migrate_game_genres, migrate_game_playtime
         migrate_game_copies()
         migrate_game_playtime()
+        migrate_game_genres()
         migrate_admin_collection()
     return application
 

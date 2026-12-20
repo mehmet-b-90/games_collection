@@ -5,7 +5,7 @@ import re
 from sqlalchemy import text
 
 from .extensions import db
-from .igdb import get_preferred_age_rating
+from .igdb import IGDB_CATEGORY_KEYS, get_preferred_age_rating, igdb_category_names
 
 PREVIEW_TOKEN_PATTERN = re.compile(r'[A-Za-z0-9_-]{43}')
 
@@ -51,11 +51,31 @@ def igdb_metadata(game):
                 values.append(name)
         return ', '.join(dict.fromkeys(values))[:limit] or None
 
+    categories = {}
+    for field in IGDB_CATEGORY_KEYS:
+        try:
+            categories[field] = igdb_category_names(game, field)
+        except ValueError:
+            categories[field] = None
+
     return {
         'igdb_id': game['id'], 'igdb_url': _igdb_url(game), 'cover_url': image_url, 'release_date': year,
+        **categories,
         'available_platforms': names(game.get('platforms'), limit=2000),
         'developer': names(game.get('involved_companies'), 'developer'),
         'publisher': names(game.get('involved_companies'), 'publisher'),
         'game_engine': names(game.get('game_engines')),
         'age_rating': get_preferred_age_rating(game.get('age_ratings')) or None,
     }
+
+
+def missing_game_categories(game, metadata):
+    return {field: metadata[field] for field in IGDB_CATEGORY_KEYS
+            if getattr(game, field) is None and metadata.get(field) is not None}
+
+
+def fill_game_categories(game, metadata):
+    for field, names in missing_game_categories(game, metadata).items():
+        # A saved import preview may come from the earlier 0.60 build.
+        setattr(game, field, [name for name in names if name != 'Action'] if field == 'genres' else names)
+    game.genre_lookup_pending = game.igdb_id is not None and (game.genres is None or game.themes is None)

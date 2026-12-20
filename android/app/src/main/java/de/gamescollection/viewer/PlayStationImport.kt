@@ -57,6 +57,7 @@ internal data class PlayStationImportGame(
     val id: Int, val title: String, val platforms: List<String>, val addsCopy: Boolean,
     val canImport: Boolean, val reason: String, val minutes: Long?, val previous: Long?,
     val existing: Boolean, val refreshTrophies: Boolean, val igdbMatch: Boolean, val addsCover: Boolean,
+    val addsMetadata: Boolean,
 ) {
     val conflict: Boolean get() = minutes != null && previous != null && minutes != previous
     val action: String
@@ -69,7 +70,8 @@ internal data class PlayStationImportGame(
                 refreshTrophies -> "Trophäen und Fortschritt aktualisieren"
                 else -> "Vorhandenes Exemplar"
             }
-            return if (addsCover) "$action · Cover ergänzen" else action
+            return listOfNotNull(action, "Cover ergänzen".takeIf { addsCover },
+                "IGDB-Daten ergänzen".takeIf { addsMetadata }).joinToString(" · ")
         }
 
     companion object {
@@ -77,7 +79,7 @@ internal data class PlayStationImportGame(
             json.getJSONArray("platforms").strings(), json.getJSONArray("add_platforms").length() > 0,
             json.getBoolean("can_import"), json.text("reason"), json.psMinutes("minutes"),
             json.psMinutes("previous_minutes"), json.getBoolean("existing"), json.getBoolean("refresh_trophies"),
-            json.getBoolean("igdb_match"), json.optBoolean("add_cover"))
+            json.getBoolean("igdb_match"), json.optBoolean("add_cover"), json.optBoolean("add_metadata"))
     }
 }
 

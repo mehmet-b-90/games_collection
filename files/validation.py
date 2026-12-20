@@ -14,7 +14,7 @@ GAME_TEXT_FIELDS = {
 }
 GAME_ALLOWED_FIELDS = set(GAME_TEXT_FIELDS) | {
     'igdb_id', 'owned_platform', 'format', 'rating', 'status', 'version', 'custom_cover', 'copies', 'playtime_minutes',
-    'owned_addon_ids',
+    'owned_addon_ids', 'clear_copy_addons',
 }
 MAX_ADDON_ID = 2**53 - 1
 VALID_AGE_RATINGS = {
@@ -66,21 +66,28 @@ def validate_integer(value, field, minimum, maximum):
         raise ValueError(f'"{field}" muss eine ganze Zahl zwischen {minimum} und {maximum} sein.')
     return number
 
+def validate_addon_ids(ids):
+    if not isinstance(ids, list) or any(type(value) is not int or not 0 < value <= MAX_ADDON_ID for value in ids):
+        raise ValueError('"owned_addon_ids" muss eine Liste positiver IGDB-IDs sein.')
+    if len(set(ids)) != len(ids):
+        raise ValueError('Ein DLC darf je Exemplar nur einmal ausgewählt werden.')
+    return set(ids)
+
+
 def validate_game_payload(data, creating=False):
-    allowed_fields = GAME_ALLOWED_FIELDS - {'version'} if creating else GAME_ALLOWED_FIELDS
+    allowed_fields = GAME_ALLOWED_FIELDS - {'version', 'clear_copy_addons'} if creating else GAME_ALLOWED_FIELDS
     unexpected = set(data) - allowed_fields
     if unexpected:
         raise ValueError(f'Unbekannte Felder: {", ".join(sorted(unexpected))}.')
     if creating and 'title' not in data:
         raise ValueError('"title" ist erforderlich.')
     cleaned = {}
+    if 'clear_copy_addons' in data:
+        if data['clear_copy_addons'] is not True or data.get('copies') != [] or 'owned_addon_ids' in data:
+            raise ValueError('Die Bestätigung zum Entfernen aller Exemplare erfordert eine leere Exemplarliste.')
+        cleaned['clear_copy_addons'] = True
     if 'owned_addon_ids' in data:
-        ids = data['owned_addon_ids']
-        if not isinstance(ids, list) or any(type(value) is not int or not 0 < value <= MAX_ADDON_ID for value in ids):
-            raise ValueError('"owned_addon_ids" muss eine Liste positiver IGDB-IDs sein.')
-        if len(set(ids)) != len(ids):
-            raise ValueError('Ein DLC darf nur einmal ausgewählt werden.')
-        cleaned['owned_addon_ids'] = set(ids)
+        cleaned['owned_addon_ids'] = validate_addon_ids(data['owned_addon_ids'])
     if 'copies' in data:
         if 'format' in data or 'owned_platform' in data:
             raise ValueError('Exemplare und alte Besitzfelder dürfen nicht gemeinsam übermittelt werden.')
@@ -88,9 +95,11 @@ def validate_game_payload(data, creating=False):
         if not isinstance(copies, list) or len(copies) > MAX_COPIES:
             raise ValueError(f'"copies" muss eine Liste mit höchstens {MAX_COPIES} Exemplaren sein.')
         cleaned['copies'] = []
-        for copy in copies:
-            if not isinstance(copy, dict) or set(copy) != {'platform', 'format', 'edition'}:
-                raise ValueError('Jedes Exemplar benötigt genau Plattform, Format und Ausgabe.')
+        required = {'platform', 'format', 'edition'}
+        optional = {'owned_addon_ids', 'resolve_unassigned_addons'}
+        for index, copy in enumerate(copies):
+            if not isinstance(copy, dict) or not required <= copy.keys() or copy.keys() - required - optional:
+                raise ValueError('Jedes Exemplar benötigt Plattform, Format und Ausgabe.')
             if not isinstance(copy['platform'], str) or copy['platform'] not in PLATFORMS:
                 raise ValueError('Ungültige Besitzplattform im Exemplar.')
             if not isinstance(copy['format'], str) or copy['format'] not in {'Digital', 'Physisch'}:
@@ -98,7 +107,15 @@ def validate_game_payload(data, creating=False):
             if not isinstance(copy['edition'], str):
                 raise ValueError('Die Ausgabe muss Text sein.')
             edition = validate_text(copy['edition'], 'edition', 80) or ''
-            cleaned['copies'].append({**copy, 'edition': edition})
+            copy_data = {**copy, 'edition': edition}
+            if 'owned_addon_ids' in copy:
+                if 'owned_addon_ids' in cleaned:
+                    raise ValueError('DLC-Besitz darf nur je Exemplar oder nach dem bisherigen Format übermittelt werden.')
+                copy_data['owned_addon_ids'] = validate_addon_ids(copy['owned_addon_ids'])
+            if 'resolve_unassigned_addons' in copy:
+                if index != 0 or copy['resolve_unassigned_addons'] is not True or 'owned_addon_ids' not in copy:
+                    raise ValueError('Bestätige die bisherige DLC-Auswahl mit dem ersten Exemplar.')
+            cleaned['copies'].append(copy_data)
     for field, maximum in GAME_TEXT_FIELDS.items():
         if field in data:
             cleaned[field] = validate_text(data[field], field, maximum, field == 'title')

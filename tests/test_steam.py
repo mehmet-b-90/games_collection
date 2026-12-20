@@ -118,16 +118,24 @@ class SteamImportTest(unittest.TestCase):
         self.assertIn(b'Mit Steam anmelden', browser.get(url).data)
 
     def test_preview_selected_games_only_and_exact_replay(self):
+        from files.models import IgdbAddonCatalog
+
         self.link()
+        with self.app.app_context():
+            entry = dict(id=12, title='Zusatz', kind='dlc', year=None)
+            self.db.session.add(IgdbAddonCatalog(igdb_id=123, checked_at=0, active_ids=[], entries={'12': entry}))
+            self.db.session.commit()
         self.api('/api/games', {'title': 'Vorhanden', 'igdb_id': 123, 'status': 'Gespielt', 'playtime_minutes': 14,
-                               'copies': [{'platform': 'PlayStation 5', 'format': 'Physisch', 'edition': 'Deluxe'}]})
+                               'copies': [{'platform': 'PlayStation 5', 'format': 'Physisch',
+                                           'edition': 'Deluxe', 'owned_addon_ids': [12]}]})
         self.api('/api/games', {'title': 'Ohne Steam-Zeit', 'igdb_id': 124, 'status': 'Gespielt', 'playtime_minutes': 44,
                                'copies': [{'platform': 'Steam', 'format': 'Digital', 'edition': ''}]})
         library = {1: {'title': 'Steam-Titel', 'minutes': 120},
                    2: {'title': 'Neues Spiel', 'minutes': 0},
                    3: {'title': 'Überspringen', 'minutes': 10},
                    4: {'title': 'Ohne Steam-Zeit', 'minutes': None}}
-        matches = {1: {'igdb_id': 123}, 4: {'igdb_id': 124}}
+        matches = {1: {'igdb_id': 123, 'genres': ['Shooter'], 'themes': ['Action']},
+                   2: {'igdb_id': 125, 'genres': ['Adventure'], 'themes': []}, 4: {'igdb_id': 124}}
         preview = self.preview(library, matches)
         self.assertEqual(preview['account_name'], 'Steam Account')
         entries = {entry['app_id']: entry for entry in preview['games']}
@@ -147,10 +155,14 @@ class SteamImportTest(unittest.TestCase):
         self.assertEqual(games['Vorhanden']['playtime_minutes'], 120)
         self.assertEqual(games['Vorhanden']['version'], 2)
         self.assertEqual(games['Vorhanden']['copies'], [
-            {'platform': 'PlayStation 5', 'format': 'Physisch', 'edition': 'Deluxe'},
-            {'platform': 'Steam', 'format': 'Digital', 'edition': ''},
+            {'platform': 'PlayStation 5', 'format': 'Physisch', 'edition': 'Deluxe', 'owned_addon_ids': [12]},
+            {'platform': 'Steam', 'format': 'Digital', 'edition': '', 'owned_addon_ids': []},
         ])
         self.assertEqual(games['Neues Spiel']['playtime_minutes'], 0)
+        self.assertEqual(games['Neues Spiel']['genres'], ['Adventure'])
+        self.assertEqual(games['Vorhanden']['genres'], ['Shooter'])
+        self.assertEqual(games['Vorhanden']['themes'], ['Action'])
+        self.assertEqual(games['Neues Spiel']['themes'], [])
         self.assertEqual(games['Neues Spiel']['status'], 'Nicht gespielt')
         self.assertEqual(games['Ohne Steam-Zeit']['playtime_minutes'], 44)
 

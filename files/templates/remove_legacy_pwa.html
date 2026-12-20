@@ -1,0 +1,17 @@
+<script>
+    window.addEventListener('load', async () => {
+        try {
+            const scope = new URL('/', location.origin);
+            const registration = await navigator.serviceWorker?.getRegistration(scope.href);
+            const worker = registration?.active ?? registration?.waiting ?? registration?.installing;
+            if (registration?.scope === scope.href && worker?.scriptURL === new URL('service-worker.js', scope).href) {
+                await registration.unregister();
+            }
+
+            if (window.caches) {
+                const names = await caches.keys();
+                await Promise.all(names.filter(name => /^games-collection-v\d+$/.test(name)).map(name => caches.delete(name)));
+            }
+        } catch { /* Leave the page usable when browser storage is unavailable. */ }
+    });
+</script>

@@ -1,5 +1,79 @@
 # Games Collection – Projektkontext
 
+## Quellcodeübergabe 0.60 – 20.12.2026
+
+Der Stand für GitHub `main` umfasst Server/Web und Android 0.60 (Android-Code 16), Genres und Themen mit einmaligem Bestandsnachimport, Spielvorschläge, DLCs je Exemplar, die Entfernung der Web-PWA und Android-Update-Hinweise. Vor dem Commit bestanden 129 Backendtests mit temporären Datenbanken sowie `git diff --check`. Die Android-Release-Artefakte werden aus dem festgeschriebenen Quellstand gebaut.
+
+## Android-Update-Hinweise – 20.12.2026
+
+Nach Freigabe des Betreibers zeigt Android beim ersten Start nach einem Update den scrollbaren Dialog „Neu in Version x.xx“. Der Betreiber pflegt die Inhalte in der zur Version passenden Markdown-Datei. Der Android-Build liefert sie mit, damit der Dialog auch offline und vor der Anmeldung funktioniert. Die vier vorhandenen Android-Stichpunkte wurden unverändert für 0.60 übernommen. Die App merkt sich das Schließen lokal je Version. Bei Neuinstallationen und fehlenden oder leeren Hinweisen bleibt der Dialog aus.
+
+69 Release-JVM-Tests bestanden. Release-Lint und der signierte Build 0.60 / Code 16 waren erfolgreich. Markdown-Datei, Überschrift, Versionsmetadaten und v2-Signatur wurden in der APK geprüft. Die Sichtprüfung in Cinematic Dark und Editorial Shelf auf einem Android-Gerät steht aus. [Markdown-Datei](android/app/src/main/assets/whats-new/0.60.md) · [Android-Prüfung](ANDROID_REVIEW.md#android-update-hinweise--20122026)
+
+## IGDB-Themen und kombinierte Spielvorschläge in 0.60 – 20.12.2026
+
+Nach Prüfung und Auftrag des Betreibers werden IGDB-Genres und IGDB-Themen getrennt im Spiel gespeichert. „Action“ wird als Thema geführt. Web und Android zeigen in der letzten Zeile der Spieldaten links „Genre“ und rechts „Thema“ mit der Gestaltung der übrigen Felder. Beide Filter lassen sich in „Was soll ich spielen?“ mit Besitzplattform und Spielstatus kombinieren. Android übernimmt die Themen mit der Sammlung für die Offline-Ansicht und Offline-Vorschläge. Neue IGDB-Zuordnungen und persönliche Importe erfassen beide Listen. [Doom II bei IGDB](https://www.igdb.com/games/doom-ii)
+
+Der automatische **Bestandsnachimport von Genre und Thema** läuft je Konto einmalig und ausschließlich in **Version 0.60**. Web und Android teilen sich den serverseitigen Fortschritt. Der Themen-Nachimport hat einen eigenen Abschlussstatus, damit Konten mit abgeschlossenem Genre-Nachimport ihre noch offenen Themen erhalten. Eine additive Migration entfernt die frühere Ergänzung „Action“ aus den gespeicherten Genres. Der Abruf speichert auch bestätigte Leerlisten und lässt bereits gespeicherte Listen, Spielversionen und Android-Schreibpayloads bestehen.
+
+129 Backendtests, 63 Android-Release-JVM-Tests und Release-Lint bestanden. Firefox prüfte den Nachimport, beide Datenfelder und kombinierte Filter in Cinematic Dark und Editorial Shelf bei 320, 390 und 1.366 px. Das lokale Server-Image und die v2-signierte APK 0.60 / Code 16 wurden geprüft. Android-Sichtprüfung auf einem Gerät und produktive Bereitstellung stehen aus. [Server- und Webprüfung](SERVER_REVIEW.md#igdb-themen-und-kombinierte-spielvorschläge--20122026) · [Android-Prüfung](ANDROID_REVIEW.md#igdb-themen-und-kombinierte-spielvorschläge--20122026)
+
+## Web-PWA entfernt – 20.12.2026
+
+Auf Auftrag des Betreibers entfallen Manifest, Installationsfunktion, Offline-Seite, Service Worker und die ausschließlich dafür exportierten Web-Icons. Die Web-Einstellungen zeigen Darstellung, Spielvorgaben, Konto und Info. Favicon und sichtbares Projektlogo werden weiterverwendet.
+
+Beim Online-Aufruf von Anmeldung, Sammlung oder Serververwaltung meldet die Seite eine vorhandene Games-Collection-Registrierung ab und löscht die zugehörigen versionierten Browsercaches. Damit ist der Wechsel auch bei einem Browser möglich, der seine frühere Registrierung nicht von selbst aktualisiert. Ein vom Betriebssystem verwaltetes Startsymbol kann bestehen bleiben. Die Änderung liegt im lokalen Quellstand 0.60. Die Bereitstellung steht aus. [Server- und Webprüfung](SERVER_REVIEW.md#entfernung-der-web-pwa--20122026)
+
+## Gespeicherte Genres und Bestandsnachimport 0.60 – 20.12.2026
+
+Dieser Abschnitt dokumentiert die frühere Genre-Umsetzung in 0.60. Der Eintrag zu IGDB-Themen oben beschreibt die aktuelle Einordnung von „Action“ und die neue Anordnung der Spieldaten.
+
+Der Betreiber hat die Genrezeile für Web und Android am Ende der Spieldaten in derselben Gestaltung wie die restlichen Felder freigegeben. IGDB-Genres einschließlich des Themas „Action“ werden als Liste je Spiel gespeichert. Die Genreauswahl im Vorschlagsdialog verwendet diese Liste. Android synchronisiert sie im regulären Offline-Bestand. Neue IGDB-Zuordnungen sowie Steam- und PlayStation-Importe speichern die Genres serverseitig. Spiele ohne IGDB-Zuordnung zeigen einen Strich und sind ohne Genrefilter weiter auswählbar.
+
+Der Bestandsnachimport ist auf 0.60 begrenzt. Er startet nach der Web-Anmeldung auf der Sammlung oder beim Android-Sammlungsabruf mit Serververbindung. Web und Android verwenden einen gemeinsamen Fortsetzungsstand je Konto. Bestätigte Genrelisten einschließlich leerer Listen werden stapelweise gespeichert. Nach einem Ausfall bleiben nur die offenen Spiele für einen erneuten Abruf übrig. Die Anreicherung erhält Spielversionen, persönliche Felder und die bereits versuchten Android-Payloads. Das bisherige Genre-Verzeichnis ist für Vorschläge und Offline-Anzeige durch die Spieldatensätze ersetzt.
+
+128 Backendtests, 63 Android-Release-JVM-Tests und Release-Lint bestanden. Die Startmigration erhielt in einer temporären Bestandsdatenbank 10 Titel und 23 Exemplare. Firefox prüfte den Ablauf und die farbliche Einordnung bei 320, 390 und 1.366 px in beiden Designs. Die v2-signierte Android-APK verwendet 0.60 / Code 16. Die Android-Sichtprüfung auf einem Gerät und die Bereitstellung stehen aus. [Server- und Webprüfung](SERVER_REVIEW.md#gespeicherte-genres-und-bestandsnachimport-060--20122026) · [Android-Prüfung](ANDROID_REVIEW.md#genres-in-den-spieldaten--20122026)
+
+## Gemeinsame Version 0.60 – 20.12.2026
+
+Auf Auftrag des Betreibers verwenden Server/Web und Android lokal **0.60** aus `files/VERSION`. Android verwendet **VersionCode 16**. Dieser Eintrag hält die Versionsanhebung vor der Genre-Freigabe fest. Der Umsetzungsstand der freigegebenen Genrezeile steht im Eintrag darüber.
+
+127 Backendtests, 63 Android-Release-JVM-Tests und Release-Lint bestanden. Das neu gebaute lokale Server-Image lieferte „Web-Version 0.60“ über Gunicorn in beiden Designs sowie in der Serververwaltung aus. Die signierte APK meldet 0.60 / Code 16 und enthält „Android-Version 0.60“ im kompilierten Code. Die Geräteprüfung und die Bereitstellung stehen aus. [Serverprüfung](SERVER_REVIEW.md#versionsanzeige-060--20122026) · [Android-Prüfung](ANDROID_REVIEW.md#versionsanzeige-060--20122026)
+
+## Spielvorschläge aus der Sammlung – lokal umgesetzt am 20.12.2026
+
+„Was soll ich spielen?“ öffnet in der eigenen Sammlung einen Dialog in Web und Android. Der Dialog zieht einen Titel aus der gesamten eigenen Sammlung. Genre, Besitzplattform und Spielstatus lassen sich unabhängig von den Sammlungsfiltern kombinieren. Jedes Spiel zählt einmal. Bei einer erneuten Ziehung bleibt der aktuelle Vorschlag aus dem Lostopf. „Spiel öffnen“ führt zum vorhandenen Spieldialog.
+
+Historischer Stand vor 0.60. Der damalige Genre-Cache wurde beim Öffnen des Vorschlagsdialogs gefüllt. Seit der Umstellung auf dauerhaft gespeicherte Genres verwendet der Dialog die Spiel­datensätze. Titel ohne Genreangaben bleiben bei „Alle Genres“ auswählbar. Die Vorschlagsfilter verändern keine Sammlungseinträge.
+
+127 Backendtests, 63 Android-Release-JVM-Tests und Release-Lint bestanden. Eine temporäre SQLite-Bestandsdatenbank behielt Titel und Exemplar nach der Schemaergänzung. Die Firefox-Prüfung deckte beide Designs bei 320, 390 und 1.366 px ab. Die lokale APK verwendet 0.56 / Code 15. Android-Sichtprüfung auf einem Gerät und produktive Bereitstellung stehen aus. [Server- und Webprüfung](SERVER_REVIEW.md#spielvorschläge-aus-der-sammlung--20122026) · [Android-Prüfung](ANDROID_REVIEW.md#spielvorschläge-aus-der-sammlung--20122026)
+
+## DLC-Besitz je Exemplar – lokal umgesetzt am 20.12.2026
+
+Der Betreiber hat den klickbaren Entwurf für Web und Android freigegeben. Der Exemplardialog ergänzt „DLCs und Erweiterungen“ unter der Ausgabe. „Mein Besitz“ zeigt die ausgewählten Namen unter dem jeweiligen Exemplar. Im Web übernimmt der Dialog die Auswahl in den Spielentwurf. Android speichert aus den Spieldetails über die vorhandene Offline-Warteschlange und übernimmt die Auswahl im Spieleeditor zunächst in den Entwurf. Bestätigte Freunde sehen Plattform, Format und Ausgabe. Der gemeinsame IGDB-Katalog bleibt dem Hauptspiel zugeordnet.
+
+Beim Upgrade erhält jedes vorhandene Exemplar die bisherige DLC-Auswahl des Titels, einschließlich identischer Exemplare. Ohne Exemplar bleibt die frühere Auswahl bis zur Bestätigung erhalten. Beim Anlegen des ersten Exemplars bietet der Dialog die vorausgewählten Häkchen an. Ein Import kann das erste Exemplar ohne Dialog erstellen. In diesem Fall erscheint das Angebot bei dessen Bearbeitung. Weitere Exemplare beginnen ohne Auswahl.
+
+125 Backendtests und 61 Android-Release-JVM-Tests bestanden. Firefox prüfte die lokal laufende Webanwendung mit temporärer Datenbank bei 320, 390 und 1.366 px in beiden Designs. Release-Lint meldete 0 Befunde. Die lokale APK 0.56 / Code 15 ist mit v2-Signatur geprüft. PWA-Cache v51. Produktivbereitstellung und Android-Sichtprüfung auf einem Gerät stehen aus. [Exemplare](docs/EXEMPLARE.md#dlc-besitz-je-exemplar) · [Serverprüfung](SERVER_REVIEW.md#dlc-besitz-je-exemplar--20122026) · [Android-Prüfung](ANDROID_REVIEW.md#dlc-besitz-je-exemplar--20122026)
+
+## Gemeinsame Anmeldedrosselung – lokal umgesetzt am 18.12.2026
+
+Der Betreiber hat den öffentlichen Zugang bestätigt und die gemeinsame Drosselung für Web und Android beauftragt. Die Anwendung wartet ab dem fünften Fehlversuch je normalisiertem Benutzernamen oder dem zwölften je IP zunächst fünf Sekunden. Weitere Fehlversuche erhöhen die Wartezeit bis auf 30 Sekunden. SQLite speichert beide Zähler mit kurzer Laufzeit prozessübergreifend. Beide Clients zeigen die verbleibende Wartezeit aus der Serverantwort an. Der vorhandene Android-Client verarbeitet die Antwort bereits. Hinter einem Reverse-Proxy muss der Betreiber `LOGIN_TRUSTED_PROXIES` passend setzen, damit die Besucher-IP statt der Proxy-IP gezählt wird.
+
+123 Backendtests, 59 Android-Release-JVM-Tests und Release-Lint bestanden. Die neue SQLite-Tabelle wurde mit vorhandenen Konto- und Sammlungsdaten geprüft. Die Implementierung liegt im lokalen Arbeitsbaum. Offen bleiben die Bereitstellung, die Proxy-Konfiguration und ein Anmeldetest auf dem VPS. [Serverprüfung](SERVER_REVIEW.md#gemeinsame-anmeldedrosselung--18122026) · [Serverbetrieb](docs/SERVER_BETRIEB.md#anmeldedrosselung-und-reverse-proxy)
+
+## Beratung vor der Anmeldedrosselung – 18.12.2026
+
+Für die Instanz im Freundeskreis wurden ein privater VPN-Zugang und ein öffentlicher Betrieb per HTTPS mit Einladungsmodus verglichen. Als erste Erweiterung der Anwendung wurde eine gemeinsame, zeitlich begrenzte Drosselung für Web- und Android-Anmeldungen vorgeschlagen. Ein zweiter Faktor mindestens für Admin-Konten bleibt eine spätere Option. Die Beratung beruht auf einer lokalen Quellcodeprüfung und dem Abgleich mit OWASP. [Serverprüfung](SERVER_REVIEW.md#anmeldeschutz--quellcodeprüfung-am-18122026)
+
+## Fehlende IGDB-Spieldaten nach PlayStation-Import – 18.12.2026
+
+Die bisherige IGDB-Suche verfehlte den vollständig großgeschriebenen PlayStation-Titel im gemeldeten Batman-Beispiel. Ein späterer Treffer konnte die Spieldaten eines vorhandenen Eintrags bisher ebenfalls nicht ergänzen. Der Server gleicht Käufe über die PlayStation-Store-Kennung oder über den vollständigen Titel ohne Beachtung der Groß- und Kleinschreibung ab. Die IGDB-Zuordnung muss auf der jeweiligen Plattform eindeutig sein.
+
+Web und Android zeigen in der Vorschau „IGDB-Daten ergänzen“. Der bestätigte Reimport trägt verfügbare Werte in leere Felder am vorhandenen Sammlungseintrag ein. Bestehende Werte, Cover und Exemplare werden weiterverwendet. Bereits anderweitig verknüpfte IGDB-IDs führen zu keiner Zusammenlegung. Es ist keine Datenbankmigration nötig. Der Web-Cache steht auf v50.
+
+120 Backendtests, 58 Android-Release-JVM-Tests, Release-Lint und der isolierte Gunicorn-Healthcheck bestanden. Ein Test mit simulierter PSN-Bibliothek und Live-IGDB ergänzte beim ursprünglichen Eintrag von „Batman: Arkham Knight“ alle sechs Felder aus dem Screenshot. Die Korrektur liegt lokal vor. Bereitstellung, persönlicher PSN-Abruf und Geräte-Sichtprüfung stehen aus. [Serverprüfung](SERVER_REVIEW.md#igdb-daten-im-playstation-import--18122026) · [Android-Prüfung](ANDROID_REVIEW.md#igdb-daten-im-playstation-import--18122026)
+
 ## Quellcodeübergabe 0.56 – 12.12.2026
 
 Der Stand für GitHub `main` umfasst Server/Web und Android 0.56 (Android-Code 15), die Coverkorrekturen beim PlayStation-Import, eigene HTTPS-Zertifikate in Android, das Zurücksetzen des Admin-Passworts und den optimierten Android-Release-Build. Vor der Übergabe bestanden 115 Backendtests mit temporären Datenbanken. Gradle bestätigte 58 bestandene Android-Release-JVM-Tests und Release-Lint ohne Befunde. `git diff --check` war erfolgreich. Der Auftrag umfasst den Quellcode samt Projektdokumentation. APK, Play-Bundle und Laufzeitstände sind in den jeweiligen Einträgen dokumentiert.
@@ -206,8 +280,8 @@ Geprüft: README-Inhalt vor und nach Entfernen des neuen Abschnitts identisch, b
 
 | Bereich | Verifizierter oder zuletzt dokumentierter Stand |
 | --- | --- |
-| Lokaler Quellstand | `main` mit Server/Web und Android **0.56** aus `files/VERSION`, Android-Code 15. Änderungen und Prüfungen stehen in den datierten Einträgen oben. |
-| GitHub-Quellstand | Quellcodeübergabe **0.56** auf `main` am 12.12.2026. Der Container-Build und die Bereitstellung auf laufenden Instanzen sind separate Schritte. |
+| Lokaler Quellstand | `main` mit Server/Web und Android **0.60** aus `files/VERSION`, Android-Code 16. Änderungen und Prüfungen stehen in den datierten Einträgen oben. |
+| GitHub-Quellstand | Quellcodeübergabe **0.60** auf `main` am 20.12.2026. Container-Build und Bereitstellung auf laufenden Instanzen sind separate Schritte. |
 | Direkte Android-APK | [GitHub-Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) seit 06.12.2026 veröffentlicht. Tag auf `6003b1e0138243a1fd34f674fd07b7b13bfd0417`. Der damals abgeglichene SHA-256 des Assets `games-collection-v0.50.apk` lautet `d1ba2a8d2b4257021a92f6322b5a594d384661292f406d9a0b2aeee1e9b40f4d`. |
 | Server-Image | GHCR `:latest` war für AMD64 und ARM64 auf Revision `6003b1e0138243a1fd34f674fd07b7b13bfd0417` veröffentlicht. Index-Digest `sha256:66b6216da2cd528a81e6d3aa4bbfb30035ed21cd28520a74dc2157c1cab0b3ff`. Ein numerischer GHCR-Tag `:0.50` wurde nicht gefunden. Der GitHub-Tag `v0.50` löst den nummerierten Workflow für `server-v*` nicht aus. |
 | Laufende Dienste | Lokaler Compose-Dienst aus dem Projektordner am 08.12.2026 als 0.51 auf Port 7000 mit `keep-id` und `:Z` verifiziert. Auf dem VPS waren beide persönlichen Importe laut Prüfung vom 06.12.2026 gesperrt. Registry-Abgleich und Bereitstellung auf einem laufenden Dienst sind getrennte Schritte. |
@@ -410,6 +484,8 @@ Webansichten unter 992 px zeigen die Abschnitte in voller Breite. Die Felder fü
 In Chromium wurden Cinematic Dark und Editorial Shelf bei 320, 390, 680, 768, 991, 992 und 1.366 px mit temporärer Datenbank geprüft. Die 72 Backendtests, Android-Release-Build und Release-Lint sowie 52 Android-JVM-Tests waren erfolgreich. Die lokale APK 0.12 / Code 11 hat eine bestätigte v2-Signatur. Eine Android-Sichtprüfung auf dem Gerät und die Bereitstellung stehen aus. Details in [Serverprüfung](SERVER_REVIEW.md) und [Android-Prüfung](ANDROID_REVIEW.md).
 
 ## DLC-Besitz am Hauptspiel – lokal umgesetzt am 05.12.2026
+
+Historischer Stand. Die exemplarbezogene Speicherung und Bedienung lösten ihn am 20.12.2026 im lokalen Quellstand ab.
 
 Der Betreiber hat den Desktop- und Mobilentwurf mit Checkboxen freigegeben und die Umsetzung für Web und Android beauftragt. Die Liste „DLCs und Erweiterungen“ steht auf breiten Webansichten neben „Mein Besitz“, auf schmalen Ansichten und im Android-Spieleditor darunter. Die ganze Zeile lässt sich auswählen. „Speichern“ übernimmt die Häkchen für den Sammlungstitel. In Android zeigen die Spieldetails die erfassten DLCs und Erweiterungen. Bei einem bestätigten leeren IGDB-Katalog entfällt der Editorabschnitt.
 
@@ -906,7 +982,7 @@ Stand: **20.10.2026**. Grundlage sind der lokal eingesehene Quellcode, die zugä
 
 ## Ziel und aktueller Arbeitsstand
 
-Selbst gehostete Verwaltung persönlicher Videospielesammlungen mit mehreren Benutzerkonten, Weboberfläche/PWA und nativer Android-App. Produktname weiterhin Games Collection.
+Selbst gehostete Verwaltung persönlicher Videospielesammlungen mit mehreren Benutzerkonten, Weboberfläche und nativer Android-App. Produktname weiterhin Games Collection.
 
 - Git-Remote lokal: `origin` → `https://github.com/mehmet-b-90/games_collection.git`.
 - Lokal am 20.10.2026 ermittelter letzter Commit: `9b51ecc` – `Add desktop and Android screenshots to README`. Arbeitsbaum enthält lokale Änderungen; für diese Dokumentationsübergabe kein Remote-Fetch oder Push. Historischer Ausgangscommit der Android-Review vom 17.10.2026: `127619d`. Vor weiterer Übergabe `git log -1` und `git status -sb` erneut prüfen.
@@ -918,7 +994,7 @@ Selbst gehostete Verwaltung persönlicher Videospielesammlungen mit mehreren Ben
 ## Architektur und Struktur
 
 ```text
-Webbrowser / PWA ── HTML + JavaScript / JSON ─┐
+Webbrowser ──────── HTML + JavaScript / JSON ─┐
                                             ├─ Flask + Gunicorn ─ SQLAlchemy ─ SQLite
 Android (Kotlin/Compose) ── JSON + Cookies ───┘          │
                                                        └─ Twitch OAuth → IGDB
@@ -932,9 +1008,9 @@ Android (Kotlin/Compose) ── JSON + Cookies ───┘          │
 - `files/database.py`: Commit-/Rollback-Helfer und JSON-Fehler.
 - `files/idempotency.py`: benutzergebundene Wiederholung bestätigter Spieländerungen über `Idempotency-Key`, atomarer Commit des Belegs zusammen mit der Mutation.
 - `files/igdb.py`: OAuth-Token-Cache und USK-/PEGI-Auswahl.
-- `files/routes/`: `auth` (HTML-Anmeldung/Registrierung), `main` (Seite/Health/PWA/CSRF), `games`, `users`, `session` (native JSON-Anmeldung).
+- `files/routes/`: `auth` (HTML-Anmeldung/Registrierung), `main` (Seite/Health/CSRF), `games`, `users`, `session` (native JSON-Anmeldung).
 - `files/templates/`: Jinja-Templates `index.html`, `auth.html`.
-- `files/static/`: gemeinsames CSS, App-Icons, PWA-Dateien und ES-Module in `js/`. Die damaligen Plattformbilder wurden am 21.11.2026 entfernt.
+- `files/static/`: gemeinsames CSS, Web-Icons und ES-Module in `js/`. Die damaligen Plattformbilder wurden am 21.11.2026 entfernt.
 - `tests/test_app.py`: Backend-/Frontend-Vertragstests mit `unittest`, temporärer DB und gemockten externen Aufrufen.
 - `android/`: eigenständiges Gradle-Projekt; Anleitung in `android/README.md`.
 - Android-Package: `android/app/src/main/java/de/gamescollection/viewer/`; `MainActivity`, `CollectionUi`, `FormTextField`, `CollectionViewModel`, `ApiClient`, `HttpCall`, `SessionStore`, `Models`, `EditorState`, `CollectionSummary`, `NativeIcons`, `ServerAddress`.
@@ -979,7 +1055,7 @@ Android (Kotlin/Compose) ── JSON + Cookies ───┘          │
 
 ## Umgesetzte Oberflächenfunktionen
 
-### Web/PWA
+### Web
 
 - Registrierung, Anmeldung mit „Eingeloggt bleiben“, Benutzeradministration, eigenes Profil mit Namens-/Passwortänderung und Kontolöschung.
 - Sammlung: IGDB-Suche mit Jahresfilter, manuelles Anlegen, Bearbeiten/Löschen, Mehrfachbesitzplattformen, Status/Format/Bewertung, Metadaten und Cover.
@@ -987,7 +1063,6 @@ Android (Kotlin/Compose) ── JSON + Cookies ───┘          │
 - Zwei Designs; mobil schwebende kompakte Bottom-Bar, Profil/Konto für Einstellungen/Abmelden; bereinigte redundante Navigationsknöpfe.
 - Besitzplattformen stehen seit 21.11.2026 als Text auf den Sammlungskarten. Klassische Nintendo-/Sega-Plattformen sowie Wii/Wii U gehören zur kanonischen Liste in `config.py`.
 - Statistiken mit Chart.js, Namen/Anzahlen/Prozentwerten; Beschriftungen in ausreichend großen Tortenstücken, Restlegende für kleine Anteile.
-- Manifest, Icons, Service Worker, Offline-Hinweisseite. Service Worker nutzt Netzwerk zuerst, cached statische Dateien, nicht API-Antworten oder persönliche HTML-Seiten. Keine Offline-Bearbeitung/Synchronisation. Installation setzt einen geeigneten sicheren Browserkontext voraus (üblicherweise HTTPS; localhost-Sonderfall).
 
 ### Native Android-App
 

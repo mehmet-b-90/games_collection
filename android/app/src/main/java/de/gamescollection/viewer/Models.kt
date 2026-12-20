@@ -9,12 +9,19 @@ import java.util.Locale
 internal const val PLAYED_STATUS = "Gespielt"
 val GAME_STATUSES = listOf("Nicht gespielt", PLAYED_STATUS, "Abgebrochen")
 
-data class GameCopy(val platform: String, val format: String = "Digital", val edition: String = "") {
-    fun json() = JSONObject().put("platform", platform).put("format", format).put("edition", edition)
+data class GameCopy(val platform: String, val format: String = "Digital", val edition: String = "",
+    val ownedAddonIds: Set<Long>? = null, val resolveUnassignedAddons: Boolean = false) {
+    fun json() = JSONObject().put("platform", platform).put("format", format).put("edition", edition).apply {
+        ownedAddonIds?.let { put("owned_addon_ids", JSONArray(it.sorted())) }
+        if (resolveUnassignedAddons) put("resolve_unassigned_addons", true)
+    }
     companion object {
-        fun fromJson(json: JSONObject) = GameCopy(json.getString("platform"), json.getString("format"), json.getString("edition"))
+        fun fromJson(json: JSONObject) = GameCopy(json.getString("platform"), json.getString("format"), json.getString("edition"),
+            json.optJSONArray("owned_addon_ids")?.addonIds(), json.optBoolean("resolve_unassigned_addons"))
     }
 }
+
+private fun JSONArray.addonIds(): Set<Long> = (0 until length()).mapTo(mutableSetOf(), ::getLong)
 
 data class Game(
     val id: Int = 0, val version: Int = 1, val title: String,
@@ -32,16 +39,43 @@ data class Game(
     val playStation: List<PlayStationPlatform> = emptyList(),
     val ownedAddonIds: Set<Long> = emptySet(),
     val addonsEdited: Boolean = false,
-    val igdbAddons: List<GameAddon>? = null
+    val igdbAddons: List<GameAddon>? = null,
+    val unassignedAddonIds: Set<Long>? = null,
+    val clearCopyAddons: Boolean = false,
+    val genres: List<String>? = null,
+    val themes: List<String>? = null
 ) {
     val ownedCopies: List<GameCopy> get() = copies ?: platforms.map { GameCopy(it, format) }
     val ownedPlatforms: List<String> get() = ownedCopies.map { it.platform }.distinct()
     val writesPlaytime: Boolean get() = playtimeEdited && status == PLAYED_STATUS
-    fun withCopies(values: List<GameCopy>) = copy(copies = values, platforms = values.map { it.platform }.distinct(),
-        format = values.firstOrNull()?.format ?: "Digital")
+    val writesCopyAddons: Boolean get() = clearCopyAddons || copies.orEmpty().any { it.ownedAddonIds != null }
+
+    fun addonsForCopy(copy: GameCopy): Set<Long> = copy.ownedAddonIds
+        ?: if (unassignedAddonIds == null) ownedAddonIds else emptySet()
+
+    val pendingAddonIds: Set<Long> get() = when {
+        ownedCopies.any { it.resolveUnassignedAddons } -> emptySet()
+        unassignedAddonIds != null -> unassignedAddonIds
+        ownedCopies.isEmpty() -> ownedAddonIds
+        else -> emptySet()
+    }
+
+    val addonIdsForCatalog: Set<Long> get() = pendingAddonIds + ownedCopies.flatMap(::addonsForCopy)
+
+    fun offeredAddonIds(index: Int): Set<Long> = if (index == 0 || (index == -1 && ownedCopies.isEmpty())) {
+        pendingAddonIds
+    } else emptySet()
+
+    fun withCopies(values: List<GameCopy>): Game {
+        val explicit = values.any { it.ownedAddonIds != null }
+        val updated = if (explicit) values.map { it.copy(ownedAddonIds = addonsForCopy(it)) } else values
+        return copy(copies = updated, platforms = updated.map { it.platform }.distinct(),
+            format = updated.firstOrNull()?.format ?: "Digital", addonsEdited = addonsEdited && !explicit,
+            clearCopyAddons = id > 0 && updated.isEmpty() && writesCopyAddons)
+    }
 
     internal fun withIgdbLink(match: Game): Game = if (igdbId == null && match.igdbId != null) {
-        copy(igdbId = match.igdbId, igdbUrl = match.igdbUrl)
+        copy(igdbId = match.igdbId, igdbUrl = match.igdbUrl, genres = match.genres, themes = match.themes)
     } else this
 
     fun payload() = JSONObject().apply {
@@ -54,6 +88,7 @@ data class Game(
         put("status", status); put("rating", rating ?: JSONObject.NULL)
         if (writesPlaytime) put("playtime_minutes", playtimeMinutes ?: JSONObject.NULL)
         if (addonsEdited) put("owned_addon_ids", JSONArray(ownedAddonIds.sorted()))
+        if (clearCopyAddons) put("clear_copy_addons", true)
         put("igdb_id", igdbId ?: JSONObject.NULL); put("igdb_url", igdbUrl)
         customCoverEdit?.let { put("custom_cover", it.ifEmpty { null } ?: JSONObject.NULL) }
         if (id != 0) put("version", version)
@@ -78,16 +113,21 @@ data class Game(
             playtimeEdited = json.optBoolean("playtime_edited"),
             igdbPlaytime = json.optJSONObject("igdb_playtime")?.let(IgdbDurations::fromJson),
             playStation = json.optJSONArray("playstation").objects().map(PlayStationPlatform::parse),
-            ownedAddonIds = json.optJSONArray("owned_addon_ids")?.let { ids ->
-                (0 until ids.length()).mapTo(mutableSetOf(), ids::getLong)
-            }.orEmpty(),
+            ownedAddonIds = json.optJSONArray("owned_addon_ids")?.addonIds().orEmpty(),
             addonsEdited = json.optBoolean("addons_edited"),
-            igdbAddons = json.optJSONArray("igdb_addons")?.objects()?.map(GameAddon::fromJson)
+            igdbAddons = json.optJSONArray("igdb_addons")?.objects()?.map(GameAddon::fromJson),
+            unassignedAddonIds = json.optJSONArray("unassigned_addon_ids")?.addonIds(),
+            clearCopyAddons = json.optBoolean("clear_copy_addons"),
+            // Existing offline snapshots may contain Action from the earlier genre lookup.
+            genres = json.optJSONArray("genres")?.strings()?.filterNot { it == "Action" },
+            themes = json.optJSONArray("themes")?.strings()
         )
 
         fun fromIgdb(json: JSONObject): Game {
             val companies = json.optJSONArray("involved_companies").objects()
             val image = json.optJSONObject("cover")?.text("image_id").orEmpty()
+            fun categories(field: String) = json.optJSONArray(field).objects().map { it.text("name").trim() }
+                .filter { it.isNotEmpty() }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
             return Game(
                 title = json.getString("name"), igdbId = json.getInt("id"), igdbUrl = json.text("url"),
                 cover = if (image.isEmpty()) "" else "https://images.igdb.com/igdb/image/upload/t_cover_big/$image.jpg",
@@ -97,7 +137,8 @@ data class Game(
                 engine = json.optJSONArray("game_engines").objects().joinToString(", ") { it.text("name") },
                 available = json.optJSONArray("platforms").objects().joinToString(", ") { it.text("name") },
                 ageRating = json.text("mapped_age_rating"),
-                igdbPlaytime = json.optJSONObject("igdb_playtime")?.let(IgdbDurations::fromJson)
+                igdbPlaytime = json.optJSONObject("igdb_playtime")?.let(IgdbDurations::fromJson),
+                genres = categories("genres"), themes = categories("themes")
             )
         }
     }

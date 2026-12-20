@@ -16,8 +16,7 @@ export function initializeSettingsTabs() {
     const hints = {
         appearance: 'Designauswahl wird direkt übernommen.',
         defaults: 'Vorgaben gelten für neue Spiele in Web und Android.',
-        profile: 'Aktuelles Passwort für Benutzernamen und Passwortänderungen erforderlich.',
-        app: 'Verfügbarkeit abhängig von deinem Browser.'
+        profile: 'Aktuelles Passwort für Benutzernamen und Passwortänderungen erforderlich.'
     };
     function selectTab(tab) {
         const panelId = tab.getAttribute('aria-controls');

@@ -23,6 +23,16 @@ Der Beleg `2026_11_game_copies` wird zusammen mit den Exemplaren committet. Ein 
 
 `game_copy` hat einen indexierten Spiel-Fremdschlüssel mit Löschkaskade und Constraints für Format/Ausgabenlänge. Plattformen, Typen, erlaubte Felder und Listenlänge werden zusätzlich serverseitig validiert. Änderungen ersetzen die Exemplarliste innerhalb derselben versionierten Spieltransaktion. Ein Versionskonflikt liefert HTTP 409, ein Schreibfehler Rollback. Android-Vorgangsbelege und Mutation bleiben atomar.
 
+## DLC-Besitz je Exemplar
+
+Unter **Mein Besitz** führt **Bearbeiten** beziehungsweise der Stift zu „DLCs und Erweiterungen“ des Exemplars. Die Liste zeigt IGDB-DLCs und Erweiterungen des zugeordneten Hauptspiels. Die Namen der ausgewählten Inhalte stehen unter dem jeweiligen Exemplar. Freunde sehen Plattform, Format und Ausgabe. Beim Entfernen eines Exemplars entfallen auch seine DLC-Zuordnungen.
+
+`2026_12_game_copy_addons` legt beim Serverstart `game_copy_addon` an und überträgt jede bisherige DLC-Auswahl auf alle vorhandenen Exemplare desselben Spiels. Die Zuordnungen folgen beim Löschen dem Exemplar. Die Migration ändert weder Spielversionen noch Exemplare. Sie committet Datenübernahme und Migrationsbeleg gemeinsam und wiederholt die Übernahme beim nächsten Start nicht.
+
+Bei Titeln ohne Exemplar bleibt die alte Auswahl als noch nicht zugeordnet erhalten. Beim Anlegen des ersten Exemplars sind die Häkchen zur Prüfung und Übernahme vorausgewählt. Auch eine bewusst leere Auswahl kann bestätigt werden. Abbrechen behält die bisherige Auswahl für den nächsten Versuch. Legt ein Bibliotheksimport das erste Exemplar an, werden die Häkchen beim Bearbeiten dieses Exemplars angeboten. Weitere neue Exemplare beginnen leer.
+
+Die Sammlungs-API gibt `owned_addon_ids` je Exemplar und `unassigned_addon_ids` je Spiel aus. Der ältere Titelwert ist eine abgeleitete Zusammenfassung. Ältere Schreibvorgänge ohne DLC-Felder behalten bestehende Zuordnungen bei unveränderter Exemplarliste. Mehrdeutige Schreibvorgänge erhalten HTTP 409 mit Aktualisierungshinweis. Android verwendet die Capability `game_copy_addons` und behält für bereits versuchte Offline-Anfragen ihren ursprünglichen Inhalt. Server zuerst aktualisieren und anschließend beide Clients wechseln, wie unten beschrieben.
+
 ## Update für die beiden aktuellen Nutzer
 
 Der Betreiber hat am 10.11.2026 bestätigt: Derzeit nutzen er und sein Schwager die Anwendung; beide wollen auf den neuen Client wechseln. Ein dauerhafter Mischbetrieb ist nicht vorgesehen.

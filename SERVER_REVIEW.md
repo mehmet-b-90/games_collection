@@ -2,6 +2,60 @@
 
 Die Einträge sind datierte Prüfnachweise. Der [Projektkontext](PROJECT_CONTEXT.md) führt den verifizierten Registry-Stand und die zuletzt beobachteten Laufzeitstände. Registrierung und VPS-Importe sind in den jüngsten Prüfungen unten dokumentiert.
 
+## IGDB-Themen und kombinierte Spielvorschläge – 20.12.2026
+
+`game.themes` speichert die IGDB-Themen. Die Startmigration entfernt beim Ergänzen der Spalte das früher künstlich hinzugefügte „Action“ aus `game.genres`. Der bestehende versionierte Nachimport lädt beide Kategorien in derselben IGDB-Abfrage, ergänzt nur offene Listen und setzt einen eigenen Themenabschluss je Konto. Der Migrations- und Nachimporttest bestätigt das Verhalten für eine Sammlung mit bereits abgeschlossenem Genreabruf. Er prüft auch den Erhalt weiterer Spieldaten und Versionen sowie den wiederholten Start.
+
+129 Backendtests bestanden. Firefox prüfte bei 320, 390 und 1.366 px in beiden Designs die benachbarten Felder mit gleicher Gestaltung, den automatischen Themenabruf und die kombinierte Filterung einschließlich einer Kombination ohne Treffer. Der Test im isolierten Server-Image prüfte die Anzeige von 0.60, den Themenfilter und die einmalige Übernahme bei abgeschlossenem Genre-Nachimport. Die IGDB-API-Antworten im Test waren nachgebildet. Die produktive Bereitstellung steht aus.
+
+## Entfernung der Web-PWA – 20.12.2026
+
+Die bisherige Service-Worker-Route und die PWA-Ressourcen liefern HTTP 404. Eine gemeinsame Vorlage bereinigt beim Laden von Anmeldung, Sammlung und Serververwaltung die frühere Registrierung anhand von Geltungsbereich und Skriptadresse. Sie löscht die versionierten Games-Collection-Caches.
+
+128 Backendtests, JavaScript-Syntaxprüfung, `git diff --check` und der Gunicorn-Healthcheck mit temporärer SQLite-Datenbank bestanden. Firefox lud nach einem simulierten Update mit dem bisherigen aktiven Service Worker die Sammlung online neu, meldete den Worker ab und entfernte die vorbereiteten alten Cache-Versionen. Anmeldung, lokale Titelposition und ein fremder Browsercache blieben erhalten. Ein frisches Profil erhielt keine Registrierung. Bei 320, 390 und 1.366 px funktionierten in beiden Designs die vier Einstellungsreiter, die Tastaturnavigation und die Versionsanzeige unter Info. Ein Export in ein temporäres Verzeichnis erzeugte die beiden verwendeten Web-Icons sowie die vorgesehenen Android-, Play- und GitHub-Bilder. Die Produktivbereitstellung steht aus.
+
+## Gespeicherte Genres und Bestandsnachimport 0.60 – 20.12.2026
+
+Die Startmigration ergänzt `game.genres` und den Marker für noch offene reguläre Genreabrufe. Die Prüfung mit einer temporären Bestandsdatenbank erhielt 10 Titel und 23 Exemplare über zwei Starts. `POST /api/games/genres/refresh` verarbeitet höchstens 200 eigene verknüpfte Spiele je Aufruf. Eine zeitlich begrenzte Sperre je Konto koordiniert parallele Clients und Serverprozesse. SQLite hält während der externen Abfrage keine Schreibsperre. Gespeichert wird nur für die weiterhin passende IGDB-Zuordnung. Die Abschlussmarke für den Bestandsnachimport gilt für 0.60. Der bisherige Genre-Cache wird nicht mehr befüllt. Der alte `GET /api/games/genres` liefert zur Kompatibilität nur gespeicherte Spielgenres. PWA-Cache v53 enthält das neue Webmodul.
+
+128 Backendtests bestanden. Geprüft wurden mehrere Stapel, IGDB-Timeout und Fortsetzung im zweiten Client, gleichzeitige Clientaufrufe, eine nebenläufig geänderte IGDB-Zuordnung, Benutzereigentum, leere Listen, die Versionsgrenze sowie reguläres Speichern und Importieren. Firefox bestätigte automatischen Abruf nach Anmeldung, Anzeige und farbliche Einordnung im Spieledialog sowie den Genrefilter bei 320, 390 und 1.366 px in beiden Designs. Das neu gebaute Server-Image 0.60 bestand einen isolierten Test von Versionsanzeige, CSRF, einmaligem Nachimport und Kontoabgrenzung. Die IGDB-Antworten waren in den Tests nachgebildet. Die produktive Bereitstellung steht aus.
+
+## Versionsanzeige 0.60 – 20.12.2026
+
+127 Backendtests bestanden. Das lokale Podman-Prüfimage wurde neu im Docker-Format gebaut. Ein netzisolierter Container mit temporärer SQLite-Datenbank bestätigte `/health` und „Web-Version 0.60“ nach der Anmeldung unter **Info** in Cinematic Dark, Editorial Shelf und der Serververwaltung. Die produktive Bereitstellung steht aus.
+
+## Spielvorschläge aus der Sammlung – 20.12.2026
+
+`GET /api/games/genres` lädt bei Bedarf IGDB-Genres für verknüpfte Titel der eigenen Sammlung in Stapeln. Die additive SQLite-Tabelle `igdb_genres` speichert die Angaben einschließlich bestätigter Leerlisten. Das Thema „Action“ ergänzt die Genreauswahl. Ein IGDB-Ausfall lässt bereits gespeicherte Genres verfügbar, und der nächste Abruf versucht fehlende Daten erneut. Die Ziehung läuft im Browser und berücksichtigt jeden passenden Titel einmal. PWA-Cache v52 bindet das neue Webmodul ein. [IGDB-Dokumentation](https://api-docs.igdb.com/#expander)
+
+127 Backendtests bestanden. Die neue Testabdeckung prüft unter anderem die Kontoabgrenzung, den Cache für fehlende Genres und eine erfolgreiche Wiederholung nach IGDB-Timeout. Die Genre-Abfrage wurde mit nachgebildeten IGDB-Antworten geprüft. Eine isolierte SQLite-Bestandsdatenbank behielt ihren gewerteten Titel samt Exemplar nach der Schemaergänzung und meldete `integrity_check=ok`. Firefox prüfte den Dialog gegen einen lokalen Gunicorn-Server in beiden Designs bei 320, 390 und 1.366 px. Geprüft wurden kombinierte Filter, Neuziehung ohne direkte Wiederholung, leere Trefferlisten, eingeschränkte Genreangaben, Cover und der Wechsel zum Spieldialog. Die produktive Bereitstellung steht aus.
+
+## DLC-Besitz je Exemplar – 20.12.2026
+
+Die Startmigration `2026_12_game_copy_addons` legt `game_copy_addon` in derselben SQLite-Transaktion wie die Übernahme an. Sie verteilt die bisherigen DLCs auf alle vorhandenen Exemplare, speichert den Migrationsbeleg und belässt Auswahlen ohne Exemplar in `game_addon`. `resolve_unassigned_addons` bestätigt die Übernahme oder Abwahl. Das Entfernen des letzten Exemplars mit DLCs erfordert eine Bestätigung im neuen Schreibformat. Ältere Payloads werden bei einem mehrdeutigen Eingriff abgewiesen. Die API prüft IGDB-Zugehörigkeit, eindeutige IDs je Exemplar, Eigentum und Versionskonflikte. Freunde erhalten keine DLC-Felder. Der Web-Service-Worker nutzt Cache v51.
+
+125 Backendtests bestanden. Geprüft wurden die Übernahme bei identischen Exemplaren und ohne Exemplar, wiederholte Migration und SQLite-Fremdschlüssel, Abbruch und Wiederholung von Schreibvorgängen, Konflikte, Freundessicht und bestehender DLC-Besitz bei einem Steam-Import. Ein isolierter Gunicorn-Server mit temporären Daten und lokal vorhandenen IGDB-Katalogen diente für die echte Firefox-Bedienprüfung in Cinematic Dark und Editorial Shelf bei 320, 390 und 1.366 px. Geprüft wurden Bearbeiten, Abbrechen, Speichern, vorausgewählte DLCs beim ersten Exemplar und eine leere Auswahl beim folgenden Exemplar. JavaScript-Syntaxprüfung und `git diff --check` bestanden. Die produktive Bereitstellung steht aus.
+
+## Gemeinsame Anmeldedrosselung – 18.12.2026
+
+`POST /login` und `POST /api/session` verwenden dieselbe Passwortprüfung und dieselben SQLite-Zähler. HTTP 429 mit `Retry-After` liefert die verbleibende Wartezeit. Die Passwortprüfung läuft außerhalb der SQLite-Schreibtransaktion. Vor Abschluss des Versuchs werden die Wartezeit und Zähler unter der Schreibsperre erneut geprüft. Erfolg setzt nur den Namenszähler zurück. Die vorhandene transaktionale Schemaergänzung legt die Tabelle samt Ablaufindex an. Die dokumentierte Proxy-Liste ist auf die IP-Ermittlung dieser Drosselung begrenzt. [Serverbetrieb](docs/SERVER_BETRIEB.md#anmeldedrosselung-und-reverse-proxy) · [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585#section-4)
+
+123 Backendtests bestanden. Die neuen Tests decken unter anderem den Wechsel zwischen Web und Android, normalisierte Benutzernamen, Wartezeiten, die IP-Ermittlung mit und ohne Reverse-Proxy sowie gleichzeitige Fehlversuche ab. Zwei isolierte Gunicorn-Instanzen mit derselben temporären Bestandsdatenbank bestätigten die Schemaergänzung, gemeinsame Zähler zwischen den Prozessen, HTTP 429 im Web und in der API, den Erhalt der Wartezeit nach Neustart und eine erfolgreiche Anmeldung nach Ablauf. Das vorhandene Konto und sein Spiel waren erhalten. SQLite meldete `integrity_check=ok`. Podman war in der lokalen Sandbox wegen des schreibgeschützten Laufzeitverzeichnisses nicht startbar. Die produktive Proxy-Konfiguration und der Live-Anmeldetest stehen aus.
+
+## Anmeldeschutz – Quellcodeprüfung am 18.12.2026
+
+Geprüft wurden `POST /login` für Web, `POST /api/session` für Android, die App-Konfiguration und die Betriebsdokumentation. Beide Anmeldewege prüfen Passwort-Hashes, verwenden CSRF-Schutz und zeigen dieselbe Fehlermeldung für einen unbekannten Benutzernamen und ein falsches Passwort. In der Anwendung wurden für diese Endpunkte weder eine Begrenzung der Anmeldeversuche noch ein zweiter Faktor gefunden. Der vorhandene Einladungsmodus kontrolliert das Anlegen neuer Konten. Der aktive Registrierungsmodus sowie HTTPS, Proxy-Regeln und Zugriffsgrenzen auf dem VPS wurden nicht geprüft.
+
+Für öffentlichen Zugang sind HTTPS am Reverse-Proxy, ein gegen Direktzugriffe abgeschirmter Anwendungsport und der Einladungsmodus vorgeschlagen. Die gemeinsame Drosselung soll Fehlversuche beider Anmeldewege je normalisiertem Benutzer und zusätzlich nach Quell-IP begrenzen. Vorgeschlagen sind kurze Wartezeiten, ein gemeinsamer Zustand für Gunicorn-Prozesse und eine vertrauenswürdige IP-Ermittlung am Proxy. Als weiterer Schritt kommen TOTP mit Wiederherstellungscodes oder phishingresistente Passkeys infrage. Web und Android müssen den zweiten Faktor bei der Anmeldung gleichermaßen durchsetzen. Als private Betriebsoption kommt ein VPN für den zugelassenen Nutzerkreis infrage. Es wurden nur Quellcode und Dokumentation geprüft. [OWASP zur Anmeldung](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) · [OWASP zu MFA](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html)
+
+## IGDB-Daten im PlayStation-Import – 18.12.2026
+
+Die alte exakte IGDB-Abfrage lieferte für `BATMAN: ARKHAM KNIGHT` live keinen Treffer. Die korrigierte Abfrage findet den Titel unabhängig von der Groß- und Kleinschreibung. Auch die PlayStation-Store-Kennung `200472` lieferte live IGDB-ID `5503`. Beide Wege prüfen die Plattform und benötigen einen eindeutigen Treffer. Wenn ein IGDB-Teilabruf scheitert, zeigt die Vorschau einen Hinweis und behält bisher geladene Treffer. [IGDB-Dokumentation](https://api-docs.igdb.com/#external-game)
+
+Mit simulierter Kaufbibliothek, Live-IGDB und temporärer SQLite-Datenbank den Batman-Eintrag zuerst ohne IGDB-Daten importiert und danach erneut bestätigt. Der zweite Import ergänzte IGDB-ID, Releasejahr, Entwickler, Publisher, Engine, verfügbare Plattformen und USK am selben Eintrag. Das Exemplar blieb erhalten. 120 Backendtests bestanden, darunter Erhalt vorhandener Feldwerte, übergreifende PS4-/PS5-Zuordnung und Konflikt bei zwischenzeitlich belegter IGDB-ID. Gunicorn lieferte isoliert HTTP 200 für `/health`. Podman wurde durch fehlende Rechte für den Benutzer-Namespace blockiert.
+
+JavaScript-Syntax und drei Varianten der Vorschau-Beschriftung per Node geprüft. Firefox bestätigte mit isolierter Vorschau in Cinematic Dark und Editorial Shelf bei 320, 390 und 1.366 px die sichtbare Beschriftung ohne horizontalen Überlauf. Der erneute Live-Import mit persönlichem PSN-Konto steht aus. Die Korrektur ist lokal.
+
 ## Typografie der Web-Spieldaten – 11.12.2026
 
 Die lokale Android-Variante wurde nach der Sichtung zurückgenommen. Chromium bestätigte im geöffneten Spieledialog in beiden Designs bei 320, 390 und 1366 px die ursprüngliche Schriftgröße von 0,68 rem, Großschreibung und gedämpfte Textfarbe für alle sechs Beschriftungen. Das Raster passte jeweils in die verfügbare Breite. Stylesheet und Service Worker entsprechen wieder dem vorherigen Quellstand. JavaScript-Syntaxprüfung des Service Workers und `git diff --check` bestanden.

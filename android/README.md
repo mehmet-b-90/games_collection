@@ -12,13 +12,15 @@ Verknüpfe Steam im Systembrowser mit demselben Games-Collection-Konto. Kehre zu
 
 Die Sony-Anmeldung und die Seite mit dem Sitzungscode öffnen sich im Systembrowser. Der Import übernimmt bestätigte PS4-/PS5-Exemplare und zuordenbare Aktivitäten. Wähle je Titel, ob eine abweichende eigene Spielzeit übernommen werden soll. Die App synchronisiert zuerst wartende Sammlungsänderungen und lädt anschließend die bestätigte Sammlung erneut. Trophäenfortschritt und gemeldete PSN-Zeit funktionieren aus dem Offline-Bestand. Einzelne Trophäen werden beim Öffnen online geladen.
 
-Fehlende Cover kann ein Server mit der PlayStation-Cover-Korrektur beim erneuten Import ergänzen. Lade die Bibliothek, wähle die vorhandenen Titel mit **Cover ergänzen** und tippe auf **Auswahl übernehmen**. Wurde ein Cover bereits im Web ergänzt, genügt es, die Sammlung in der App zu synchronisieren.
+Lade die Bibliothek für bereits importierte Spiele erneut. Die aktuelle Importvorschau markiert Titel mit **IGDB-Daten ergänzen** oder **Cover ergänzen**, wenn der Server fehlende Felder nachtragen kann. Wähle diese Titel und tippe auf **Auswahl übernehmen**. Wenn die Daten bereits im Web ergänzt wurden, genügt es, die Sammlung in der App zu synchronisieren.
 
 **Trophäen aktualisieren** gleicht dort den Trophäenstand für vorhandene PlayStation-Exemplare ab. Falls der PSN-Zugang abgelaufen ist, fragt der Dialog nach einem neuen Sitzungscode.
 
 ### DLCs und Erweiterungen
 
-Öffne in der eigenen Sammlung die Spieldetails und tippe unter **DLCs und Erweiterungen** auf **DLCs bearbeiten**. Aktiviere oder deaktiviere die Kästchen und bestätige mit **Speichern**. Wurde ein Spiel manuell angelegt oder ohne IGDB-Treffer importiert, wähle im Spieleditor zuerst **IGDB-Titel zuordnen**. Zuordnung und DLC-Auswahl werden gemeinsam gespeichert. Für den ersten Katalogabruf ist eine Verbindung zu einem Server mit DLC-Unterstützung nötig. Bereits geladene Optionen können offline bearbeitet und später synchronisiert werden.
+Öffne in der eigenen Sammlung die Spieldetails und tippe unter **Mein Besitz** auf den Stift neben dem Exemplar. Unter **DLCs und Erweiterungen** setzt du die Häkchen für dieses Exemplar und bestätigst **Exemplar speichern**. Innerhalb des Spieleeditors übernimmt **Übernehmen** die Auswahl in den Spielentwurf. Beim ersten Exemplar können früher am Hauptspiel gespeicherte DLCs vorausgewählt sein. Prüfe, welche davon zum Exemplar gehören.
+
+Wurde ein Spiel manuell angelegt oder ohne IGDB-Treffer importiert, wähle im Spieleditor zuerst **IGDB-Titel zuordnen**. Für den ersten Katalogabruf ist eine Verbindung zu einem aktuellen Server nötig. Bereits geladene Optionen können offline bearbeitet und über die Warteschlange später synchronisiert werden. [Datenübernahme](../docs/EXEMPLARE.md#dlc-besitz-je-exemplar)
 
 ### Freundschaftsanfragen
 
@@ -58,6 +60,7 @@ Nach Auswahl eines Titels führt „Zurück“ aus dem Editor wieder zu „Spiel
 - Unter **Profil → Profilbild ändern** einen Gaming-Avatar oder ein Bild aus der System-Fotoauswahl wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch im Web. Dafür braucht die App einen Server mit `profile_avatars` und eine Onlineverbindung.
 - Native Anmeldung, Abmeldung und optional „Eingeloggt bleiben“
 - Sammlung mit Cover-Raster, Titelsuche und Sortierung
+- **Was soll ich spielen?** zieht einen Titel aus der eigenen Sammlung. Genre, Thema, Besitzplattform und Spielstatus lassen sich kombinieren. Die App übernimmt die gespeicherten IGDB-Genres und -Themen zusammen mit der Sammlung und zeigt sie offline in den Spieldaten. In Version 0.60 stößt der erste Online-Sammlungsabruf den einmaligen Nachimport für bereits verknüpfte Spiele an. Web und Android teilen sich den Fortschritt.
 - Spieldetails in der eigenen Sammlung ab 0.10 unterstützen Wischgesten. Der nächste oder vorige Titel der gefilterten und sortierten Liste gleitet schon während der Geste herein. Kurze Züge federn zurück. Unter der Karte stehen Pfeile und Listenposition. Am Listenende bleibt der aktuelle Titel geöffnet.
 - Eigene Cover über **Cover wählen** aus der System-Fotoauswahl (aktualisierter Server erforderlich). Vorschau und **Standardcover** stehen im Editor bereit. Die Auswahl kann offline gespeichert und später synchronisiert werden.
 - Status direkt über den Button oben auf dem Cover ändern: antippen, „Nicht gespielt“, „Gespielt“ oder „Abgebrochen“ auswählen; offline lokal gespeichert und später synchronisiert
@@ -156,6 +159,19 @@ Noch nicht gespeicherte Editorentwürfe verwenden weiterhin Android-Saved-State.
 Benötigt werden ein JDK 17, das Android SDK mit Plattform 36 und Build-Tools 35.0.0. Am einfachsten öffnest du den Ordner `android/` in Android Studio und installierst die vom Projekt angeforderten SDK-Komponenten. Wähle JDK 17 als Gradle-JDK. Alternativ installiere die offiziellen [Android Command-Line-Tools](https://developer.android.com/studio#command-line-tools-only).
 
 Für die reguläre Weitergabe wird die **Release-Variante** verwendet. R8 optimiert, verkleinert und verschleiert den Code. Gradle entfernt außerdem ungenutzte Ressourcen. Debug bleibt für Entwicklung und Fehlersuche verfügbar. Die zum Release gehörende `android/app/build/outputs/mapping/release/mapping.txt` zusammen mit dem gebauten Artefakt aufbewahren, um verschleierte Stacktraces zuordnen zu können. [R8-App-Optimierung](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization/)
+
+### Hinweise für den ersten Start nach einem Update
+
+Lege vor dem Android-Build eine UTF-8-Datei unter `app/src/main/assets/whats-new/<Version>.md` an. Der Dateiname entspricht exakt `files/VERSION`, zum Beispiel [0.60.md](app/src/main/assets/whats-new/0.60.md). Die App setzt die Hauptüberschrift „Neu in Version 0.60“ selbst. In der Datei kannst du Absätze, Zwischenüberschriften, Aufzählungen, nummerierte Listen, Fettdruck, Kursivschrift und Weblinks verwenden.
+
+```markdown
+## Sammlung
+
+- **DLCs** sind jetzt einzelnen Exemplaren zugeordnet.
+- *Genre* und *Thema* stehen in den Spieldaten.
+```
+
+Die Datei wird in die App eingebaut. Änderungen am Text erfordern einen neuen Build. Beim ersten Start nach einem Update zeigt Android die Hinweise auch offline an. Nach dem Schließen ist die Version für diese Installation bestätigt. Bei einer Neuinstallation sowie bei fehlender oder leerer Datei erscheint kein Dialog.
 
 ### Signierung einmalig einrichten
 

@@ -10,7 +10,10 @@ internal fun Game.savedJson(): JSONObject = payload().put("id", id).put("version
     .put("igdb_playtime", igdbPlaytime?.json() ?: JSONObject.NULL)
     .put("playstation", JSONArray(playStation.map { it.json() }))
     .put("owned_addon_ids", JSONArray(ownedAddonIds.sorted())).put("addons_edited", addonsEdited)
+    .put("unassigned_addon_ids", unassignedAddonIds?.let { JSONArray(it.sorted()) } ?: JSONObject.NULL)
     .put("igdb_addons", igdbAddons?.let { JSONArray(it.map(GameAddon::json)) } ?: JSONObject.NULL)
+    .put("genres", genres?.let { JSONArray(it) } ?: JSONObject.NULL)
+    .put("themes", themes?.let { JSONArray(it) } ?: JSONObject.NULL)
 
 data class PendingGameWrite(val game: Game, val deleting: Boolean = false, val key: String = UUID.randomUUID().toString()) {
     fun json(): JSONObject = JSONObject().put("game", game.savedJson()).put("deleting", deleting).put("key", key)

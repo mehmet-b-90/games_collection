@@ -75,7 +75,7 @@ class IgdbClient internal constructor(private val endpoint: String = "https://ap
         fun queryBody(query: String, year: String, gameType: IgdbGameType = IgdbGameType.ALL): String {
             require(query.isNotBlank() && query.length <= 200)
             require(year.isEmpty() || year.toIntOrNull() in 1900..2100)
-            val fields = "fields id,name,url,cover.image_id,first_release_date,platforms.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,game_engines.name,age_ratings.organization.name,age_ratings.rating_category.rating;"
+            val fields = "fields id,name,url,cover.image_id,first_release_date,platforms.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher,game_engines.name,age_ratings.organization.name,age_ratings.rating_category.rating,genres.name,themes.name;"
             val filters = mutableListOf<String>()
             gameType.id?.let { filters.add("game_type = $it") }
             if (query.all(Char::isDigit) && year.isEmpty()) {

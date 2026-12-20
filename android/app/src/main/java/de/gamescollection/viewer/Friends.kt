@@ -132,7 +132,9 @@ fun FriendsScreen(state: FriendsState, refresh: () -> Unit, invite: (String) -> 
                                     style = MaterialTheme.typography.bodySmall)
                             }
                             if (expanded) listOf("Entwickler" to game.developer, "Publisher" to game.publisher,
-                                "Engine" to game.engine, "Verfügbare Plattformen" to game.available).filter { it.second.isNotEmpty() }.forEach { (label, value) ->
+                                "Engine" to game.engine, "Verfügbare Plattformen" to game.available,
+                                "Genre" to game.genres.orEmpty().joinToString(" · "),
+                                "Thema" to game.themes.orEmpty().joinToString(" · ")).filter { it.second.isNotEmpty() }.forEach { (label, value) ->
                                 Text("$label: $value", style = MaterialTheme.typography.bodySmall)
                             }
                         }

@@ -149,6 +149,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
             var tab by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableIntStateOf(0) }
             var filtersOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var searchOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
+            var recommendationOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             val pageState = rememberSaveableStateHolder()
             LaunchedEffect(tab, state.busy, state.server, state.username) {
                 if (tab == 3 && state.username != null && !state.busy) model.loadDiscovery()
@@ -231,7 +232,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                         pageState.SaveableStateProvider("${state.server}|${state.username}|$tab") {
                         when (tab) {
                             0 -> LibraryScreen(state, model.visibleGames, sort, model::changeSort,
-                                model::changeStatus) { model.showGame(it) }
+                                model::changeStatus, { recommendationOpen = true }) { model.showGame(it) }
                             3 -> Column {
                                 Row {
                                     FilterChip(selected = !wishTab, onClick = { wishTab = false }, label = { Text("Aktuell beliebt") })
@@ -295,6 +296,13 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                 matches = model.visibleGames.size,
                 close = { searchOpen = false }
             )
+            if (recommendationOpen && state.username != null && !state.administrationOnly && tab == 0) {
+                RecommendationDialog(state.games, state.busy, state.genreMessage,
+                    close = { recommendationOpen = false }, openGame = { game ->
+                        recommendationOpen = false
+                        model.showGame(game)
+                    })
+            }
             if (adding && state.username != null) SearchDialog(wishlist, state, model.searchResults, model::search,
                 model::dismissEditor, model::selectSearchResult)
             if (state.username != null) WishlistEvents(wishlist, state.supportsWishlist && model.coverClient != null, state.server + "|" + state.username)
@@ -318,6 +326,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                     text = { Text(message) }, confirmButton = { TextButton(onClick = model::clearError) { Text("OK") } })
             }
             BackHandler(enabled = state.username != null && tab != 0 && selected == null && !adding && !filtersOpen) { tab = 0 }
+            WhatsNewOnLaunch()
         }
     }
 }
@@ -535,7 +544,8 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
 }
 
 @Composable private fun LibraryScreen(state: ViewerState, visible: List<Game>,
-    sort: GameSort, changeSort: (GameSort) -> Unit, changeStatus: (Int, String) -> Unit, select: (Game) -> Unit) {
+    sort: GameSort, changeSort: (GameSort) -> Unit, changeStatus: (Int, String) -> Unit,
+    openRecommendation: () -> Unit, select: (Game) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Text("DEINE BIBLIOTHEK", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -543,6 +553,13 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
             ChoiceField("Sortierung", sort.label, GameSort.entries.map { it.label }, modifier = Modifier.width(200.dp), compact = true) { label ->
                 changeSort(GameSort.entries.first { it.label == label })
             }
+        }
+        OutlinedButton(onClick = openRecommendation, modifier = Modifier.padding(bottom = 8.dp)) {
+            Text("Was soll ich spielen?")
+        }
+        state.genreMessage?.let { message ->
+            Text(message, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (visible.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(if (state.games.isEmpty()) "Deine Sammlung wartet auf das erste Spiel.\nTippe auf +, um einen Titel hinzuzufügen."
@@ -980,7 +997,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
 
 @Composable private fun GameDialog(game: Game, state: ViewerState, edit: Boolean, pending: Boolean, startEditing: () -> Unit,
     close: () -> Unit, changeDraft: (Game) -> Unit, pickCover: (Uri) -> Unit, save: (Game) -> Unit, delete: () -> Unit,
-    retry: () -> Unit, collectionPage: CollectionDetailPage?, browse: (Int) -> Unit, saveCopies: (Game) -> Unit,
+    retry: () -> Unit, collectionPage: CollectionDetailPage?, browse: (Int) -> Unit, saveCopies: (Game, () -> Unit) -> Unit,
     metadataClient: ApiClient?, cacheAddons: (Int, Int, ApiClient, List<GameAddon>) -> Unit,
     searchForLink: () -> Unit) {
     val context = LocalContext.current
@@ -989,17 +1006,12 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     }
     var copyIndex by rememberSaveable(game.id) { mutableStateOf<Int?>(null) }
     var removingCopy by rememberSaveable(game.id) { mutableStateOf<Int?>(null) }
-    var savingCopy by remember { mutableStateOf<List<GameCopy>?>(null) }
     val copyWriteBlocked = state.queue.any { it.localId == game.id && it.attempted }
-    LaunchedEffect(state.busy, game, savingCopy) {
-        if (!state.busy && savingCopy != null && game.ownedCopies == savingCopy) {
-            copyIndex = null; removingCopy = null; savingCopy = null
-        }
-    }
-    fun updateCopies(copies: List<GameCopy>) {
-        val changed = game.withCopies(copies)
-        if (edit) { changeDraft(changed); copyIndex = null; removingCopy = null }
-        else { savingCopy = copies; saveCopies(changed) }
+    fun updateCopies(copies: List<GameCopy>, catalog: List<GameAddon>? = game.igdbAddons) {
+        val changed = game.withCopies(copies).copy(igdbAddons = catalog)
+        val closeCopy = { copyIndex = null; removingCopy = null }
+        if (edit) { changeDraft(changed); closeCopy() }
+        else saveCopies(changed, closeCopy)
     }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var hours by rememberSaveable(state.server, state.username, game.id, game.playtimeMinutes, edit) {
@@ -1016,20 +1028,6 @@ private fun statusIcon(status: String): ImageVector = when (status) {
         produceState<Result<IgdbDurations>?>(null) {
             if (game.igdbPlaytime == null && igdbId != null && metadataClient != null) {
                 value = loadIgdbPlaytime(metadataClient, igdbId)
-            }
-        }.value
-    }
-    val addonClient = metadataClient?.takeIf { it.supportsGameAddons }
-    val initialAddonIds = rememberSaveable(state.server, state.username, game.id, game.igdbId, edit) {
-        game.ownedAddonIds.toLongArray()
-    }
-    var addonRetry by remember(game.id, game.igdbId) { mutableIntStateOf(0) }
-    val addonResult = key(game.id, game.igdbId, edit, addonClient, addonRetry) {
-        produceState<Result<List<GameAddon>>?>(null) {
-            if (edit && igdbId != null && addonClient != null) {
-                val result = loadGameAddons(addonClient, igdbId)
-                result.getOrNull()?.let { cacheAddons(game.id, igdbId, addonClient, it) }
-                value = result
             }
         }.value
     }
@@ -1079,39 +1077,11 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                 Metadata("Eigene Spielzeit", formatPlaytime(draft.playtimeMinutes.toLong()))
             }
             item {
-                GameCopiesList(draft.ownedCopies, editable,
+                GameCopiesList(draft, editable,
                     add = { copyIndex = -1 }, edit = { copyIndex = it }, remove = { removingCopy = it })
             }
-            val storedAddons = state.games.firstOrNull { it.id == draft.id && it.igdbId == draft.igdbId }?.igdbAddons
-            val cachedAddons = if (draft.addonsEdited) draft.igdbAddons else storedAddons ?: draft.igdbAddons
-            val addons = if (edit) {
-                addonResult?.getOrNull()?.let {
-                    addonOptions(it, cachedAddons, initialAddonIds.toSet() + draft.ownedAddonIds)
-                } ?: cachedAddons.orEmpty()
-            } else cachedAddons.orEmpty().filter { it.id in draft.ownedAddonIds }
-            val addonMessage = when {
-                !edit -> null
-                igdbId == null -> "Ordne diesem Spiel einen IGDB-Titel zu, um DLCs und Erweiterungen auszuwählen."
-                !state.connected && cachedAddons == null -> "Verbinde dich mit dem Server, um die DLC-Liste zu laden."
-                state.connected && addonClient == null -> "Der Server unterstützt die DLC-Bearbeitung derzeit nicht."
-                addonResult?.isFailure == true -> (addonResult.exceptionOrNull() as? ApiException)?.message
-                    ?: "DLCs und Erweiterungen konnten nicht geladen werden."
-                addonClient != null && addonResult == null && cachedAddons == null ->
-                    "DLCs und Erweiterungen werden geladen …"
-                else -> null
-            }
-            val addonAction = when {
-                !edit && draft.igdbId != null && (cachedAddons == null || cachedAddons.isNotEmpty()) ->
-                    "DLCs bearbeiten" to startEditing
-                edit && igdbId == null -> "IGDB-Titel zuordnen" to searchForLink
-                edit && addonResult?.isFailure == true -> "Erneut versuchen" to { addonRetry += 1 }
-                else -> null
-            }
-            gameAddons(addons, draft.ownedAddonIds, edit,
-                enabled = editable && (addonClient != null || !state.connected), message = addonMessage,
-                action = addonAction, actionEnabled = editable) { id, checked ->
-                val selection = if (checked) draft.ownedAddonIds + id else draft.ownedAddonIds - id
-                changeDraft(draft.copy(ownedAddonIds = selection, addonsEdited = true, igdbAddons = addons))
+            if (edit && draft.igdbId == null) item {
+                TextButton(onClick = searchForLink, enabled = editable) { Text("IGDB-Titel zuordnen") }
             }
             if (!edit && draft.playStation.any { it.platform in draft.ownedPlatforms }) item {
                 PlayStationGameDetails(draft, metadataClient)
@@ -1167,17 +1137,48 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     val editable = editorEnabled
     copyIndex?.let { index ->
         key(game.id, index) {
-            GameCopyEditor(game.title, game.ownedCopies.getOrNull(index), state.platforms,
-                state.gameDefaults.format, editable, edit, dismissible = !state.busy, close = { copyIndex = null }, save = { value ->
+            val original = game.ownedCopies.getOrNull(index)
+            val addonClient = metadataClient?.takeIf { it.supportsCopyAddons }
+            var addonRetry by remember { mutableIntStateOf(0) }
+            val addonResult = key(igdbId, addonClient, addonRetry) {
+                produceState<Result<List<GameAddon>>?>(null) {
+                    if (igdbId != null && addonClient != null) {
+                        val result = loadGameAddons(addonClient, igdbId)
+                        result.getOrNull()?.let { cacheAddons(game.id, igdbId, addonClient, it) }
+                        value = result
+                    }
+                }.value
+            }
+            val stored = state.games.firstOrNull { it.id == game.id && it.igdbId == igdbId }?.igdbAddons
+            val cached = stored?.let { addonOptions(it, game.igdbAddons, game.addonIdsForCatalog) } ?: game.igdbAddons
+            val catalog = addonResult?.getOrNull()?.let { addonOptions(it, cached, game.addonIdsForCatalog) } ?: cached
+            val message = when {
+                igdbId == null -> "Ordne dem Spiel im Spieleditor einen IGDB-Titel zu, um DLCs auszuwählen."
+                state.connected && addonClient == null -> "Aktualisiere den Server, um DLCs je Exemplar zu bearbeiten."
+                addonResult?.isFailure == true -> (addonResult.exceptionOrNull() as? ApiException)?.message
+                    ?: "DLCs und Erweiterungen konnten nicht geladen werden."
+                catalog == null && !state.connected -> "Verbinde dich mit dem Server, um die DLC-Liste zu laden."
+                catalog == null -> "DLCs und Erweiterungen werden geladen …"
+                else -> null
+            }
+            val canSelect = igdbId != null && (addonClient != null || !state.connected)
+            val options = CopyDlcOptions(catalog.orEmpty(), original?.let(game::addonsForCopy).orEmpty(),
+                if (canSelect) game.offeredAddonIds(index) else emptySet(),
+                addonClient != null || game.unassignedAddonIds != null, canSelect, message,
+                if (addonResult?.isFailure == true) ({ addonRetry += 1 }) else null)
+            GameCopyEditor(game.title, original, state.platforms,
+                state.gameDefaults.format, editable, edit, dismissible = !state.busy, addons = options,
+                close = { copyIndex = null }, save = { value ->
                     val copies = game.ownedCopies.toMutableList()
                     if (index < 0) copies.add(value) else copies[index] = value
-                    updateCopies(copies)
+                    updateCopies(copies, catalog)
                 })
         }
     }
     removingCopy?.let { index ->
         AlertDialog(onDismissRequest = { if (!state.busy) removingCopy = null }, title = { Text("Exemplar entfernen?") },
-            text = { Text("Der Spieleintrag mit Bewertung und Status bleibt erhalten.") },
+            text = { Text(if (game.ownedCopies.getOrNull(index)?.let(game::addonsForCopy).orEmpty().isNotEmpty())
+                "Dieses Exemplar und seine DLC-Auswahl werden entfernt." else "Der Spieleintrag mit Bewertung und Status bleibt erhalten.") },
             confirmButton = { TextButton(enabled = editable, onClick = {
                 updateCopies(game.ownedCopies.filterIndexed { position, _ -> position != index })
             }) { Text("Entfernen") } },
@@ -1250,6 +1251,8 @@ private fun statusIcon(status: String): ImageVector = when (status) {
         "Engine" to game.engine,
         "Plattformen" to game.available,
         "Altersfreigabe" to game.ageRating,
+        "Genre" to game.genres.orEmpty().joinToString(" · "),
+        "Thema" to game.themes.orEmpty().joinToString(" · "),
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Spieldaten", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)

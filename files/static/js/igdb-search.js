@@ -1,7 +1,8 @@
 import {wishButton} from './wishlist.js';
 import {apiFetch, responseJson} from './api.js';
-import {refreshIgdbPlaytime, setCoverUrl, updateDekuDealsLink} from './games.js';
-import {selectAddonGame} from './game-addons.js';
+import {refreshIgdbPlaytime, renderGameCategories, setCoverUrl, updateDekuDealsLink} from './games.js';
+import {selectAddonGame} from './copies.js';
+import {igdbCategoryNames} from './game-genres.js';
 
 let timeout;
 let controller;
@@ -40,6 +41,7 @@ export function selectGame(game, results = document.getElementById('searchResult
     set('devInput', companies.filter(item => item.developer && item.company).map(item => item.company.name).join(', '));
     set('pubInput', companies.filter(item => item.publisher && item.company).map(item => item.company.name).join(', '));
     set('ageRatingInput', game.mapped_age_rating || '');
+    renderGameCategories({genres: igdbCategoryNames(game.genres), themes: igdbCategoryNames(game.themes)});
     if (!document.getElementById('gameId').value) {
         const slot = document.getElementById('gameWishAction');
         const modal = document.getElementById('gameModal');

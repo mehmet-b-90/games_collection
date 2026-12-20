@@ -1,5 +1,49 @@
 # Android-Prüfprotokoll
 
+## Android-Update-Hinweise – 20.12.2026
+
+Der Startdialog verwendet die Versionsnummer aus dem Build und lädt die dazu passende Markdown-Datei aus den APK-Assets. Androids Installationszeitpunkte unterscheiden die Neuinstallation vom Update einer älteren App, auch wenn dort noch keine Versionsbestätigung gespeichert wurde. Die App speichert das Schließen lokal. CommonMark wertet das Markdown aus, Compose stellt es in den Farben des aktiven Designs dar.
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 69 JVM-Tests bestanden. Sechs neue Tests prüfen die Startentscheidung, leere Hinweise, Listen und Überschriften sowie Hervorhebungen und Weblinks. Release-Lint meldete 0 Befunde. Für `Games-Collection-0.60-release.apk` wurden Version 0.60, Code 16 und v2-Signatur verifiziert. Die APK enthält die unveränderte Markdown-Datei und die Überschrift „Neu in Version 0.60“. ADB fand kein angeschlossenes Gerät. Die Sichtprüfung beider Designs und der tatsächliche Installations- und Update-Ablauf auf einem Gerät stehen aus.
+
+## IGDB-Themen und kombinierte Spielvorschläge – 20.12.2026
+
+Android zeigt „Genre“ und „Thema“ nebeneinander am Ende der Spieldaten. Der Vorschlagsdialog kombiniert die getrennten Listen mit Plattform und Status. Die Themen werden mit dem vorhandenen Offline-Spieldatensatz gespeichert. Die App berücksichtigt den Themen-Nachimport bei der Online-Synchronisierung in 0.60. Der Testsatz prüft die getrennte Einordnung von „Action“, das Laden aus einem alten Offline-Bestand und den Erhalt bereits versuchter Schreibpayloads.
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 63 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. `aapt` und `apksigner` bestätigen Paket `de.gamescollection.viewer`, Version 0.60, VersionCode 16 und v2-Signatur der aktualisierten APK `android/app/build/outputs/apk/release/Games-Collection-0.60-release.apk`. Das R8-Mapping liegt in `android/app/build/outputs/mapping/release/mapping.txt`. Die Geräteprüfung und die Bereitstellung stehen aus.
+
+## Genres in den Spieldaten – 20.12.2026
+
+Android zeigt die Genrezeile am Ende der Spieldaten in Details und Editor, mit derselben Typografie und denselben Theme-Farben wie Release und Entwickler. Die App speichert die Genres mit dem Offline-Spieldatensatz und verwendet sie im Vorschlagsfilter. Ein bereits versuchter Offline-Vorgang sendet weiterhin denselben Payload. Nach dem Sammlungsabruf stößt 0.60 den Nachimport für das angemeldete Konto an. Web und Android teilen sich den Fortschritt. Die App übernimmt die Ergebnisse mit einem weiteren Sammlungsabruf.
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 63 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Die neuen Prüfungen decken den Vorschlagsfilter, die Übernahme aus der IGDB-Antwort und gespeicherte Genres beim erneuten Öffnen eines Offline-Bestands mit bereits versuchtem Statusvorgang ab. `aapt` und `apksigner` bestätigen Paket `de.gamescollection.viewer`, Version 0.60, VersionCode 16 und v2-Signatur der aktualisierten APK `android/app/build/outputs/apk/release/Games-Collection-0.60-release.apk`. Das zugehörige R8-Mapping liegt in `android/app/build/outputs/mapping/release/mapping.txt`. Die Sichtprüfung auf einem Gerät und die Bereitstellung stehen aus.
+
+## Versionsanzeige 0.60 – 20.12.2026
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 63 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. `aapt` und `apksigner` bestätigen Paket `de.gamescollection.viewer`, Version **0.60**, **VersionCode 16** und die v2-Signatur von `android/app/build/outputs/apk/release/Games-Collection-0.60-release.apk`. Das Paket enthält „Android-Version 0.60“ im kompilierten Code. Das passende R8-Mapping liegt in `android/app/build/outputs/mapping/release/mapping.txt`. Die Geräteprüfung und die Verteilung stehen aus.
+
+## Spielvorschläge aus der Sammlung – 20.12.2026
+
+Der native Dialog zieht aus der eigenen Sammlung einschließlich lokaler Titel und ihrer ausstehenden Änderungen. Er verwendet die Besitzplattformen der Exemplare und den gespeicherten Spielstatus. Bereits abgerufene IGDB-Genres bleiben je Server und Konto offline verfügbar. Ohne Genreangaben lassen sich weiterhin Plattform und Spielstatus einschränken. Die Aktion „Spiel öffnen“ verwendet die vorhandenen Spieldetails.
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 63 JVM-Tests bestanden. Die neuen Tests prüfen die Filterkombination, das Überspringen des aktuellen Titels, die Unterscheidung zwischen Besitz und IGDB-Plattformangebot und die Wiederverwendung des Genre-Caches. Release-Lint meldete 0 Befunde. `aapt` und `apksigner` bestätigen 0.56 / Code 15 und die v2-Signatur der lokalen APK `android/app/build/outputs/apk/release/Games-Collection-0.56-release.apk`. Das R8-Mapping liegt in `android/app/build/outputs/mapping/release/mapping.txt`. Über ADB war kein Gerät verbunden. Geräte-Sichtprüfung und Bereitstellung stehen aus.
+
+## DLC-Besitz je Exemplar – 20.12.2026
+
+Der native Exemplardialog zeigt den DLC-Katalog unter der Ausgabe. „Mein Besitz“ zeigt die erfassten Namen je Exemplar. „Übernehmen“ bearbeitet den Spielentwurf, „Exemplar speichern“ aus den Spieldetails nutzt die Offline-Warteschlange. Die App verwendet `game_copy_addons` für neue Schreibvorgänge. Bereits versuchte alte Anfragen behalten Vorgangskennung und Payload. Der Offline-Bestand kann die migrierten DLCs anzeigen, auch wenn zu demselben Titel noch ein unveränderter Altvorgang gespeichert ist.
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. 61 JVM-Tests bestanden, einschließlich eindeutiger Auswahl bei identischen Exemplaren, Abwahl der vorausgewählten DLCs und unveränderter Altanfragen nach Neustart. Release-Lint meldete 0 Befunde. `aapt` und `apksigner` bestätigen Paket `de.gamescollection.viewer`, Version **0.56 / Code 15** und v2-Signatur der lokalen APK `android/app/build/outputs/apk/release/Games-Collection-0.56-release.apk`. Das passende R8-Mapping liegt in `android/app/build/outputs/mapping/release/mapping.txt`. Über ADB war kein Gerät verbunden. Sichtprüfung auf Android und Bereitstellung stehen aus.
+
+## Servergesteuerte Wartezeit bei der Anmeldung – 18.12.2026
+
+Der vorhandene Android-Client übernimmt den Meldungstext aus der HTTP-429-Antwort und gibt ihn über die bestehende Fehleranzeige weiter. Ein MockWebServer-Test bestätigt den Wartehinweis und dass die App die abgewiesene Anmeldung nicht automatisch wiederholt. `testReleaseUnitTest lintRelease` bestand mit 59 JVM-Tests und ohne Lint-Befunde. Die Anzeige auf einem physischen Gerät wurde dafür nicht geprüft.
+
+## IGDB-Daten im PlayStation-Import – 18.12.2026
+
+Die Vorschau markiert vorhandene Titel mit „IGDB-Daten ergänzen“, wenn der Server nach Bestätigung fehlende Felder übernehmen kann. Die App akzeptiert weiterhin Serverantworten ohne diese Angabe. Der bestehende Sammlungsabruf übernimmt die ergänzten Spieldaten in den Offline-Bestand.
+
+`./gradlew testReleaseUnitTest lintRelease --offline` war erfolgreich. Alle 58 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Der aktualisierte Importtest prüft die Vorschau mit und ohne Hinweis sowie IGDB-ID, Releasejahr und Entwickler im erneut geöffneten Offline-Bestand. Geräte-Sichtprüfung und Bereitstellung stehen aus.
+
 ## Android-Release-Bundle 0.56 – 11.12.2026
 
 `./gradlew testReleaseUnitTest lintRelease bundleRelease --offline --no-daemon --rerun-tasks` war erfolgreich. 58 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. Der DEX-Marker bestätigt R8 8.13.19 im Full Mode und stimmt mit der eingebetteten `proguard.map` überein. Diese ist mit der lokalen `mapping.txt` identisch. Die Zuordnung belegt die Verschleierung des Sammlungs-ViewModels und enthält den aktuellen Zertifikatscode. Der Info-Text „Android-Version 0.56“ ist im kompilierten Code enthalten. Das Paket `de.gamescollection.viewer`, VersionCode 15, SDK 26/36 und das bisherige Play-Uploadzertifikat wurden geprüft. Für diesen Bundle-Build gab es keine neue Geräte-Sichtprüfung. [Play-Dokumentation](android/PLAY_STORE.md#signiertes-app-bundle-056--11122026)
