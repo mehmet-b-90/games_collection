@@ -6,7 +6,7 @@ Die direkte APK vom 06.12.2026 verwendet VersionCode 12. Die Funktionsbeschreibu
 
 ### Bibliotheksimporte
 
-Unter **Profil → Einstellungen** stehen **Steam** und **PlayStation** für reguläre Konten. Die App prüft beim Öffnen die Serverfreigaben. Bei Steam erscheint ein Hinweis, wenn der Server keinen Web-API-Schlüssel meldet. Bei PlayStation kann ein aktueller Server fehlende PSN-Konfiguration oder eine fehlende HTTPS-Erkennung melden. Hinter einem Reverse-Proxy muss dieser HTTPS an die Anwendung weitergeben. [Server-Konfiguration](../README.md#2-konfiguration-anlegen).
+Unter **Profil → Einstellungen** stehen **Steam** und **PlayStation** für reguläre Konten. Die App prüft beim Öffnen die Serverfreigaben. Bei Steam erscheint ein Hinweis, wenn der Server keinen Web-API-Schlüssel meldet. Bei PlayStation kann ein aktueller Server fehlende PSN-Konfiguration oder eine fehlende HTTPS-Erkennung melden. Hinter einem Reverse-Proxy muss dieser HTTPS an die Anwendung weitergeben. [Server-Konfiguration](../README.md#3-die-env-datei-einrichten).
 
 Verknüpfe Steam im Systembrowser mit demselben Games-Collection-Konto. Kehre zur App zurück, öffne die Vorschau und wähle die zu importierenden Titel aus.
 
@@ -86,7 +86,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Die Datenbank im eingebundenen Verzeichnis `data/` bleibt erhalten. Der Server legt beim Start fehlende Tabellen an und führt die vorgesehenen Datenmigrationen aus. Dazu gehören die Übernahme bisheriger Besitzdaten in einzelne Exemplare und die eng begrenzte Bereinigung der Sammlung des bestehenden Admin-Kontos. Beachte die [Update- und Backupanleitung](../README.md#updates-und-backups). Neue Zugangsdaten sind nicht erforderlich.
+Die Datenbank im eingebundenen Verzeichnis `data/` bleibt erhalten. Der Server legt beim Start fehlende Tabellen an und führt die vorgesehenen Datenmigrationen aus. Dazu gehören die Übernahme bisheriger Besitzdaten in einzelne Exemplare und die eng begrenzte Bereinigung der Sammlung des bestehenden Admin-Kontos. Beachte die [Update- und Backupanleitung](../docs/SERVER_BETRIEB.md#datenbank-sichern-und-wiederherstellen). Neue Zugangsdaten sind nicht erforderlich.
 
 Der aktuelle Android-Quellstand benötigt zum Speichern und Löschen die vom Server gemeldete Capability `idempotent_game_writes`. Fehlt sie, fordert die App ein Serverupdate an. Bestehende Browser- und ältere Android-Clients ohne Vorgangskennung bleiben für verlustfrei darstellbare Spiele kompatibel; komplexe Exemplarangaben sind gegen alte Besitzschreibvorgänge geschützt. Für die automatische Datenübernahme vor diesem Update den [Migrationsweg](../docs/EXEMPLARE.md#update-für-die-beiden-aktuellen-nutzer) beachten.
 

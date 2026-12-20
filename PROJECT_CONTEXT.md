@@ -1,5 +1,13 @@
 # Games Collection – Projektkontext
 
+## README neu aufgebaut – 20.12.2026
+
+Auf Betreiberauftrag die README vollständig neu gegliedert. Auf das Inhaltsverzeichnis folgen Vorstellung von Web/Server und Android, wesentliche Funktionen, schrittweise Selbsthosting-Anleitung für Docker und Podman, Administrator-Passwort-Reset und Screenshots. Die Anleitung erläutert die beiden Compose-Beispiele, `.env`, IGDB-Zugang, optionale Importe, Proxybetrieb und den persistenten Datenordner. Die ausführliche Betriebsanleitung bleibt verlinkt. Fachliche Rückverweise aus Android-README und Serverbetrieb wurden auf die neuen Ziele angepasst.
+
+Zwölf unterschiedliche angehängte Screenshots wurden unverändert unter `docs/screenshots/2026-12-20/` übernommen. Der zusätzliche Zwischenablage-Anhang ist bytegleich mit dem Web-Statistikbild und wird einmal dargestellt. Die README zeigt beide Webdesigns, weitere Webansichten aufklappbar und alle fünf Androidansichten als anklickbare Vorschauen. Ältere Screenshotdateien bleiben erhalten.
+
+Geprüft: lokale Dateiziele und Sprungmarken der README, Rückverweise, Bash-Syntax der Befehlsblöcke, YAML-Struktur und Netzwerkverweise der vorhandenen Compose-Vorlagen. Alle zwölf Bilddateien sind lesbar und per SHA-256 identisch mit den bereitgestellten Originalen. `git diff --check` ohne Befunde. README von rund 1.834 auf 1.148 Wörter verkürzt. Keine erneute Laufzeitprüfung der Container oder des Passwort-Resets und keine GitHub-Renderingprüfung. Anschließend Commit und Push der README samt zwölf Screenshots und zugehörigen Dokumentationsverweisen beauftragt. Die unabhängigen Android-/Play-Prüfnotizen und übrigen lokalen Kontextänderungen bleiben außerhalb dieses Commits.
+
 ## Quellcodeübergabe 0.60 – 20.12.2026
 
 Der Stand für GitHub `main` umfasst Server/Web und Android 0.60 (Android-Code 16), Genres und Themen mit einmaligem Bestandsnachimport, Spielvorschläge, DLCs je Exemplar, die Entfernung der Web-PWA und Android-Update-Hinweise. Vor dem Commit bestanden 129 Backendtests mit temporären Datenbanken sowie `git diff --check`. Die Android-Release-Artefakte werden aus dem festgeschriebenen Quellstand gebaut.

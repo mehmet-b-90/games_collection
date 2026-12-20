@@ -1,73 +1,63 @@
 # Games Collection
 
-<img src="design/brand/github-icon-512.png" width="128" height="128" alt="Games Collection – Controller mit drei Spielcovern">
+## Inhaltsverzeichnis
 
-Games Collection verwaltet deine Videospielesammlung auf einem eigenen Server. Die Webanwendung und die native Android-App greifen auf dasselbe Konto und dieselbe Sammlung zu.
+1. [Über Games Collection](#über-games-collection)
+2. [Wesentliche Funktionen](#wesentliche-funktionen)
+3. [Selbst hosten mit Docker oder Podman](#selbst-hosten-mit-docker-oder-podman)
+4. [Administrator-Passwort zurücksetzen](#administrator-passwort-zurücksetzen)
+5. [Screenshots](#screenshots)
 
-Du öffnest die Webanwendung im Browser. Die native Android-App bietet eine Offline-Sammlung mit späterer Synchronisierung deiner Änderungen. Beide Oberflächen stehen in **Cinematic Dark** und **Editorial Shelf** zur Verfügung.
+## Über Games Collection
 
-Der Steam-Import ist in Web unter **Einstellungen → Konto → Steam** und auf Android unter **Profil → Einstellungen → Steam** verfügbar, sobald der Server dafür eingerichtet ist. Verbinde dein Steam-Konto, öffne **Bibliothek importieren** und wähle die Spiele in der Vorschau aus. Die Steam-Zeit wird als **eigene Spielzeit** gespeichert. Mehr als 0 Minuten setzen den Status auf **Gespielt**, genau 0 Minuten auf **Nicht gespielt**. Die Vorschau zeigt Änderungen an Spielzeit und Status vor dem Import. Fehlt die Steam-Zeit, bleiben die vorhandene Zeit und der Status des Titels erhalten.
+<img src="design/brand/github-icon-512.png" width="96" height="96" alt="Games Collection">
 
-Der PlayStation-Import liegt im Web unter **Einstellungen → Konto → PlayStation** und auf Android unter **Profil → Einstellungen → PlayStation**. Der Menüpunkt bleibt für reguläre Benutzerkonten sichtbar. Die Aktionen sind bei eingerichteter PlayStation-Anbindung über HTTPS oder im zugelassenen lokalen Testbetrieb verfügbar. Andernfalls steht der Grund direkt unter den Schaltflächen. Die Vorschau zeigt aktive digitale PS4-/PS5-Käufe und zuordenbare Aktivitäten für vorhandene PlayStation-Exemplare. Bestätige die Auswahl und entscheide bei abweichenden Zeiten pro Titel, ob die bisherige eigene Spielzeit ersetzt werden soll. Die PlayStation-Zeit und der Trophäenfortschritt erscheinen in den Spieldetails der eigenen Sammlung. PlayStation-Plus-Zugänge werden beim Kaufimport ausgelassen. Einzelne Trophäen werden beim ersten Öffnen online geladen.
+Games Collection bringt deine Videospiele an einem Ort zusammen. Du betreibst den Server selbst und nutzt deine Sammlung im Browser oder mit der nativen Android-App. Beide greifen auf dasselbe Konto zu und bieten die Designs **Cinematic Dark** und **Editorial Shelf**. Android hält deine Sammlung auch offline bereit und synchronisiert vorgemerkte Änderungen später mit dem Server.
 
-Fehlt ein IGDB-Cover, kann der Import das von PlayStation gelieferte Bild verwenden. Lade für bereits importierte Titel die Bibliothek erneut. Wähle die mit **IGDB-Daten ergänzen** oder **Cover ergänzen** markierten Titel und bestätige die Auswahl. Der Import füllt verfügbare Daten in leere Felder am vorhandenen Titel ein und verwendet dessen digitale Exemplare weiter.
+Die Android-App benötigt Android 8.0 oder neuer. Lade die APK aus den [GitHub-Releases](https://github.com/mehmet-b-90/games_collection/releases) herunter und melde dich mit der erreichbaren Serveradresse und deinem Konto an. Weitere Hinweise stehen in der [Android-Anleitung](android/README.md).
 
-**Trophäen aktualisieren** gleicht den PSN-Trophäenstand separat mit vorhandenen PS4-/PS5-Exemplaren ab. Die Aktion erhält deine Sammlung und Spielzeiten. Bei abgelaufenem PSN-Zugang fragt der Dialog erneut nach dem Sitzungscode. Verwende dieselbe Aktion, wenn einzelne Trophäen wegen einer abgelaufenen Sitzung noch nicht geladen wurden.
+Entwickelt mit Unterstützung von OpenAI Codex.
 
+## Wesentliche Funktionen
 
-Games Collection wurde mit Unterstützung von OpenAI Codex entwickelt.
+- **Sammlung** · Spiele mit Status, Bewertung, eigener Spielzeit und Covern verwalten. Pro Titel mehrere digitale oder physische Exemplare mit Plattform, Ausgabe und zugehörigen DLCs erfassen.
+- **IGDB** · Spieldaten und Cover suchen, Genres, Themen und Spielzeit-Richtwerte ansehen, beliebte Titel entdecken und eine Wunschliste führen.
+- **Importe** · Steam- und PlayStation-Bibliotheken nach Vorschau importieren, Spielzeiten übernehmen und PlayStation-Trophäen in der eigenen Sammlung anzeigen und aktualisieren.
+- **Überblick** · Filtern, sortieren und Statistiken ansehen. Mit **Was soll ich spielen?** passende Vorschläge aus der eigenen Sammlung ziehen.
+- **Gemeinsam nutzen** · Eigene Benutzerkonten und Profilbilder, kontoweite Spielvorgaben und gegenseitiger Lesezugriff für bestätigte Freunde.
+- **Serververwaltung** · Benutzer, Registrierungswege, Datenschutz und Impressum verwalten sowie konsistente Datenbank-Backups herunterladen.
 
-## Funktionen und Möglichkeiten
+## Selbst hosten mit Docker oder Podman
 
-- **Sammlung verwalten** · Spiele mit Status, persönlicher Bewertung und eigenen Covern erfassen. Einzelne Exemplare mit Besitzplattform, Digital-/Physisch-Format und optionaler Ausgabe verwalten.
-- **Ein Spiel vorschlagen lassen** · Öffne in der Sammlung **Was soll ich spielen?** und ziehe einen Titel aus deiner Sammlung. Genre, Thema, Besitzplattform und Spielstatus sind optionale, kombinierbare Filter. Die gespeicherten IGDB-Genres und -Themen stehen nebeneinander in den Spieldaten.
-- **Zwischen Titeln wechseln** · Im mobilen Web-Spieledialog nach links oder rechts wischen, auf Desktop die seitlichen Pfeile nutzen. Die Reihenfolge folgt der gefilterten und sortierten Sammlung. Vor dem Verwerfen ungespeicherter Änderungen erscheint eine Rückfrage.
-- **Spiele suchen und entdecken** · Spieldaten und Cover über IGDB suchen, beliebte Titel unter **Entdecken** ansehen und Spiele auf der eigenen Wunschliste vormerken.
-- **DLCs und Erweiterungen je Exemplar** · Unter „Mein Besitz“ für jedes Exemplar auswählen, welche DLCs und Erweiterungen dazugehören.
-- **Bibliotheken importieren** · Spiele aus der Steam- und PlayStation-Bibliothek in Games Collection importieren. Dabei werden auch die Spielzeiten übernommen.
-- **PlayStation-Trophäen ansehen** · Trophäen aus deinem PlayStation-Profil in den Spieleinträgen deiner Games-Collection-Sammlung anzeigen.
-- **Spielzeiten im Blick behalten** · IGDB-Richtwerte für Hauptgeschichte, Nebeninhalte und 100 % Abschluss ansehen. Bei **Gespielt** kannst du deine eigene Spielzeit in Stunden und Minuten erfassen und zwischen Web und Android synchronisieren.
-- **Sammlung durchsuchen und auswerten** · Titel filtern und sortieren sowie Statistiken zu Spielen, Bewertungen, Plattformen und Formaten ansehen. Unter dem Cover stehen Besitzplattformen und Exemplarzahl. Die Position der Spieltitel lässt sich in den Darstellungseinstellungen wählen.
-- **Mit Freunden teilen** · Bestätigten Freunden Lesezugriff auf deine Sammlung geben und ihre Sammlungen ansehen.
-- **Profilbild personalisieren** · Unter **Einstellungen → Konto → Profilbild** einen von sechs Gaming-Avataren oder ein eigenes JPEG-, PNG- oder WebP-Bild wählen, die Vorschau ansehen und speichern. Die Auswahl gilt auch in Android und ist für bestätigte Freunde sichtbar.
-- **Vorgaben und Server verwalten** · Kontoweite Vorgaben für neue Spiele festlegen. Die Serververwaltung zeigt Kennzahlen zu den regulären Konten. Dort lassen sich Benutzer verwalten und konsistente SQLite-Backups exportieren.
+### 1. Einrichtung vorbereiten
 
-Die gemeinsame Versionsnummer von Server/Web und Android steht in [files/VERSION](files/VERSION). Beide Builds übernehmen sie automatisch. Unter **Einstellungen → Info** steht die Version des laufenden Webservers.
+Du brauchst einen Linux-Server mit **AMD64 oder ARM64**, **Git** und entweder **Docker mit Compose** oder **Podman mit einem Compose-Provider**, beispielsweise `podman-compose`. Für öffentlichen Zugriff brauchst du eine Domain und HTTPS über einen Reverse-Proxy.
 
-## Server mit Docker einrichten
-
-Du brauchst **Docker** oder **Podman**, einen Host mit **AMD64 oder ARM64**, einen freien Host-Port **7000** (Compose-Standard) und für die IGDB-Spielesuche und **Entdecken** Zugangsdaten einer Twitch-Anwendung.
-
-### 1. Twitch-Anwendung für IGDB registrieren
-
-Melde dich mit einem Twitch-Konto mit aktivierter Zwei-Faktor-Authentifizierung im Entwicklerportal an. Registriere eine Anwendung mit dem Client-Typ **Confidential**. Für das Pflichtfeld der OAuth-Weiterleitungsadresse genügt eine localhost-Adresse wie `http://localhost`. Öffne anschließend die Verwaltung der Anwendung, kopiere die **Client ID** und erzeuge ein **Client Secret**. Der Server verwendet beide Werte, um automatisch ein Zugriffstoken abzurufen. [Twitch Developer Portal](https://dev.twitch.tv/console/apps) · [IGDB-Anleitung](https://api-docs.igdb.com/#account-creation)
-
-### 2. Konfiguration anlegen
+Hole die Konfigurationsvorlagen und lege das Datenverzeichnis an. Bei einer bestehenden Installation verwende deren Konfiguration und Daten weiter.
 
 ```bash
 git clone https://github.com/mehmet-b-90/games_collection.git
 cd games_collection
-cp .env.example .env
 mkdir -p data
-openssl rand -hex 32
 ```
 
-Öffne `.env` und trage die erzeugte Zeichenfolge als `SECRET_KEY` ein. Sie dient der Anwendung zum Signieren von Sitzungen und CSRF-Tokens. Trage die Twitch-Zugangsdaten in `TWITCH_CLIENT_ID` und `TWITCH_CLIENT_SECRET` ein. Halte `.env` privat.
+Das fertige Image `ghcr.io/mehmet-b-90/games_collection:latest` wird beim Start heruntergeladen. Die SQLite-Datenbank liegt dauerhaft unter `./data/database.db`. Der Containerbenutzer mit UID/GID `1000:1000` benötigt Schreibzugriff auf `data/`. Bei Rootless-Podman die Benutzerzuordnung beachten, bei SELinux gegebenenfalls den Mount auf `./data:/app/data:Z` setzen. [Hilfe zu Schreibrechten und Benutzerzuordnung](docs/SERVER_BETRIEB.md#sqlite-startfehler-beim-bind-mount)
 
-Optional kannst du den [Steam-Web-API-Schlüssel für deine Server-Domain](https://steamcommunity.com/dev/apikey) als `STEAM_WEB_API_KEY` hinterlegen. Hinter einem HTTPS-Reverse-Proxy setze `STEAM_PUBLIC_URL` auf die externe Adresse, zum Beispiel `https://spiele.example.org`. Rufe die Weboberfläche und die Browser-Anmeldung von Android über dieselbe Adresse auf. Nach einer Änderung der Umgebung muss der Container mit der aktualisierten Konfiguration neu erstellt werden. Games Collection übernimmt nur die Bibliotheksdaten, die Steam für den Abruf sichtbar macht. Der Betreiber informiert im Datenschutzhinweis über gespeicherte Steam-Daten und den Speicherort. [Steam-Datenschutzeinstellungen](https://help.steampowered.com/de/faqs/view/588C-C67D-0251-C276) · [Steam-Web-API-Nutzungsbedingungen](https://steamcommunity.com/dev/apiterms)
+### 2. Compose-Vorlage wählen
 
-Optional kannst du den PlayStation-Import mit `PLAYSTATION_CLIENT_ID` und `PLAYSTATION_CLIENT_SECRET` auf dem Server aktivieren. Benötigt werden die Client-Daten des in der verlinkten Community-Dokumentation beschriebenen PSN-App-Tokenflusses. Beide Werte gehören in die private Serverumgebung. Bei TLS-Terminierung am Reverse-Proxy muss dieser `X-Forwarded-Proto` selbst auf `https` setzen und der einzige öffentliche Einstieg zum Container sein. Setze dort auch `SESSION_COOKIE_SECURE=true`. Der Dialog führt zur Anmeldung bei Sony und zur Abfrage des Sitzungscodes im selben Browser. Den NPSSO-Code nur im Dialog des eigenen Servers eingeben. Der Server verwirft den NPSSO-Code nach dem einmaligen Abruf. Ein kurzlebiger verschlüsselter Zugriffstoken ermöglicht bis zum Ablauf der Vorschau das erstmalige Abrufen einzelner Trophäen. Die öffentliche PSN-Schnittstelle für diesen Import wird von Sony nicht dokumentiert. [PSN-Anmeldefluss](https://psn-api.achievements.app/authentication/authenticating-manually) · [Token-Austausch der Community-Bibliothek](https://github.com/achievements-app/psn-api/blob/main/src/authenticate/exchangeAccessCodeForAuthTokens.ts)
+| Vorlage | Einsatz | Anpassung |
+| --- | --- | --- |
+| [compose-standalone.yaml.example](compose-standalone.yaml.example) | Games Collection mit vorhandenem Reverse-Proxy | Externes Netzwerk `caddy` an das Netzwerk des Proxys anpassen. Proxy-Ziel ist `games_collection:5000`. |
+| [compose-combi.yaml.example](compose-combi.yaml.example) | Games Collection und Caddy gemeinsam | Domain in `conf/Caddyfile` eintragen. Ports 80 und 443 müssen erreichbar sein, 443/UDP wird ebenfalls veröffentlicht. |
 
-Für lokale Serverumgebungen bleibt `SESSION_COOKIE_SECURE=false`. Für den öffentlichen Betrieb stelle HTTPS über einen Reverse-Proxy bereit und setze `SESSION_COOKIE_SECURE=true`. Die App läuft **im Container** standardmäßig mit UID/GID `1000:1000` und benötigt Schreibzugriff auf `./data`. Rootless-Podman kann auf dem Host andere IDs für diesen Benutzer verwenden. Auf SELinux-Systemen kann für den Bind-Mount `./data:/app/data:Z` nötig sein. [Datenbankzugriff bei Startfehlern prüfen](docs/SERVER_BETRIEB.md#sqlite-startfehler-beim-bind-mount).
+Kopiere **eine** Vorlage als `compose.yaml`. Für die Kombination mit Caddy beispielsweise so, sofern noch keine eigene `compose.yaml` vorhanden ist.
 
-### Compose-Beispiele
+```bash
+cp compose-combi.yaml.example compose.yaml
+mkdir -p conf site
+```
 
-Zwei Vorlagen stehen zur Auswahl. Kopiere die passende Datei als `compose.yaml` in dein Installationsverzeichnis neben `.env`. Sichere eine dort bereits vorhandene Compose-Konfiguration vor dem Ersetzen. Die Dateien mit der Endung `.example` werden von Compose erst mit ausdrücklicher Dateiauswahl oder nach dem Umbenennen verwendet.
-
-- [compose-standalone.yaml.example](compose-standalone.yaml.example) betreibt Games Collection hinter einem bereits vorhandenen Reverse-Proxy. Passe den externen Netzwerknamen `caddy` an dein bestehendes Docker-/Podman-Netzwerk an und verbinde den Proxy mit diesem Netzwerk. Sein Ziel ist `games_collection:5000`. Für einen Betrieb im Heimnetz ohne Proxy entferne den Netzwerkverweis am Dienst und den abschließenden `networks`-Block. Aktiviere stattdessen die auskommentierte Portfreigabe `7000:5000`.
-- [compose-combi.yaml.example](compose-combi.yaml.example) startet Games Collection gemeinsam mit Caddy. Caddy veröffentlicht die Ports 80 und 443 sowie 443/UDP. Games Collection ist intern über `games_collection:5000` erreichbar. Caddys Zertifikate und Zustand bleiben in den Volumes `caddy_data` und `caddy_config` erhalten.
-
-Für die Kombi-Variante lege außerdem `conf/Caddyfile` an. Ersetze die Beispieldomain durch deine Domain, richte deren DNS auf den Server aus und mache die Ports 80 und 443 von außen erreichbar.
+Lege anschließend `conf/Caddyfile` an und ersetze die Beispieldomain. Ihr DNS-Eintrag muss auf deinen Server zeigen.
 
 ```caddyfile
 spiele.example.org {
@@ -75,63 +65,106 @@ spiele.example.org {
 }
 ```
 
-Der Ordner `conf/` wird nach `/etc/caddy`, der optionale Ordner `site/` nach `/srv` eingebunden. Für HTTPS setze in `.env` `SESSION_COOKIE_SECURE=true` und bei Steam-Nutzung `STEAM_PUBLIC_URL` auf dieselbe öffentliche Adresse. Prüfe die ausgewählte Konfiguration vor dem Start mit `docker compose config --quiet`. Bei Podman verwende entsprechend `podman compose` auch für die nachfolgenden Startbefehle. Hinter Caddy öffnest du die konfigurierte HTTPS-Domain, bei direkter Portfreigabe die Serveradresse mit dem gewählten Host-Port.
+Caddy speichert Zertifikate und Zustand in den Volumes `caddy_data` und `caddy_config`.
 
-### 3. Starten und Konto anlegen
+Für **Heimnetzbetrieb ohne Proxy** nimm die Standalone-Vorlage. Entferne den `networks`-Eintrag am Dienst und den abschließenden `networks`-Block. Aktiviere am Dienst stattdessen die auskommentierte Portfreigabe.
 
-```bash
-docker compose pull
-docker compose up -d
-docker compose ps
+```yaml
+    ports:
+      - "7000:5000"
 ```
 
-Compose lädt `ghcr.io/mehmet-b-90/games_collection:latest`. Öffne [http://localhost:7000](http://localhost:7000) direkt auf dem Server oder verwende von einem anderen Gerät die erreichbare Serveradresse. Das erste registrierte Konto erhält Administratorrechte. Mit dem neuen Control Panel öffnet dieses Konto direkt die Serververwaltung. Lege für eine persönliche Sammlung ein separates Benutzerkonto an. Die SQLite-Datenbank bleibt in `./data/database.db` erhalten.
+Deine lokale `compose.yaml` bleibt von Git ignoriert. Im Repository werden nur die Vorlagen weitergegeben.
 
-### Registrierung und Benachrichtigungen
+### 3. Die .env-Datei einrichten
 
-Unter **Serververwaltung → Registrierung** kannst du neue Konten per Einladungslink, per Admin-Freigabe oder über beide Wege zulassen. Bis du einen Modus speicherst, bleibt die Registrierung offen. Für jeden Einladungslink kannst du eine Gültigkeit von 1 bis 30 Tagen wählen. Sieben Tage sind vorausgewählt. Einladungen funktionieren einmal und können widerrufen werden. Anträge bleiben bis zur Freigabe ohne Anmeldemöglichkeit. SMTP benachrichtigt dich bei neuen Anfragen und lässt sich im Control Panel mit einer Testmail prüfen. Die Einrichtung steht im [Serverbetrieb](docs/SERVER_BETRIEB.md#registrierung-und-smtp).
+Kopiere bei einer Neuinstallation die Vorlage und erzeuge einen zufälligen Anwendungsschlüssel.
 
-### Admin-Passwort
+```bash
+cp .env.example .env
+openssl rand -hex 32
+```
 
-Dein Passwort änderst du unter **Serververwaltung → Sicherheit** mit dem aktuellen Passwort. Bei vergessenem Passwort kannst du im App-Container ein neues erzeugen. [Terminalbefehl und Kontenauswahl](docs/SERVER_BETRIEB.md#admin-passwort-ändern-oder-zurücksetzen)
+Öffne `.env`, trage die Ausgabe als `SECRET_KEY` ein und ergänze die Zugangsdaten. Bewahre die Datei privat auf.
 
-### Updates und Backups
+| Variable | Zweck |
+| --- | --- |
+| `SECRET_KEY` | Eigener zufälliger Schlüssel für die Anwendung. Bei Updates beibehalten. |
+| `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Zugang zur IGDB-Spielesuche und zu Entdecken. |
+| `SESSION_COOKIE_SECURE` | `true` bei HTTPS, `false` für lokalen HTTP-Betrieb. |
+| `LOGIN_TRUSTED_PROXIES` | Hinter einem Proxy dessen vertrauenswürdige IP-Adressen bzw. Netze für die Anmeldedrosselung. Ohne Proxy leer lassen. |
+| `STEAM_WEB_API_KEY`, `STEAM_PUBLIC_URL` | Optionaler Steam-Import. Als öffentliche URL die von Browser und Android verwendete HTTPS-Adresse eintragen. |
+| `PLAYSTATION_CLIENT_ID`, `PLAYSTATION_CLIENT_SECRET` | Optionale PlayStation-Anbindung. |
+| `SMTP_*` | Optionale E-Mail-Benachrichtigungen an den Admin bei Registrierungsanfragen. |
 
-Synchronisiere vor einem Update ausstehende Änderungen der regulären Konten. Erstelle anschließend ein konsistentes Datenbank-Backup. Der Export liegt im Control Panel unter **Serververwaltung → Wartung → Backup herunterladen**, im bisherigen Verwaltungsdialog unter **Datenbank exportieren**. Verwende beim Update dieselbe `.env` und dasselbe `data/`-Verzeichnis weiter. Wenn die neue Version veröffentlicht ist, aktualisiere den Dienst mit `docker compose pull` und `docker compose up -d`. Prüfe danach `/health`, die Admin-Anmeldung und die Sammlung eines regulären Kontos.
+Für **IGDB** registrierst du im Twitch Developer Portal mit einem Twitch-Konto und aktivierter Zwei-Faktor-Authentifizierung eine Anwendung vom Typ **Confidential**. Als Weiterleitungsadresse dient `http://localhost`. Übernimm die Client-ID und ein dort erzeugtes Client-Secret in `.env`. [Twitch Developer Portal](https://dev.twitch.tv/console/apps) · [IGDB-Anleitung](https://api-docs.igdb.com/#account-creation)
 
-Beim ersten Start mit dem Control Panel entfernt die Migration nur vorhandene Sammlungseinträge des bestehenden Kontos „Admin“, sofern es die Admin-Rolle hat. Dessen spielgebundene Datensätze folgen den SQLite-Fremdschlüsseln. Die übrigen Konten und ihre Daten bleiben erhalten.
+Den optionalen Steam-Schlüssel erhältst du über die [Steam-Web-API-Registrierung](https://steamcommunity.com/dev/apikey). Die experimentelle PlayStation-Anbindung verwendet die Client-Daten des [Community-Tokenflusses](https://psn-api.achievements.app/authentication/authenticating-manually). Hinter dem HTTPS-Proxy muss `X-Forwarded-Proto` korrekt gesetzt sein und der App-Port intern bleiben. Den persönlichen Sony-Sitzungscode gibst du später im PlayStation-Dialog deines Servers ein.
 
-## Android-App installieren
+Details zu [Proxy-Adressen](docs/SERVER_BETRIEB.md#anmeldedrosselung-und-reverse-proxy) und [SMTP](docs/SERVER_BETRIEB.md#registrierung-und-smtp) stehen in der Betriebsanleitung.
 
-1. Die [signierte Android-APK 0.50](https://github.com/mehmet-b-90/games_collection/releases/download/v0.50/games-collection-v0.50.apk) herunterladen und auf einem Gerät mit Android 8.0 oder neuer installieren.
-2. In der App die vom Smartphone erreichbare URL deines Games-Collection-Servers eingeben und dich mit deinem Web-Konto anmelden.
+### 4. Starten und anmelden
 
-[Android-Anleitung und APK-Build](android/README.md) · [Interner Google-Play-Test](android/PLAY_STORE.md)
+Führe die Befehle im Verzeichnis mit `compose.yaml` und `.env` aus.
+
+| Docker | Podman |
+| --- | --- |
+| `docker compose config --quiet` | `podman compose config --quiet` |
+| `docker compose pull` | `podman compose pull` |
+| `docker compose up -d` | `podman compose up -d` |
+| `docker compose ps` | `podman compose ps` |
+
+Öffne deine HTTPS-Domain oder bei direkter Portfreigabe `http://SERVER-IP:7000`. Das zuerst registrierte Konto erhält Administratorrechte und öffnet die Serververwaltung. Lege für die eigene Sammlung ein separates reguläres Konto an. Unter **Serververwaltung → Registrierung** kannst du anschließend Einladungen oder Admin-Freigaben einrichten. Bis zur Auswahl eines geschützten Modus bleibt die Registrierung offen.
+
+**Updates** · Synchronisiere ausstehende Android-Änderungen und lade unter **Serververwaltung → Wartung** ein Datenbank-Backup herunter. Aktualisiere anschließend mit `compose pull` und `compose up -d` deiner Container-Engine. Verwende dieselbe `.env` und dasselbe Datenverzeichnis weiter. Nach Änderungen an `.env` erstelle den App-Container mit `docker compose up -d --force-recreate games_collection` beziehungsweise `podman compose up -d --force-recreate games_collection` neu. [Betrieb, Migrationen und Wiederherstellung](docs/SERVER_BETRIEB.md)
+
+## Administrator-Passwort zurücksetzen
+
+Bei vergessenem Passwort führe auf dem Server **einen** der folgenden Befehle im Compose-Verzeichnis aus. Der App-Container muss laufen.
+
+```bash
+# Docker
+docker compose exec -T games_collection python -m files.reset_admin_password
+
+# Podman
+podman compose exec -T games_collection python -m files.reset_admin_password
+```
+
+Bei mehreren Admin-Konten hänge den Benutzernamen an, beispielsweise `python -m files.reset_admin_password "Admin"`. Der Befehl erzeugt ein zufälliges Passwort und gibt es nach erfolgreichem Speichern einmal im Terminal aus. Melde dich damit an und ändere es unter **Serververwaltung → Sicherheit**. Halte die Terminalausgabe vertraulich.
 
 ## Screenshots
 
-### Webanwendung
+### Web
 
-Die Sammlung im Browser mit den Designs **Cinematic Dark** und **Editorial Shelf**:
+**Cinematic Dark**
 
-![Desktop-Sammlung im Design Cinematic Dark](docs/screenshots/desktop-cinematic-dark.png)
+![Sammlung in Cinematic Dark](docs/screenshots/2026-12-20/web-sammlung-cinematic.png)
 
-![Desktop-Sammlung im Design Editorial Shelf](docs/screenshots/desktop-editorial-shelf.png)
+**Editorial Shelf**
 
-Anmeldung, Spielverwaltung mit IGDB-Daten und Sammlungsstatistik:
+![Sammlung in Editorial Shelf](docs/screenshots/2026-12-20/web-sammlung-editorial.png)
 
-| Anmeldung | Spiel hinzufügen | Statistik |
-| --- | --- | --- |
-| <img src="docs/screenshots/desktop-login.png" alt="Anmeldung im Browser" width="280"> | <img src="docs/screenshots/desktop-spiel-hinzufuegen.png" alt="Spiel im Browser mit IGDB-Daten hinzufügen" width="280"> | <img src="docs/screenshots/desktop-statistik.png" alt="Sammlungsstatistik im Browser" width="280"> |
+<details>
+<summary>Entdecken, Freunde, DLCs, Statistik und Einstellungen</summary>
 
-### Android-App
-
-Anmeldung, Sammlung, IGDB-Suche, Spielverwaltung und Statistik auf dem Smartphone. Die Vorschaubilder lassen sich für die vollständige Ansicht öffnen.
-
-| Anmeldung | Sammlung | IGDB-Suche |
-| --- | --- | --- |
-| <a href="docs/screenshots/android-login.jpg"><img src="docs/screenshots/android-login.jpg" alt="Android-App: Anmeldung" width="240"></a> | <a href="docs/screenshots/android-sammlung.jpg"><img src="docs/screenshots/android-sammlung.jpg" alt="Android-App: Sammlung" width="240"></a> | <a href="docs/screenshots/android-igdb-suche.jpg"><img src="docs/screenshots/android-igdb-suche.jpg" alt="Android-App: IGDB-Suche" width="240"></a> |
-
-| Spiel hinzufügen | Statistik |
+| Entdecken | Freunde |
 | --- | --- |
-| <a href="docs/screenshots/android-spiel-hinzufuegen.jpg"><img src="docs/screenshots/android-spiel-hinzufuegen.jpg" alt="Android-App: Spiel hinzufügen" width="240"></a> | <a href="docs/screenshots/android-statistik.jpg"><img src="docs/screenshots/android-statistik.jpg" alt="Android-App: Statistik" width="240"></a> |
+| ![Beliebte Spiele entdecken](docs/screenshots/2026-12-20/web-entdecken.png) | ![Freunde und Anfragen](docs/screenshots/2026-12-20/web-freunde.png) |
+
+| DLCs je Exemplar | Statistik | Einstellungen |
+| --- | --- | --- |
+| ![DLC-Auswahl im Exemplardialog](docs/screenshots/2026-12-20/web-dlcs.png) | ![Sammlungsstatistik](docs/screenshots/2026-12-20/web-statistik.png) | ![Profilbild und Konto](docs/screenshots/2026-12-20/web-einstellungen.png) |
+
+</details>
+
+### Android
+
+Die Bilder lassen sich für die vollständige Ansicht öffnen.
+
+| Sammlung | Entdecken | Filter |
+| --- | --- | --- |
+| <a href="docs/screenshots/2026-12-20/android-sammlung.jpg"><img src="docs/screenshots/2026-12-20/android-sammlung.jpg" width="240" alt="Android-Sammlung"></a> | <a href="docs/screenshots/2026-12-20/android-entdecken.jpg"><img src="docs/screenshots/2026-12-20/android-entdecken.jpg" width="240" alt="Android-Entdecken"></a> | <a href="docs/screenshots/2026-12-20/android-filter.jpg"><img src="docs/screenshots/2026-12-20/android-filter.jpg" width="240" alt="Android-Filter"></a> |
+
+| Statistik | Profil |
+| --- | --- |
+| <a href="docs/screenshots/2026-12-20/android-statistik.jpg"><img src="docs/screenshots/2026-12-20/android-statistik.jpg" width="240" alt="Android-Statistik"></a> | <a href="docs/screenshots/2026-12-20/android-profil.jpg"><img src="docs/screenshots/2026-12-20/android-profil.jpg" width="240" alt="Android-Profil"></a> |

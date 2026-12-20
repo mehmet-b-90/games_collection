@@ -1,6 +1,6 @@
 # Serverbetrieb
 
-Die Ersteinrichtung steht in der [Projekt-README](../README.md#server-mit-docker-einrichten).
+Die Ersteinrichtung steht in der [Projekt-README](../README.md#selbst-hosten-mit-docker-oder-podman).
 
 ## Exemplare: Update vom bisherigen Besitzmodell
 
