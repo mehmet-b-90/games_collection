@@ -1,5 +1,11 @@
 # Android-Prüfprotokoll
 
+## Würfel für Spielvorschläge – 22.12.2026
+
+Die Sammlungsleiste zeigt im eigenständigen Modus und im Servermodus den Würfel direkt links neben der Lupe. Die Schaltfläche „Was soll ich spielen?“ verwendet denselben Dialogzustand wie der frühere Textbutton. Die Beschriftung der Schaltfläche steht für TalkBack zur Verfügung. Beim engen Layout kürzt die obere Leiste Titel und Begrüßung einzeilig.
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. Alle 76 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. `aapt` und `apksigner` bestätigen Paket `de.gamescollection.viewer`, Version 0.70, VersionCode 17 und v2-Signatur der [lokalen APK](android/app/build/outputs/apk/release/Games-Collection-0.70-release.apk). Würfelpfad und zugänglicher Name sind im kompilierten Code enthalten. Das passende [R8-Mapping](android/app/build/outputs/mapping/release/mapping.txt) liegt bei. ADB meldete kein angeschlossenes Gerät. Die Sichtprüfung auf einem Gerät steht aus.
+
 ## Android 0.70 – 22.12.2026
 
 `testReleaseUnitTest lintRelease assembleRelease bundleRelease --offline --no-daemon` war auf `android/serverless` erfolgreich. 76 JVM-Tests bestanden und Release-Lint meldete keine Befunde. APK und App-Bundle tragen Version 0.70 und VersionCode 17. Der APK-Code enthält „Android-Version 0.70“. Die Signaturen entsprechen dem erwarteten lokalen Zertifikat. Das R8-Mapping im Bundle ist bytegleich mit der lokalen `mapping.txt`. ADB meldete kein angeschlossenes Gerät. Die Sichtprüfung steht aus.

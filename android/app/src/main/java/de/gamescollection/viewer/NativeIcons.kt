@@ -15,6 +15,8 @@ internal object NativeIcons {
     val Server = outlineIcon("Server", "M4,3h16a1,1 0,0 1,1 1v5a1,1 0,0 1,-1 1H4a1,1 0,0 1,-1 -1V4a1,1 0,0 1,1 -1M4,14h16a1,1 0,0 1,1 1v5a1,1 0,0 1,-1 1H4a1,1 0,0 1,-1 -1v-5a1,1 0,0 1,1 -1M7,6.5h1M7,17.5h1")
     val Download = outlineIcon("Download", "M21,15v4a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2v-4M7,10l5,5l5,-5M12,15V3")
     val Disc = outlineIcon("Disc", "M22,12a10,10 0,1 1,-20 0a10,10 0,1 1,20 0M14,12a2,2 0,1 1,-4 0a2,2 0,1 1,4 0M7,12a5,5 0,0 1,5 -5M12,17a5,5 0,0 0,5 -5")
+    val Dice = outlineIcon("Dice", "M6,3h12a3,3 0,0 1,3 3v12a3,3 0,0 1,-3 3H6a3,3 0,0 1,-3 -3V6a3,3 0,0 1,3 -3z" +
+        "M7.9,8h0.2M15.9,8h0.2M11.9,12h0.2M7.9,16h0.2M15.9,16h0.2")
     val Block = icon("Block", "M12,2a10,10 0,1 0,0 20a10,10 0,1 0,0 -20zM12,4a8,8 0,0 1,6.32 12.9L7.1,5.68A8,8 0,0 1,12 4zM5.68,7.1L16.9,18.32A8,8 0,0 1,5.68 7.1z")
     val Discover = icon("Discover", "M12,2a10,10 0,1 0,0 20a10,10 0,1 0,0 -20zM12,4a8,8 0,1 1,0 16a8,8 0,1 1,0 -16zM16,8l-3,5l-5,3l3,-5z")
     val Library = icon("Library", "M3,3h8v8H3zM13,3h8v8h-8zM3,13h8v8H3zM13,13h8v8h-8z")

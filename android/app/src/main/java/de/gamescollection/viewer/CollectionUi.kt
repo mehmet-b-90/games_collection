@@ -203,13 +203,20 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                     topBar = {
                         TopAppBar(title = {
                             Column {
-                                Text("Games Collection", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                if (!state.local) Text("Hallo, ${state.username}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Games Collection", fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (!state.local) Text("Hallo, ${state.username}", fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }, actions = {
-                            if (tab == 0) IconButton(onClick = { searchOpen = true }) {
-                                Icon(Icons.Default.Search, "Sammlung durchsuchen",
-                                    tint = if (filter.query.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            if (tab == 0) {
+                                IconButton(onClick = { recommendationOpen = true }) {
+                                    Icon(NativeIcons.Dice, "Was soll ich spielen?", tint = MaterialTheme.colorScheme.onSurface)
+                                }
+                                IconButton(onClick = { searchOpen = true }) {
+                                    Icon(Icons.Default.Search, "Sammlung durchsuchen",
+                                        tint = if (filter.query.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                }
                             }
                             if (!state.local && tab == 3) IconButton(onClick = { model.loadDiscovery(force = true) }, enabled = !state.busy && !model.discovery.loading) {
                                 Icon(Icons.Default.Refresh, "Beliebte Spiele aktualisieren")
@@ -250,7 +257,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                         pageState.SaveableStateProvider("${state.server}|${state.username}|$tab") {
                         when (tab) {
                             0 -> LibraryScreen(state, model.visibleGames, sort, model::changeSort,
-                                model::changeStatus, { recommendationOpen = true }) { model.showGame(it) }
+                                model::changeStatus) { model.showGame(it) }
                             3 -> if (state.local) WishlistScreen(wishlist, state.games, model::addDiscovered)
                             else Column {
                                 Row {
@@ -589,7 +596,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
 
 @Composable private fun LibraryScreen(state: ViewerState, visible: List<Game>,
     sort: GameSort, changeSort: (GameSort) -> Unit, changeStatus: (Int, String) -> Unit,
-    openRecommendation: () -> Unit, select: (Game) -> Unit) {
+    select: (Game) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Text("DEINE BIBLIOTHEK", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -597,9 +604,6 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
             ChoiceField("Sortierung", sort.label, GameSort.entries.map { it.label }, modifier = Modifier.width(200.dp), compact = true) { label ->
                 changeSort(GameSort.entries.first { it.label == label })
             }
-        }
-        OutlinedButton(onClick = openRecommendation, modifier = Modifier.padding(bottom = 8.dp)) {
-            Text("Was soll ich spielen?")
         }
         state.genreMessage?.let { message ->
             Text(message, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall,

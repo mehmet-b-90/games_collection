@@ -1,8 +1,20 @@
 # Games Collection – Projektkontext
 
+## Zusammenführung von 0.70 auf main – 22.12.2026
+
+Auf Betreiberauftrag wird `android/serverless` in `main` zusammengeführt. Der Stand enthält den eigenständigen Android-Modus, TOTP, den Würfel für Spielvorschläge und die aktualisierten Android-Update-Hinweise. Der Branch-Abgleich vor dem Merge bestätigte GitHub `main` auf `e9015ce` und GitHub `android/serverless` auf `4b34189`. Android und Server/Web führen Version 0.70, Android mit VersionCode 17.
+
+## Würfel für Spielvorschläge in Android – 22.12.2026
+
+Nach Freigabe des Entwurfs sitzt „Was soll ich spielen?“ im eigenständigen Modus und im Servermodus als Würfel direkt links neben der Lupe in der oberen Sammlungsleiste. Die Schaltfläche öffnet den vorhandenen Vorschlagsdialog und trägt für die Sprachausgabe dessen Namen. Unterhalb der Sortierung beginnt die Sammlung direkt mit den Spielen, sofern kein Statushinweis angezeigt wird.
+
+76 Release-JVM-Tests und Release-Lint bestanden. Die lokale APK 0.70 mit VersionCode 17 wurde gebaut und auf v2-Signatur, Würfelgrafik und zugänglichen Namen geprüft. Die Sichtprüfung auf einem Android-Gerät steht aus. [Android-Prüfung](ANDROID_REVIEW.md#würfel-für-spielvorschläge--22122026)
+
 ## Branch-Übergabe und Server-Image 0.70 – 22.12.2026
 
 Auf Betreiberauftrag wird der Stand 0.70 auf `android/serverless` nach GitHub übertragen. Der erste Push des neuen Branches stößt die einmalige Veröffentlichung des Server-Images als `:latest` und mit Commit-SHA an. Die Pipeline prüft Backend und Containerstart auf AMD64 und veröffentlicht für AMD64 und ARM64. Reguläre `:latest`-Builds laufen weiterhin über `main`. Die Versionshinweise im Branch sind Teil des Quellstands.
+
+Push und Abgleich per `git ls-remote` bestätigt: `android/serverless` steht auf `4b341898e990b0093d3a479528298ecd313e2f7d`, `main` auf `e9015ce`. Lokal bestanden 134 Backendtests. Der [GitHub-Actions-Lauf](https://github.com/mehmet-b-90/games_collection/actions/runs/51110273392) war erfolgreich. GHCR lieferte für `:latest` und den Commit-Tag denselben Index-Digest `sha256:3c7b6c83387d0505166062de1e6f4ad6b4395a71da8b52c0bd55855ace008fd2`. Die Image-Konfigurationen für Linux/AMD64 und Linux/ARM64 tragen beide die Revision `4b34189`. Laufende Instanzen wurden bei diesem Schritt nicht geprüft.
 
 ## Android-Betriebsarten in der README
 
@@ -349,9 +361,9 @@ Geprüft: README-Inhalt vor und nach Entfernen des neuen Abschnitts identisch, b
 | Bereich | Verifizierter oder zuletzt dokumentierter Stand |
 | --- | --- |
 | Lokaler Quellstand | Arbeitsbaum auf `android/serverless` mit Server/Web und Android **0.70**, Android-Code 17. Der lokale Branch basiert auf `8a0d7ed`. |
-| GitHub-Quellstand | Lesender Abgleich vom 22.12.2026 bestätigt `main` auf `e9015ce` mit Version 0.60. |
+| GitHub-Quellstand | Abgleich vom 22.12.2026 bestätigt `android/serverless` auf `4b34189` mit Version 0.70 und `main` auf `e9015ce` mit Version 0.60. |
 | Direkte Android-APK | [GitHub-Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) seit 06.12.2026 veröffentlicht. Tag auf `6003b1e0138243a1fd34f674fd07b7b13bfd0417`. Der damals abgeglichene SHA-256 des Assets `games-collection-v0.50.apk` lautet `d1ba2a8d2b4257021a92f6322b5a594d384661292f406d9a0b2aeee1e9b40f4d`. |
-| Server-Image | GHCR `:latest` war für AMD64 und ARM64 auf Revision `6003b1e0138243a1fd34f674fd07b7b13bfd0417` veröffentlicht. Index-Digest `sha256:66b6216da2cd528a81e6d3aa4bbfb30035ed21cd28520a74dc2157c1cab0b3ff`. Ein numerischer GHCR-Tag `:0.50` wurde nicht gefunden. Der GitHub-Tag `v0.50` löst den nummerierten Workflow für `server-v*` nicht aus. |
+| Server-Image | GHCR `:latest` wurde am 22.12.2026 für AMD64 und ARM64 auf Revision `4b34189` (0.70) verifiziert. Index-Digest `sha256:3c7b6c83387d0505166062de1e6f4ad6b4395a71da8b52c0bd55855ace008fd2`. |
 | Laufende Dienste | Lokaler Compose-Dienst aus dem Projektordner am 08.12.2026 als 0.51 auf Port 7000 mit `keep-id` und `:Z` verifiziert. Auf dem VPS waren beide persönlichen Importe laut Prüfung vom 06.12.2026 gesperrt. Registry-Abgleich und Bereitstellung auf einem laufenden Dienst sind getrennte Schritte. |
 | Google Play | Der interne Test 0.7 / Code 4 wurde im Oktober bestätigt. Der jüngste belegte Vorschau-Stand für den geschlossenen Test ist 0.60 / Code 16 laut Betreiber-Screenshot. Das aktuelle lokale Bundle ist 0.70 / Code 17. Details in [Google Play](android/PLAY_STORE.md). |
 
