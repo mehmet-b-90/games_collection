@@ -55,8 +55,8 @@ class SessionStore(context: Context, name: String = "native_session", private va
             check(preferences.edit().putString("cookies", encoded).commit())
         } catch (_: Exception) {
             // A device without a usable keystore can still use an in-memory session.
-            preferences.edit { remove("cookies") }
             if (strict) throw IllegalStateException("IGDB-Zugang konnte nicht verschlüsselt gespeichert werden. Prüfe den Gerätespeicher und die Gerätesicherheit.")
+            preferences.edit { remove("cookies") }
         }
     }
 }

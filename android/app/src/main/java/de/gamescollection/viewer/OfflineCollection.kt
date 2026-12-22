@@ -16,7 +16,8 @@ data class QueuedWrite(val write: PendingGameWrite, val localId: Int,
 
 data class OfflineCollection(val owner: String, val username: String,
     val games: List<Game> = emptyList(), val platforms: List<String> = emptyList(),
-    val queue: List<QueuedWrite> = emptyList(), val nextId: Int = -1) {
+    val queue: List<QueuedWrite> = emptyList(), val nextId: Int = -1,
+    val localWishes: List<LocalWish> = emptyList()) {
     fun visible(): List<Game> {
         val result = games.associateBy { it.id }.toMutableMap()
         queue.forEach { entry ->
@@ -65,7 +66,9 @@ data class OfflineCollection(val owner: String, val username: String,
 
     fun encode(): String = JSONObject().put("owner", owner).put("username", username)
         .put("games", JSONArray(games.map { it.savedJson() })).put("platforms", JSONArray(platforms))
-        .put("queue", JSONArray(queue.map { it.json() })).put("nextId", nextId).toString()
+        .put("queue", JSONArray(queue.map { it.json() })).put("nextId", nextId).apply {
+            if (owner == LOCAL_OWNER) put("local_wishes", JSONArray(localWishes.map(LocalWish::json)))
+        }.toString()
 
     companion object {
         fun decode(value: String): OfflineCollection {
@@ -75,7 +78,7 @@ data class OfflineCollection(val owner: String, val username: String,
                 json.getJSONArray("queue").objects().map {
                     QueuedWrite(PendingGameWrite.restore(it.getJSONObject("write")), it.getInt("localId"),
                         it.getBoolean("attempted"), if (it.isNull("rejection")) null else it.getString("rejection"))
-                }, json.getInt("nextId"))
+                }, json.getInt("nextId"), json.optJSONArray("local_wishes").objects().map(LocalWish::fromJson))
         }
     }
 }

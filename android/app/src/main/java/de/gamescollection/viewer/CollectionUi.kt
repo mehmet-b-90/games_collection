@@ -124,9 +124,9 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
             }
         }
     }
-    val wishlist = key(state.server, state.username, model.coverClient) {
+    val wishlist = key(state.server, state.username, state.local, model.coverClient) {
         val scope = rememberCoroutineScope()
-        remember { Wishlist(model.coverClient, scope) }
+        remember { Wishlist(model.coverClient, scope, model.takeIf { state.local }) }
     }
     var wishTab by rememberSaveable(state.server, state.username) { mutableStateOf(false) }
     val activity = LocalActivity.current as? ComponentActivity
@@ -138,7 +138,9 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
     CollectionTheme(model.coverClient, if (state.theme == "editorial") EditorialColors else DarkColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             var serverDialog by rememberSaveable { mutableStateOf(false) }
-            var serverSetup by rememberSaveable { mutableStateOf(state.server.isEmpty()) }
+            var serverSetup by rememberSaveable { mutableStateOf(false) }
+            var localSetup by rememberSaveable { mutableStateOf(false) }
+            var igdbSettingsOpen by rememberSaveable { mutableStateOf(false) }
             var queueOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var friendsOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var settingsOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
@@ -176,9 +178,21 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
             val adding = model.editor.adding && model.editor.open
             var linkSearchOpen by rememberSaveable(state.server, state.username, selected?.id) { mutableStateOf(false) }
 
-            if (serverSetup || state.server.isEmpty()) {
-                ServerScreen(state, model::connect, onConnected = { serverSetup = false })
-            } else if (state.username == null) {
+            if (state.local && !state.localReady) {
+                Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+                    if (state.busy) CircularProgressIndicator()
+                    else Text("Die lokale Sammlung ist derzeit nicht verfügbar.", Modifier.padding(24.dp))
+                }
+            } else if (!state.local && serverSetup) {
+                BackHandler(state.server.isEmpty() && !state.busy) { serverSetup = false }
+                ServerScreen(state, model::connect, onConnected = { serverSetup = false },
+                    onCancel = if (state.server.isEmpty()) ({ serverSetup = false }) else null)
+            } else if (!state.local && state.server.isEmpty()) {
+                ModeSelection(state.busy, { localSetup = true }, { serverSetup = true })
+                if (localSetup) FullScreenDialog("IGDB-Zugang einrichten", !state.busy, { localSetup = false }) {
+                    LocalIgdbForm(state.busy, null, model::startLocal, skip = { model.startLocal() })
+                }
+            } else if (!state.local && state.username == null) {
                 LoginScreen(state, model::login, model::loginTotp, model::cancelTotpLogin, { model.connect() }, { serverDialog = true })
             } else if (state.administrationOnly) {
                 AdministrationScreen(state, { serverDialog = true }, { securityOpen = true }, model::logout)
@@ -190,16 +204,16 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                         TopAppBar(title = {
                             Column {
                                 Text("Games Collection", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                Text("Hallo, ${state.username}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (!state.local) Text("Hallo, ${state.username}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }, actions = {
                             if (tab == 0) IconButton(onClick = { searchOpen = true }) {
                                 Icon(Icons.Default.Search, "Sammlung durchsuchen",
                                     tint = if (filter.query.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                             }
-                            if (tab == 3) IconButton(onClick = { model.loadDiscovery(force = true) }, enabled = !state.busy && !model.discovery.loading) {
+                            if (!state.local && tab == 3) IconButton(onClick = { model.loadDiscovery(force = true) }, enabled = !state.busy && !model.discovery.loading) {
                                 Icon(Icons.Default.Refresh, "Beliebte Spiele aktualisieren")
-                            } else IconButton(onClick = model::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, "Änderungen synchronisieren") }
+                            } else if (!state.local) IconButton(onClick = model::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, "Änderungen synchronisieren") }
                         }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                             windowInsets = WindowInsets.systemBarsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     },
@@ -207,7 +221,10 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp,
                             windowInsets = WindowInsets.systemBarsAndCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)) {
                             NavItem("Sammlung", NativeIcons.Library, tab == 0) { tab = 0 }
-                            NavItem("Entdecken", NativeIcons.Discover, tab == 3) { tab = 3; searchOpen = false }
+                            NavItem("Entdecken", NativeIcons.Discover, tab == 3) {
+                                tab = 3; searchOpen = false
+                                if (state.local) wishlist.refresh()
+                            }
                             NavItem("Filter", NativeIcons.Filters, tab == 0 && filter.active) { tab = 0; filtersOpen = true }
                             NavItem("Statistik", NativeIcons.Statistics, tab == 1) { tab = 1 }
                             NavItem("Profil", Icons.Default.Person, tab == 2) { tab = 2 }
@@ -221,7 +238,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                     }
                 ) { padding ->
                     Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-                        if (!state.connected || state.queue.isNotEmpty()) {
+                        if (!state.local && (!state.connected || state.queue.isNotEmpty())) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (state.queue.isEmpty()) "Offline · lokal gespeicherte Sammlung"
                                     else "${state.queue.size} Änderungen ausstehend", modifier = Modifier.weight(1f), fontSize = 12.sp)
@@ -234,7 +251,8 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                         when (tab) {
                             0 -> LibraryScreen(state, model.visibleGames, sort, model::changeSort,
                                 model::changeStatus, { recommendationOpen = true }) { model.showGame(it) }
-                            3 -> Column {
+                            3 -> if (state.local) WishlistScreen(wishlist, state.games, model::addDiscovered)
+                            else Column {
                                 Row {
                                     FilterChip(selected = !wishTab, onClick = { wishTab = false }, label = { Text("Aktuell beliebt") })
                                     Spacer(Modifier.width(8.dp))
@@ -246,7 +264,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                             1 -> StatisticsScreen(state.summary)
                             else -> ProfileScreen(state, model.incomingFriendCount, {
                                 settingsOpen = true
-                                model.refreshServerSettings()
+                                if (!state.local) model.refreshServerSettings()
                             }, { friendsOpen = true }, model::logout, {
                                 model.clearError()
                                 avatarOpen = true
@@ -271,10 +289,11 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                 ProfileAvatarEditor(state, { change -> model.saveProfileAvatar(change) { avatarOpen = false } },
                     { avatarOpen = false })
             }
-            if (settingsOpen && state.username != null) SettingsDialog(
-                state, model::setTheme, model::setPostersPerRow, model::setShowCoverStatus,
+            if (settingsOpen && state.hasCollection) SettingsDialog(
+                model, state, model::setTheme, model::setPostersPerRow, model::setShowCoverStatus,
                 model::setTitleInsideCover, model::saveGameDefaults,
-                { serverDialog = true }, { steamOpen = true }, { playStationOpen = true }, { securityOpen = true }, { settingsOpen = false })
+                { serverDialog = true }, { steamOpen = true }, { playStationOpen = true }, { securityOpen = true },
+                { igdbSettingsOpen = true }, { settingsOpen = false })
             if (securityOpen && state.username != null) SecurityDialog(model.securityClient) { securityOpen = false }
             if (settingsOpen && steamOpen && state.username != null && state.steamImportOffered == true) {
                 SteamDialog(model) { steamOpen = false }
@@ -288,27 +307,30 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                         onCancel = { serverDialog = false })
                 }
             }
-            if (filtersOpen && state.username != null) ModalBottomSheet(onDismissRequest = { filtersOpen = false },
+            if (filtersOpen && state.hasCollection) ModalBottomSheet(onDismissRequest = { filtersOpen = false },
                 contentWindowInsets = { WindowInsets.safeDrawing }) {
                 FilterPanel(state, filter, model.visibleGames.size, model::changeFilter, { filtersOpen = false })
             }
-            if (searchOpen && state.username != null && tab == 0) CollectionSearchPopup(
+            if (searchOpen && state.hasCollection && tab == 0) CollectionSearchPopup(
                 query = filter.query,
                 changeQuery = { model.changeFilter(filter.copy(query = it)) },
                 matches = model.visibleGames.size,
                 close = { searchOpen = false }
             )
-            if (recommendationOpen && state.username != null && !state.administrationOnly && tab == 0) {
+            if (recommendationOpen && state.hasCollection && !state.administrationOnly && tab == 0) {
                 RecommendationDialog(state.games, state.busy, state.genreMessage,
                     close = { recommendationOpen = false }, openGame = { game ->
                         recommendationOpen = false
                         model.showGame(game)
                     })
             }
-            if (adding && state.username != null) SearchDialog(wishlist, state, model.searchResults, model::search,
-                model::dismissEditor, model::selectSearchResult)
-            if (state.username != null) WishlistEvents(wishlist, state.supportsWishlist && model.coverClient != null, state.server + "|" + state.username)
-            selected?.takeIf { state.username != null }?.let { game ->
+            val openIgdbSettings = { igdbSettingsOpen = true }
+            if (adding && state.hasCollection) SearchDialog(wishlist, state, model.searchResults, model::search,
+                model::dismissEditor, model::selectSearchResult, configureIgdb = openIgdbSettings)
+            if (state.hasCollection) WishlistEvents(wishlist,
+                state.supportsWishlist && (state.local || model.coverClient != null),
+                if (state.local) LOCAL_OWNER else state.server + "|" + state.username)
+            selected?.takeIf { state.hasCollection }?.let { game ->
                 val collectionPage = if (tab == 0 && !edit && !adding && model.editor.pending == null) {
                     remember(game.id, model.visibleGames, state.queue) { model.collectionDetailPage(game.id) }
                 } else null
@@ -316,18 +338,24 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                     model::dismissEditor, model::changeDraft, model::pickCover, model::save, { model.delete(game) }, model::retryWrite,
                     collectionPage = collectionPage, browse = model::browseCollection, saveCopies = model::saveCopies,
                     metadataClient = model.coverClient, cacheAddons = model::cacheGameAddons,
-                    searchForLink = { model.clearLinkSearch(); linkSearchOpen = true })
+                    localMetadata = model.takeIf { state.local }, searchForLink = { model.clearLinkSearch(); linkSearchOpen = true })
                 if (edit && linkSearchOpen && game.igdbId == null) {
                     SearchDialog(wishlist, state, model.linkSearchResults, model::searchForGameLink,
                         close = { linkSearchOpen = false; model.clearLinkSearch() },
-                        select = { if (model.linkDraftToIgdb(it)) linkSearchOpen = false }, linkTitle = game.title)
+                        select = { if (model.linkDraftToIgdb(it)) linkSearchOpen = false }, linkTitle = game.title,
+                        configureIgdb = openIgdbSettings)
                 }
+            }
+            if (igdbSettingsOpen && state.localReady) FullScreenDialog("IGDB-Zugang", !state.busy, { igdbSettingsOpen = false }) {
+                LocalIgdbForm(state.busy, state.igdbStatus, { clientId, token ->
+                    model.saveLocalIgdb(clientId, token) { igdbSettingsOpen = false }
+                })
             }
             state.error?.let { message ->
                 AlertDialog(onDismissRequest = model::clearError, title = { Text("Hinweis") },
                     text = { Text(message) }, confirmButton = { TextButton(onClick = model::clearError) { Text("OK") } })
             }
-            BackHandler(enabled = state.username != null && tab != 0 && selected == null && !adding && !filtersOpen) { tab = 0 }
+            BackHandler(enabled = state.hasCollection && tab != 0 && selected == null && !adding && !filtersOpen) { tab = 0 }
             WhatsNewOnLaunch()
         }
     }
@@ -419,7 +447,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
     }
 }
 
-@Composable private fun BrandIcon(size: Dp) {
+@Composable internal fun BrandIcon(size: Dp) {
     Image(painterResource(R.drawable.brand_icon), contentDescription = null,
         modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)))
 }
@@ -738,6 +766,14 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     logout: () -> Unit, editAvatar: () -> Unit) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (state.local) {
+            Text("Profil", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text("Deine lokale Sammlung", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                ProfileAction("Einstellungen", Icons.Default.Settings, true, onClick = settings)
+            }
+            return@Column
+        }
         ProfileAvatarImage(state.username.orEmpty(), state.avatar.url, Modifier.size(64.dp))
         Text(state.username.orEmpty(), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text("Dein Profil", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -768,9 +804,9 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     val draft = GameDefaults.fromJson(JSONObject(encoded))
     fun change(value: GameDefaults) { encoded = value.json().toString() }
     var platformsOpen by rememberSaveable { mutableStateOf(false) }
-    val enabled = !state.busy && state.connected && state.supportsGameDefaults
+    val enabled = !state.busy && (state.localReady || (state.connected && state.supportsGameDefaults))
     Text("Standardwerte für neue Spiele", style = MaterialTheme.typography.titleMedium)
-    Text("Für dein Konto in Web und Android. Beim Hinzufügen individuell änderbar.",
+    Text(if (state.local) "Für neue Spiele auf diesem Gerät." else "Für dein Konto in Web und Android. Beim Hinzufügen individuell änderbar.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     ChoiceField("Titeltyp bei der Suche", draft.gameType.label, IgdbGameType.entries.map { it.label }, enabled = enabled) { label ->
         change(draft.copy(gameType = IgdbGameType.entries.first { it.label == label }))
@@ -783,7 +819,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     Button(onClick = { save(draft) }, enabled = enabled) { Text("Standardwerte speichern") }
     state.defaultsMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    if (!state.connected || !state.supportsGameDefaults) Text("Zum Ändern mit einem aktuellen Server verbinden. Gespeicherte Standardwerte gelten auch offline.",
+    if (!state.local && (!state.connected || !state.supportsGameDefaults)) Text("Zum Ändern mit einem aktuellen Server verbinden. Gespeicherte Standardwerte gelten auch offline.",
         style = MaterialTheme.typography.bodySmall)
     if (platformsOpen) AlertDialog(onDismissRequest = { platformsOpen = false }, title = { Text("Besitzplattformen") }, text = {
         LazyColumn(Modifier.heightIn(max = 420.dp)) {
@@ -799,10 +835,10 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     }, confirmButton = { TextButton(onClick = { platformsOpen = false }) { Text("Übernehmen") } })
 }
 
-@Composable private fun SettingsDialog(state: ViewerState, setTheme: (String) -> Unit,
+@Composable private fun SettingsDialog(model: CollectionViewModel, state: ViewerState, setTheme: (String) -> Unit,
     setPostersPerRow: (Int) -> Unit, setShowCoverStatus: (Boolean) -> Unit, setTitleInsideCover: (Boolean) -> Unit,
     saveDefaults: (GameDefaults) -> Unit,
-    server: () -> Unit, steam: () -> Unit, playStation: () -> Unit, security: () -> Unit, close: () -> Unit) {
+    server: () -> Unit, steam: () -> Unit, playStation: () -> Unit, security: () -> Unit, igdb: () -> Unit, close: () -> Unit) {
     var infoOpen by rememberSaveable { mutableStateOf(false) }
     FullScreenDialog("Einstellungen", true, close) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -839,6 +875,17 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             }
             TextButton(onClick = { setPostersPerRow(2) }) { Text("Standard wiederherstellen (2 pro Reihe)") }
             HorizontalDivider()
+            if (state.local) {
+                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    ProfileAction("IGDB-Zugang", Icons.Default.Search, !state.busy, onClick = igdb)
+                }
+                Text(state.igdbStatus, style = MaterialTheme.typography.bodySmall)
+                LocalBackupActions(model)
+                OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                    ProfileAction("Info", Icons.Default.Info, true, onClick = { infoOpen = true })
+                }
+                return@Column
+            }
             Text("Server", style = MaterialTheme.typography.titleMedium)
             Text(state.server, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
@@ -937,7 +984,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
 }
 
 @Composable private fun SearchDialog(wishlist: Wishlist, state: ViewerState, results: List<Game>, search: (String, String, IgdbGameType) -> Unit,
-    close: () -> Unit, select: (Game) -> Unit, linkTitle: String? = null) {
+    close: () -> Unit, select: (Game) -> Unit, linkTitle: String? = null, configureIgdb: () -> Unit) {
     var query by rememberSaveable { mutableStateOf(linkTitle.orEmpty()) }
     var year by rememberSaveable { mutableStateOf("") }
     var gameType by rememberSaveable { mutableStateOf(if (linkTitle == null) state.gameDefaults.gameType else IgdbGameType.ALL) }
@@ -960,6 +1007,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                         Icon(Icons.Default.Search, null); Spacer(Modifier.width(8.dp)); Text("IGDB durchsuchen")
                     }
                     Text(state.igdbStatus, style = MaterialTheme.typography.bodySmall)
+                    if (state.local) TextButton(onClick = configureIgdb, enabled = !state.busy) { Text("IGDB-Zugang verwalten") }
                     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
@@ -1017,7 +1065,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     close: () -> Unit, changeDraft: (Game) -> Unit, pickCover: (Uri) -> Unit, save: (Game) -> Unit, delete: () -> Unit,
     retry: () -> Unit, collectionPage: CollectionDetailPage?, browse: (Int) -> Unit, saveCopies: (Game, () -> Unit) -> Unit,
     metadataClient: ApiClient?, cacheAddons: (Int, Int, ApiClient, List<GameAddon>) -> Unit,
-    searchForLink: () -> Unit) {
+    localMetadata: CollectionViewModel?, searchForLink: () -> Unit) {
     val context = LocalContext.current
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(pickCover)
@@ -1042,10 +1090,14 @@ private fun statusIcon(status: String): ImageVector = when (status) {
     val enteredPlaytime = if (hours.isEmpty() && minutes.isEmpty()) null
         else (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0)
     val igdbId = game.igdbId?.takeIf { it > 0 }
-    val igdbPlaytime = key(igdbId, metadataClient, game.igdbPlaytime) {
+    val localIgdbRevision = localMetadata?.localIgdbRevision
+    val igdbPlaytime = key(igdbId, metadataClient, game.igdbPlaytime, localIgdbRevision) {
         produceState<Result<IgdbDurations>?>(null) {
-            if (game.igdbPlaytime == null && igdbId != null && metadataClient != null) {
-                value = loadIgdbPlaytime(metadataClient, igdbId)
+            if (game.igdbPlaytime == null && igdbId != null) {
+                if (localMetadata != null) {
+                    value = localMetadata.localDurations(igdbId)
+                    value?.getOrNull()?.let { localMetadata.cacheLocalMetadata(game.id, igdbId, durations = it) }
+                } else if (metadataClient != null) value = loadIgdbPlaytime(metadataClient, igdbId)
             }
         }.value
     }
@@ -1088,7 +1140,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             item { GameMetadata(draft) }
             val currentGame = draft.id == game.id
             val estimates = draft.igdbPlaytime ?: igdbPlaytime?.getOrNull().takeIf { currentGame }
-            if (estimates != null || (currentGame && igdbId != null && metadataClient != null)) item {
+            if (estimates != null || (currentGame && igdbId != null && (metadataClient != null || localMetadata != null))) item {
                 IgdbPlaytime(estimates, loading = estimates == null && igdbPlaytime == null)
             }
             if (!edit && draft.status == PLAYED_STATUS && draft.playtimeMinutes != null) item {
@@ -1143,10 +1195,11 @@ private fun statusIcon(status: String): ImageVector = when (status) {
                         val updated = if (game.status == PLAYED_STATUS && enteredPlaytime != game.playtimeMinutes) {
                             game.copy(playtimeMinutes = enteredPlaytime, playtimeEdited = true)
                         } else game
-                        save(updated.copy(title = updated.title.trim()))
+                        save(updated.copy(title = updated.title.trim(),
+                            igdbPlaytime = updated.igdbPlaytime ?: igdbPlaytime?.getOrNull().takeIf { state.local }))
                     }, enabled = valid && editorEnabled && (game.status != PLAYED_STATUS || !invalidMinutes),
                         modifier = Modifier.weight(1f)) {
-                        Text(if (state.connected) "Speichern" else "Lokal speichern")
+                        Text(if (state.connected || state.local) "Speichern" else "Lokal speichern")
                     }
                 }
             }
@@ -1158,11 +1211,15 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             val original = game.ownedCopies.getOrNull(index)
             val addonClient = metadataClient?.takeIf { it.supportsCopyAddons }
             var addonRetry by remember { mutableIntStateOf(0) }
-            val addonResult = key(igdbId, addonClient, addonRetry) {
+            val addonResult = key(igdbId, addonClient, addonRetry, localIgdbRevision) {
                 produceState<Result<List<GameAddon>>?>(null) {
                     if (igdbId != null && addonClient != null) {
                         val result = loadGameAddons(addonClient, igdbId)
                         result.getOrNull()?.let { cacheAddons(game.id, igdbId, addonClient, it) }
+                        value = result
+                    } else if (igdbId != null && localMetadata != null && (game.igdbAddons == null || addonRetry > 0)) {
+                        val result = localMetadata.localAddons(igdbId)
+                        result.getOrNull()?.let { localMetadata.cacheLocalMetadata(game.id, igdbId, addons = it) }
                         value = result
                     }
                 }.value
@@ -1173,6 +1230,10 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             val message = when {
                 igdbId == null -> "Ordne dem Spiel im Spieleditor einen IGDB-Titel zu, um DLCs auszuwählen."
                 state.connected && addonClient == null -> "Aktualisiere den Server, um DLCs je Exemplar zu bearbeiten."
+                state.local && catalog == null && addonResult?.isFailure == true ->
+                    (addonResult.exceptionOrNull() as? IgdbException)?.message ?: "DLCs und Erweiterungen konnten nicht geladen werden."
+                state.local && catalog != null -> null
+                state.local -> "DLCs und Erweiterungen werden geladen …"
                 addonResult?.isFailure == true -> (addonResult.exceptionOrNull() as? ApiException)?.message
                     ?: "DLCs und Erweiterungen konnten nicht geladen werden."
                 catalog == null && !state.connected -> "Verbinde dich mit dem Server, um die DLC-Liste zu laden."
@@ -1182,7 +1243,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             val canSelect = igdbId != null && (addonClient != null || !state.connected)
             val options = CopyDlcOptions(catalog.orEmpty(), original?.let(game::addonsForCopy).orEmpty(),
                 if (canSelect) game.offeredAddonIds(index) else emptySet(),
-                addonClient != null || game.unassignedAddonIds != null, canSelect, message,
+                state.local || addonClient != null || game.unassignedAddonIds != null, canSelect, message,
                 if (addonResult?.isFailure == true) ({ addonRetry += 1 }) else null)
             GameCopyEditor(game.title, original, state.platforms,
                 state.gameDefaults.format, editable, edit, dismissible = !state.busy, addons = options,

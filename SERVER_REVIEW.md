@@ -1,5 +1,9 @@
 # Server- und Web-Prüfprotokoll
 
+## Server/Web 0.70 – 22.12.2026
+
+134 Backendtests mit temporären Datenbanken bestanden. Das lokale Podman-Prüfimage `localhost/games-collection:0.70-version-check` zeigte „Web-Version 0.70“ in Web-App und Serververwaltung. Gunicorn lieferte HTTP 200 für `/health`. Die Sammlungs-API bestätigte, dass der auf 0.60 begrenzte Bestandsnachimport in 0.70 inaktiv ist. Die historischen Nachimporttests setzen die Version 0.60 ausdrücklich in ihrer Testkonfiguration.
+
 Die Einträge sind datierte Prüfnachweise. Der [Projektkontext](PROJECT_CONTEXT.md) führt den verifizierten Registry-Stand und die zuletzt beobachteten Laufzeitstände. Registrierung und VPS-Importe sind in den jüngsten Prüfungen unten dokumentiert.
 
 ## Zwei-Faktor-Anmeldung mit TOTP – 21.12.2026

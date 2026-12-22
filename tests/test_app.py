@@ -341,6 +341,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual(self.client.get('/api/igdb/playtime/3').status_code, 502)
         self.assertEqual(self.client.get('/api/igdb/playtime/0').status_code, 400)
 
+    @patch.dict(app.config, APP_VERSION='0.60')
     @patch('files.igdb_genres.BATCH_SIZE', 1)
     @patch('files.igdb_genres.get_igdb_credentials', return_value={'client_id': 'test', 'access_token': 'sample'})
     @patch('files.igdb_genres.requests.post')
@@ -427,6 +428,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertIsNone(self.client.get('/api/games').json['games'][0]['genres'])
         self.assertIsNone(self.client.get('/api/games').json['games'][0]['themes'])
 
+    @patch.dict(app.config, APP_VERSION='0.60')
     def test_genre_backfill_serializes_clients_and_ignores_a_replaced_link(self):
         self.register()
         android = app.test_client()
@@ -462,6 +464,7 @@ class GamesCollectionTestCase(unittest.TestCase):
         self.assertEqual((final['igdb_id'], final['genres'], final['version']), (43, ['Adventure'], game['version'] + 1))
         self.assertEqual(final['themes'], ['Fantasy'])
 
+    @patch.dict(app.config, APP_VERSION='0.60')
     def test_theme_migration_corrects_old_genres_and_reopens_completed_060_account(self):
         from files.migrations import migrate_game_genres
         from files.models import GameGenreRefresh

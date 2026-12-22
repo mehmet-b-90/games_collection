@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 
 /** Small app-specific vectors avoid bundling the entire extended icon catalog. */
 internal object NativeIcons {
+    val Phone = outlineIcon("Phone", "M6,2h12a2,2 0,0 1,2 2v16a2,2 0,0 1,-2 2H6a2,2 0,0 1,-2 -2V4a2,2 0,0 1,2 -2M11,18h2")
+    val Server = outlineIcon("Server", "M4,3h16a1,1 0,0 1,1 1v5a1,1 0,0 1,-1 1H4a1,1 0,0 1,-1 -1V4a1,1 0,0 1,1 -1M4,14h16a1,1 0,0 1,1 1v5a1,1 0,0 1,-1 1H4a1,1 0,0 1,-1 -1v-5a1,1 0,0 1,1 -1M7,6.5h1M7,17.5h1")
     val Download = outlineIcon("Download", "M21,15v4a2,2 0,0 1,-2 2H5a2,2 0,0 1,-2 -2v-4M7,10l5,5l5,-5M12,15V3")
     val Disc = outlineIcon("Disc", "M22,12a10,10 0,1 1,-20 0a10,10 0,1 1,20 0M14,12a2,2 0,1 1,-4 0a2,2 0,1 1,4 0M7,12a5,5 0,0 1,5 -5M12,17a5,5 0,0 0,5 -5")
     val Block = icon("Block", "M12,2a10,10 0,1 0,0 20a10,10 0,1 0,0 -20zM12,4a8,8 0,0 1,6.32 12.9L7.1,5.68A8,8 0,0 1,12 4zM5.68,7.1L16.9,18.32A8,8 0,0 1,5.68 7.1z")

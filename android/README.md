@@ -50,7 +50,7 @@ Gradle übernimmt den Versionsnamen aus [files/VERSION](../files/VERSION). Unter
 
 Seit Version 0.8 bietet die App **Entdecken → Aktuell beliebt**. Dafür muss der Server ebenfalls diesen Stand mit `/api/discover` enthalten; bei einem älteren Server erscheint ein Aktualisierungshinweis. Die native Sammlung bleibt getrennt. Hinzufügen übernimmt IGDB-Metadaten in den vorhandenen Editor, während eigene Bewertung und Besitzplattformen von dir gewählt werden. Die Rangliste wird nur im Arbeitsspeicher gehalten; ein neuer Abruf benötigt die Serververbindung.
 
-Die Android-App besitzt eine eigenständige native Oberfläche mit Kotlin, Jetpack Compose und Material 3. Es wird keine WebView verwendet. Über eine JSON-API verbindet sie sich mit deiner selbst gehosteten Games Collection und nutzt dieselben Benutzerkonten und dieselbe Datenbank wie die Webanwendung.
+Die Android-App besitzt eine native Oberfläche mit Kotlin, Jetpack Compose und Material 3. Im Servermodus verbindet sie sich über die JSON-API mit deiner selbst gehosteten Games Collection und nutzt dieselben Benutzerkonten und dieselbe Datenbank wie die Webanwendung. Der [eigenständige Modus](#eigenständig-starten) speichert die Sammlung auf dem Gerät.
 
 ## Funktionen
 
@@ -77,9 +77,9 @@ Nach Auswahl eines Titels führt „Zurück“ aus dem Editor wieder zu „Spiel
 
 Kontoerstellung und weitergehende Kontoverwaltung erfolgen in der Webanwendung. Mit einem Server, der das Control Panel unterstützt, führt die Admin-Anmeldung zu **Verwaltung im Browser öffnen**. Melde dich dort mit dem Admin-Konto an. Mit einem regulären Benutzerkonto ist die Sammlung nach einmaligem Online-Laden auch offline verfügbar. Änderungen werden lokal gespeichert und später synchronisiert.
 
-## Server zuerst aktualisieren
+## Serverbetrieb vorbereiten
 
-Die native App benötigt die neuen JSON-Endpunkte dieser Projektversion. Lade nach der Veröffentlichung das aktuelle Server-Image und starte den Container damit neu:
+Im Servermodus benötigt die native App die neuen JSON-Endpunkte dieser Projektversion. Lade nach der Veröffentlichung das aktuelle Server-Image und starte den Container damit neu:
 
 ```bash
 docker compose pull
@@ -103,7 +103,7 @@ Die folgenden Schritte betreffen die direkte APK-Installation. Zusätzlich läuf
 Play- und bisherige Release-APKs haben unterschiedliche Signaturen; vor einem Wechsel den [Hinweis unten](#google-play-und-bisherige-release-apks) lesen.
 
 1. Die [APK für Android-Version 0.50 herunterladen](https://github.com/mehmet-b-90/games_collection/releases/download/v0.50/games-collection-v0.50.apk) und auf dem Smartphone öffnen. Bei einem aktuellen eigenen Build verwende die signierte Release-APK aus `app/build/outputs/apk/release/`. Hinweise zum Wechsel von der bisherigen Debug-Signatur stehen unten. Android fragt gegebenenfalls, ob die verwendete Browser- oder Datei-App APKs installieren darf.
-2. Games Collection öffnen und deine Serveradresse eingeben, beispielsweise `https://games.example.org` oder für lokale Tests `http://192.168.178.20:7000`.
+2. Games Collection öffnen. Im aktuellen Quellstand der eigenständigen App bei der Ersteinrichtung **Mit Server verbinden** wählen und die Serveradresse eingeben, beispielsweise `https://games.example.org` oder für lokale Tests `http://192.168.178.20:7000`. Bei der verlinkten APK 0.50 erscheint der Serverdialog direkt.
 3. Bei HTTP die Option „HTTP für lokale Tests zulassen“ aktivieren. Ohne Protokollangabe ergänzt die App beim Verbinden automatisch `http://`, wenn die Option aktiviert ist, andernfalls `https://`. Ein ausdrücklich eingegebenes Protokoll bleibt erhalten; `http://` benötigt weiterhin die Freigabe. HTTPS ist für den regulären Betrieb empfohlen.
 4. Mit deinem bestehenden Games-Collection-Konto anmelden.
 
@@ -112,6 +112,14 @@ Play- und bisherige Release-APKs haben unterschiedliche Signaturen; vor einem We
 Gib im Serverdialog die `https://`-Adresse ein, die im Zertifikat eingetragen ist. Aktiviere unter „HTTP für lokale Tests zulassen“ die Checkbox **Eigenes Zertifikat zulassen**. Wähle über **Zertifikat auswählen** das öffentliche X.509-Zertifikat deines Servers oder deiner privaten CA im PEM- oder DER-Format und tippe auf **Verbinden**. Kopiere dafür die öffentliche Zertifikatsdatei aufs Gerät. Der private Schlüssel gehört auf den Server.
 
 Die Auswahl bleibt für diesen Server nach einem App-Neustart erhalten. Kehre zum Serverdialog zurück, um das Zertifikat zu ersetzen oder die Option abzuwählen. Für Aktionen im Systembrowser gilt der Zertifikatsspeicher des Browsers bzw. von Android.
+
+### Eigenständig starten
+
+Im Branch `android/serverless` bietet die Ersteinrichtung **Eigenständig** und **Mit Server verbinden**. Eine vorhandene Serveradresse führt beim Update weiterhin in den Servermodus. **Eigenständig** legt eine separate Gerätesammlung an. Spiele, Exemplare, eigene Cover, Statistik, Spielvorschläge, Standardwerte und die Wunschliste stehen lokal zur Verfügung. Die App speichert Änderungen direkt auf dem Gerät. Unter **Entdecken** erscheint im eigenständigen Modus die Wunschliste. Freunde, Synchronisierung, Serverkontoverwaltung, Steam und PlayStation sind Funktionen des Servermodus.
+
+Für die IGDB-Suche trägst du deine **Client-ID** und ein extern erzeugtes **App Access Token** ein. Dazu registrierst du im Twitch-Entwicklerportal eine vertrauliche Anwendung und erzeugst den Token über das Client-Credentials-Verfahren. Das Client-Secret bleibt beim Erzeugen des Tokens außerhalb der App. Android prüft die Client-ID und das Token, verschlüsselt den Zugang im privaten App-Speicher und zeigt die verbleibende Gültigkeit als Datum an. Über **Später einrichten** kannst du sofort Spiele manuell anlegen. Unter **Profil → Einstellungen → IGDB-Zugang** kannst du den Zugang einrichten oder ein abgelaufenes Token ersetzen. Bereits übernommene Daten bleiben offline lesbar. Neue Metadaten, Standardcover und aktuelle Erscheinungstermine benötigen Internet. [IGDB-Einrichtung](https://api-docs.igdb.com/#getting-started) · [Twitch-Token ausstellen](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#client-credentials-grant-flow)
+
+Unter **Profil → Einstellungen** sichern **Sammlung exportieren** und **Sammlung wiederherstellen** Spiele, eigene Cover und Wunschliste in einer JSON-Datei bis 32 MiB. Wiederherstellen ersetzt nach Bestätigung den lokalen Bestand. Android prüft die Datei vollständig, bevor es den Bestand speichert. IGDB-Zugang und App-Einstellungen verwaltest du auf dem Zielgerät separat.
 
 Bei Caddy mit `tls internal` importierst du die `root.crt` aus dem Datenvolume der laufenden Caddy-Instanz. Im Docker-Container liegt sie standardmäßig unter `/data/caddy/pki/authorities/local/root.crt`. Gib die externe HTTPS-Adresse mit dem veröffentlichten Port ein. Der in Caddy konfigurierte Name oder die IP muss im Serverzertifikat stehen. Den Fingerabdruck der exportierten Datei kannst du mit `openssl x509 -in root.crt -noout -fingerprint -sha256` vergleichen. [Caddy-Dokumentation](https://caddyserver.com/docs/running)
 
@@ -271,4 +279,4 @@ Android speichert diese Zugangsdaten zusammen mit Server/Konto und Ablaufzeit AE
 
 Bei erfolgreicher Synchronisierung beschafft die App den Zugang, wenn er fehlt oder weniger als einen Tag Restlaufzeit hat. Der Server kann dabei denselben noch gültigen Token liefern; er ersetzt abgelaufene bzw. bei der Ausgabe als widerrufen erkannte Tokens. Bei einem IGDB-401 verwirft Android den Token, ohne den Sammlungs-Login abzumelden. Erneut suchen oder synchronisieren, sobald der Server erreichbar ist. Ohne gültigen Token und ohne Serververbindung bleibt manuelles Anlegen möglich.
 
-Für die direkte IGDB-Suche braucht die Android-App einen passenden Sammlungsserver. Ein separater Cloud-Dienst ist dafür nicht erforderlich.
+Diese Schritte gelten für die Token-Bereitstellung im Servermodus. Im [eigenständigen Modus](#eigenständig-starten) hinterlegst du deinen eigenen IGDB-Zugang in Android.

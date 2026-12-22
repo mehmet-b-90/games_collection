@@ -1,5 +1,6 @@
 package de.gamescollection.viewer
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -18,9 +19,13 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.net.ssl.SSLException
 
 internal data class CollectionDetailPage(val previous: Game?, val next: Game?, val position: Int, val total: Int)
@@ -28,6 +33,7 @@ internal data class CollectionDetailPage(val previous: Game?, val next: Game?, v
 data class ViewerState(
     val server: String = "", val username: String? = null, val busy: Boolean = false,
     val serverCertificate: String? = null,
+    val local: Boolean = false, val localReady: Boolean = false,
     val administrationOnly: Boolean = false,
     val totpRequired: Boolean = false, val supportsTotp: Boolean = false,
     val privacyEnabled: Boolean = false, val imprintEnabled: Boolean = false,
@@ -45,13 +51,22 @@ data class ViewerState(
     val defaultsMessage: String? = null,
     val genreMessage: String? = null,
     val summary: CollectionSummary = CollectionSummary()
-)
+) {
+    val hasCollection: Boolean get() = localReady || username != null
+}
 
 class CollectionViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("viewer", Context.MODE_PRIVATE)
     private val persistence = SessionStore(application)
     private val igdbStore = SessionStore(application, "igdb_access", strict = true)
+    private val localIgdbStore = SessionStore(application, "local_igdb_access", strict = true)
     private val igdb = IgdbClient()
+    private val localIgdbMutex = Mutex()
+    private var confirmedLocalReleases = emptySet<Int>()
+    internal var localWishEntries by mutableStateOf<List<WishEntry>>(emptyList())
+        private set
+    internal var localIgdbRevision by mutableIntStateOf(0)
+        private set
     private val offlineStore = OfflineStore(application)
     private var offline: OfflineCollection? = null
     private var api: ApiClient? = null
@@ -84,6 +99,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     private var filterJob: Job? = null
     private var genreRefreshJob: Job? = null
     var state by mutableStateOf(ViewerState(server = preferences.getString("server", "").orEmpty(),
+        local = preferences.getBoolean("local_mode", false),
         serverCertificate = preferences.getString("server_certificate", null),
         theme = preferences.getString("native_theme", "cinematic").orEmpty(),
         showCoverStatus = preferences.getBoolean("show_cover_status", true),
@@ -108,6 +124,13 @@ class CollectionViewModel(application: Application, private val savedState: Save
         state = state.copy(busy = true)
         viewModelScope.launch {
             try {
+                if (state.local) {
+                    val collection = withContext(Dispatchers.IO) { offlineStore.read(LOCAL_OWNER) }
+                        ?: error("Lokale Sammlung fehlt.")
+                    publishLocal(collection)
+                    state = state.copy(busy = false)
+                    return@launch
+                }
                 val cachedOwner = preferences.getString("offline_owner", null)
                 if (cachedOwner != null && cachedOwner.startsWith(state.server + "|")) {
                     offline = withContext(Dispatchers.IO) { offlineStore.read(cachedOwner) }
@@ -135,12 +158,15 @@ class CollectionViewModel(application: Application, private val savedState: Save
                 val message = when (error) {
                     is SSLException -> ServerCertificate.connectionError(error, state.serverCertificate != null)
                     is ApiException -> error.message.orEmpty()
-                    is IOException -> if (state.administrationOnly) "Der Server ist derzeit nicht erreichbar."
-                        else "Server nicht erreichbar. Lokal gespeicherte Änderungen bleiben erhalten. Synchronisiere später erneut."
+                    is IOException -> when {
+                        state.local -> "Der Vorgang konnte nicht abgeschlossen werden. Prüfe den Dateizugriff und versuche es erneut."
+                        state.administrationOnly -> "Der Server ist derzeit nicht erreichbar."
+                        else -> "Server nicht erreichbar. Lokal gespeicherte Änderungen bleiben erhalten. Synchronisiere später erneut."
+                    }
                     is IllegalStateException -> error.message.orEmpty()
                     else -> "Die Serverantwort konnte nicht verarbeitet werden. Prüfe, ob Server und App aktuell sind."
                 }
-                if (error is ApiException && error.status == 401 && state.username != null) {
+                if (error is ApiException && error.status == 401 && !state.local && state.username != null) {
                     withContext(Dispatchers.IO) { api?.clearSession() }
                     resetAccount(preserveDraft = true)
                     state = state.copy(username = null, games = emptyList(), summary = CollectionSummary(),
@@ -153,11 +179,195 @@ class CollectionViewModel(application: Application, private val savedState: Save
         }
     }
 
+    @SuppressLint("UseKtx") // Check the disk commit before opening the local collection.
+    internal fun startLocal(clientId: String? = null, token: String? = null) = action {
+        check(state.server.isEmpty() && !state.local)
+        if (clientId != null && token != null) configureLocalIgdb(clientId, token)
+        val collection = withContext(Dispatchers.IO) {
+            val value = offlineStore.read(LOCAL_OWNER) ?: newLocalCollection().also(offlineStore::write)
+            check(preferences.edit().putBoolean("local_mode", true).commit()) {
+                "Der eigenständige Modus konnte nicht gespeichert werden."
+            }
+            value
+        }
+        publishLocal(collection)
+    }
+
+    private suspend fun publishLocal(collection: OfflineCollection) {
+        owner = LOCAL_OWNER
+        offline = collection
+        editor = EditorState.restoreForOwner(savedState["editor"], savedState["editor_owner"], LOCAL_OWNER)
+        state = state.copy(local = true, gameDefaults = cachedDefaults(LOCAL_OWNER), supportsGameDefaults = true,
+            supportsWishlist = true, igdbStatus = LOCAL_TOKEN_MISSING)
+        cachedIgdb()?.let(::showIgdbExpiry)
+        publishOffline()
+        state = state.copy(localReady = true)
+    }
+
+    internal fun saveLocalIgdb(clientId: String, token: String, saved: () -> Unit) = action {
+        check(state.localReady)
+        configureLocalIgdb(clientId, token)
+        showIgdbExpiry(checkNotNull(cachedIgdb()))
+        localIgdbRevision++
+        saved()
+    }
+
+    private suspend fun configureLocalIgdb(clientId: String, token: String) {
+        try {
+            withContext(Dispatchers.IO) {
+                val credentials = igdb.validateLocal(clientId.trim(), token.trim())
+                localIgdbMutex.withLock { localIgdbStore.write(listOf(credentials.encode())) }
+            }
+        } catch (error: CancellationException) { throw error }
+        catch (error: IgdbException) {
+            error(if (error.expired) LOCAL_TOKEN_EXPIRED else error.message.orEmpty())
+        } catch (_: IOException) {
+            error("IGDB oder Twitch ist derzeit nicht erreichbar. Prüfe deine Internetverbindung.")
+        } catch (_: org.json.JSONException) {
+            error("Der IGDB-Zugang konnte nicht geprüft werden. Prüfe die Client-ID und das App Access Token.")
+        } catch (_: IllegalArgumentException) {
+            error("Dieses App Access Token ist ungültig oder läuft in Kürze ab.")
+        }
+    }
+
+    internal fun exportLocal(uri: Uri, exported: () -> Unit) = action {
+        val collection = checkNotNull(offline?.takeIf { it.owner == LOCAL_OWNER })
+        try {
+            withContext(Dispatchers.IO) {
+                val content = LocalBackup.encode(collection)
+                val resolver = getApplication<Application>().contentResolver
+                checkNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(content) }
+            }
+        } catch (error: CancellationException) { throw error }
+        catch (error: IllegalStateException) {
+            error(error.message?.takeIf { it == "Die Sicherung überschreitet 32 MiB." }
+                ?: "Die Sicherungsdatei konnte nicht geschrieben werden.")
+        } catch (_: Exception) { error("Die Sicherungsdatei konnte nicht geschrieben werden.") }
+        exported()
+    }
+
+    internal fun restoreLocal(uri: Uri, restored: () -> Unit) = action {
+        check(state.localReady)
+        val collection = try {
+            withContext(Dispatchers.IO) {
+                val resolver = getApplication<Application>().contentResolver
+                checkNotNull(resolver.openInputStream(uri)).use(LocalBackup::read)
+            }
+        } catch (error: CancellationException) { throw error }
+        catch (_: Exception) {
+            error("Die Datei konnte nicht gelesen werden. Wähle eine gültige Games-Collection-Sicherung bis 32 MiB.")
+        }
+        confirmedLocalReleases = emptySet()
+        persist(collection)
+        searchResults = emptyList()
+        clearLinkSearch()
+        filter = CollectionFilter()
+        calculateVisible()
+        updateEditor(EditorState())
+        restored()
+    }
+
+    private fun localToday() = LocalDate.now(ZoneId.of("Europe/Berlin"))
+
+    private fun publishLocalWishes() {
+        val today = localToday()
+        localWishEntries = offline?.localWishes.orEmpty().map { wish ->
+            wish.entry(wish.game.igdbId in confirmedLocalReleases, today)
+        }
+    }
+
+    internal fun chooseLocalWish(game: Game, chosen: (List<WishRelease>) -> Unit) = action {
+        check(state.localReady)
+        val id = checkNotNull(game.igdbId)
+        val options = localMetadata { igdb.releases(it, listOf(id))[id].orEmpty() }.getOrNull().orEmpty()
+        chosen(options + WishRelease.OPEN)
+    }
+
+    internal fun saveLocalWish(game: Game, release: WishRelease, saved: () -> Unit) = action {
+        val collection = checkNotNull(offline?.takeIf { it.owner == LOCAL_OWNER })
+        if (collection.localWishes.none { it.game.igdbId == game.igdbId }) {
+            val id = checkNotNull(game.igdbId)
+            val today = localToday()
+            if (release.day != null) confirmedLocalReleases += id
+            persist(collection.copy(localWishes = collection.localWishes +
+                LocalWish(game, release, today, seen = release.day?.let { it <= today } == true)))
+        }
+        saved()
+    }
+
+    internal fun removeLocalWish(game: Game) = action {
+        val collection = checkNotNull(offline?.takeIf { it.owner == LOCAL_OWNER })
+        persist(collection.copy(localWishes = collection.localWishes.filterNot { it.game.igdbId == game.igdbId }))
+    }
+
+    internal fun markLocalWishesSeen(items: List<WishEntry>) = action {
+        val collection = checkNotNull(offline?.takeIf { it.owner == LOCAL_OWNER })
+        val ids = items.map { it.game.igdbId }.toSet()
+        persist(collection.copy(localWishes = collection.localWishes.map {
+            if (it.game.igdbId in ids) it.copy(seen = true) else it
+        }))
+    }
+
+    internal fun refreshLocalWishes() {
+        val collection = offline?.takeIf { it.owner == LOCAL_OWNER } ?: return
+        val ids = collection.localWishes.filter { it.release.platform > 0 || it.release.region.isNotEmpty() }
+            .mapNotNull { it.game.igdbId }
+        if (ids.isEmpty()) return
+        action {
+            val options = localMetadata { igdb.releases(it, ids) }.getOrNull().orEmpty()
+            confirmedLocalReleases = options.keys
+            val updated = collection.localWishes.map { wish ->
+                val candidates = options[wish.game.igdbId] ?: return@map wish
+                val release = candidates.find { it.platform == wish.release.platform && it.region == wish.release.region }
+                    ?: wish.release.copy(day = null, description = wish.release.description.substringBeforeLast(" · ") + " · Termin offen")
+                wish.copy(release = release)
+            }
+            if (updated != collection.localWishes) persist(collection.copy(localWishes = updated))
+            else publishLocalWishes()
+        }
+    }
+
+    private suspend fun <T> localMetadata(load: suspend (IgdbCredentials) -> T): Result<T> {
+        val credentials = cachedIgdb()
+        if (credentials == null || !credentials.valid()) {
+            if (credentials != null) showIgdbExpiry(credentials)
+            return Result.failure(IgdbException(state.igdbStatus))
+        }
+        return try { Result.success(withContext(Dispatchers.IO) { load(credentials) }) }
+        catch (error: CancellationException) { throw error }
+        catch (error: IgdbException) {
+            if (error.expired) invalidateLocalIgdb(credentials)
+            Result.failure(if (error.expired) IgdbException(LOCAL_TOKEN_EXPIRED, true) else error)
+        } catch (error: Exception) { Result.failure(error) }
+    }
+
+    private suspend fun invalidateLocalIgdb(credentials: IgdbCredentials) {
+        localIgdbMutex.withLock {
+            if (cachedIgdb()?.token == credentials.token) {
+                withContext(Dispatchers.IO) { localIgdbStore.write(emptyList()) }
+                state = state.copy(igdbStatus = LOCAL_TOKEN_EXPIRED)
+            }
+        }
+    }
+
+    internal suspend fun localDurations(id: Int) = localMetadata { igdb.durations(it, id) }
+    internal suspend fun localAddons(id: Int) = localMetadata { igdb.addons(it, id) }
+
+    internal fun cacheLocalMetadata(id: Int, igdbId: Int, durations: IgdbDurations? = null,
+        addons: List<GameAddon>? = null) {
+        val value = offline?.takeIf { it.owner == LOCAL_OWNER } ?: return
+        val game = value.games.firstOrNull { it.id == id && it.igdbId == igdbId } ?: return
+        val updated = game.copy(igdbPlaytime = durations ?: game.igdbPlaytime,
+            igdbAddons = addons?.let { addonOptions(it, game.igdbAddons, game.addonIdsForCatalog) } ?: game.igdbAddons)
+        if (updated != game) action { persist(value.copy(games = value.games.map { if (it.id == id) updated else it })) }
+    }
+
     fun connect(
         address: String = state.server,
         allowHttp: Boolean = address.startsWith("http://"),
         certificate: String? = state.serverCertificate.takeIf { address == state.server }
     ) {
+        if (state.local) return
         val normalized = try { ServerAddress.normalize(address, allowHttp) }
         catch (error: IllegalArgumentException) { state = state.copy(error = error.message); return }
         if (certificate != null && !normalized.startsWith("https://")) {
@@ -281,6 +491,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         val games = withContext(Dispatchers.Default) { value.visible() }
         val summary = withContext(Dispatchers.Default) { CollectionSummary.from(games) }
         state = state.copy(games = games, platforms = value.platforms, queue = value.queue, summary = summary)
+        if (state.local) publishLocalWishes()
         calculateVisible()
     }
 
@@ -703,7 +914,11 @@ class CollectionViewModel(application: Application, private val savedState: Save
     fun changeStatus(gameId: Int, status: String) = action {
         check(editor.pending == null) { "Bitte kläre zuerst den offenen Vorgang im Spieldialog." }
         val value = offline ?: error("Bitte lade deine Sammlung zunächst einmal online.")
-        val next = value.changeStatus(gameId, status)
+        val next = if (state.local) {
+            check(status in GAME_STATUSES)
+            val game = value.games.firstOrNull { it.id == gameId } ?: error("Dieser Titel ist nicht mehr in deiner Sammlung.")
+            value.writeLocally(game.copy(status = status), deleting = false)
+        } else value.changeStatus(gameId, status)
         if (next == value) return@action
         persist(next)
         if (state.connected) synchronize()
@@ -713,8 +928,9 @@ class CollectionViewModel(application: Application, private val savedState: Save
         val value = offline ?: error("Bitte lade deine Sammlung zunächst einmal online.")
         val updated = game.withCopies(game.ownedCopies)
         if (state.connected) api!!.requireGameWriteSupport(updated)
-        persist(value.enqueue(updated, deleting = false))
-        updateEditor(editor.copy(game = updated, editing = false))
+        val next = if (state.local) value.writeLocally(updated, deleting = false) else value.enqueue(updated, deleting = false)
+        persist(next)
+        updateEditor(editor.copy(game = if (state.local) next.games.first { it.id == updated.id } else updated, editing = false))
         saved()
         if (state.connected) synchronize()
     }
@@ -722,6 +938,11 @@ class CollectionViewModel(application: Application, private val savedState: Save
     fun retryWrite() { editor.pending?.let(::write) }
     private fun write(proposed: PendingGameWrite) = action {
         val value = offline ?: error("Bitte lade deine Sammlung zunächst einmal online.")
+        if (state.local) {
+            persist(value.writeLocally(proposed.game, deleting = proposed.deleting))
+            updateEditor(EditorState())
+            return@action
+        }
         val legacy = editor.pending
         if (legacy == null && !proposed.deleting && state.connected) api!!.requireGameWriteSupport(proposed.game)
         if (!proposed.deleting && proposed.game.customCoverEdit != null && state.connected) requireCoverSupport()
@@ -737,13 +958,15 @@ class CollectionViewModel(application: Application, private val savedState: Save
 
     private suspend fun cachedIgdb(): IgdbCredentials? {
         val account = owner ?: return null
-        return withContext(Dispatchers.IO) { IgdbCredentials.restore(igdbStore.read().firstOrNull(), account) }
+        val store = if (account == LOCAL_OWNER) localIgdbStore else igdbStore
+        return withContext(Dispatchers.IO) { IgdbCredentials.restore(store.read().firstOrNull(), account) }
     }
 
     private fun showIgdbExpiry(value: IgdbCredentials) {
         val date = java.time.Instant.ofEpochMilli(value.expiresAt).atZone(java.time.ZoneId.systemDefault())
             .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
         state = state.copy(igdbStatus = if (value.valid()) "Direkte IGDB-Suche verfügbar bis $date. Internet erforderlich."
+            else if (state.local) LOCAL_TOKEN_EXPIRED
             else "IGDB-Zugang abgelaufen. Zum Erneuern mit dem Server verbinden.")
     }
 
@@ -789,7 +1012,8 @@ class CollectionViewModel(application: Application, private val savedState: Save
         action {
             publish(emptyList())
             val cached = cachedIgdb()
-            val credentials = if (cached?.valid() == true) cached else prepareIgdb()
+            val credentials = if (cached?.valid() == true) cached else if (state.local) null else prepareIgdb()
+            if (state.local && cached != null && credentials == null) showIgdbExpiry(cached)
             if (credentials == null) {
                 state = state.copy(error = state.igdbStatus)
                 return@action
@@ -800,12 +1024,16 @@ class CollectionViewModel(application: Application, private val savedState: Save
             } catch (error: CancellationException) { throw error }
             catch (error: IgdbException) {
                 if (error.expired) {
-                    withContext(Dispatchers.IO) { igdbStore.write(emptyList()) }
-                    state = state.copy(igdbStatus = error.message.orEmpty())
+                    if (state.local) invalidateLocalIgdb(credentials)
+                    else {
+                        withContext(Dispatchers.IO) { igdbStore.write(emptyList()) }
+                        state = state.copy(igdbStatus = error.message.orEmpty())
+                    }
                 }
-                state = state.copy(error = error.message)
+                state = state.copy(error = if (state.local && error.expired) LOCAL_TOKEN_EXPIRED else error.message)
             } catch (_: IOException) {
-                state = state.copy(error = "IGDB ist nicht erreichbar. Prüfe deine Internetverbindung. Dein Sammlungs-Login bleibt erhalten.")
+                state = state.copy(error = if (state.local) "IGDB ist nicht erreichbar. Prüfe deine Internetverbindung."
+                    else "IGDB ist nicht erreichbar. Prüfe deine Internetverbindung. Dein Sammlungs-Login bleibt erhalten.")
             } catch (_: Exception) {
                 state = state.copy(error = "Die IGDB-Suche konnte nicht verarbeitet werden. Prüfe Titel oder numerische IGDB-ID.")
             }
@@ -958,11 +1186,11 @@ class CollectionViewModel(application: Application, private val savedState: Save
 
     fun saveGameDefaults(values: GameDefaults) = action {
         state = state.copy(defaultsMessage = null)
-        check(state.connected && state.supportsGameDefaults) {
+        check(state.localReady || (state.connected && state.supportsGameDefaults)) {
             "Zum Speichern der Standardwerte bitte mit einem aktuellen Server verbinden."
         }
         val account = checkNotNull(owner)
-        val saved = withContext(Dispatchers.IO) { api!!.saveGameDefaults(values) }
+        val saved = if (state.local) values else withContext(Dispatchers.IO) { api!!.saveGameDefaults(values) }
         preferences.edit { putString("game_defaults:$account", saved.json().toString()) }
         state = state.copy(gameDefaults = saved, defaultsMessage = "Standardwerte gespeichert.")
     }
