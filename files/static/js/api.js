@@ -14,9 +14,15 @@ async function refreshCsrfToken() {
     if (!result.csrf_token) {
         throw new Error('Das Sicherheitstoken konnte nicht erneuert werden. Bitte lade die Seite neu.');
     }
-    csrfToken = result.csrf_token;
+    updateCsrfToken(result.csrf_token);
+}
+
+export function updateCsrfToken(value) {
+    if (!value) return;
+    csrfToken = value;
     const meta = document.querySelector('meta[name="csrf-token"]');
     if (meta) meta.content = csrfToken;
+    document.querySelectorAll('input[name="csrf_token"]').forEach(input => { input.value = csrfToken; });
 }
 
 export async function apiFetch(url, options = {}) {

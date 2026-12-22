@@ -397,6 +397,7 @@
             <div class="settings-tabs" role="tablist" aria-label="Einstellungskategorien"><button type="button" id="settings-tab-appearance" role="tab" aria-controls="settings-appearance" aria-selected="true" tabindex="0">Darstellung</button>
 <button type="button" id="settings-tab-defaults" role="tab" aria-controls="settings-defaults" aria-selected="false" tabindex="-1">Spielvorgaben</button>
 <button type="button" id="settings-tab-profile" role="tab" aria-controls="settings-profile" aria-selected="false" tabindex="-1">Konto</button>
+<button type="button" id="settings-tab-security" role="tab" aria-controls="settings-security" aria-selected="false" tabindex="-1">Sicherheit</button>
 <button type="button" id="settings-tab-info" role="tab" aria-controls="settings-info" aria-selected="false" tabindex="-1">Info</button>
 </div>
             <div class="modal-body account-settings"><section id="settings-appearance" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-appearance">                <fieldset class="theme-picker">
@@ -433,8 +434,6 @@
                 <div class="settings-field-grid">
                 <label>Benutzername<input type="text" id="accountUsername" value="{{ current_user.username }}" minlength="3" maxlength="150"></label>
                 <label>Aktuelles Passwort<input type="password" id="accountCurrentPassword" autocomplete="current-password"><small>Wird zum Speichern persönlicher Daten und zum Löschen benötigt.</small></label>
-                <label><span>Neues Passwort <small>optional</small></span><input type="password" id="accountNewPassword" minlength="8" autocomplete="new-password"></label>
-                <label>Neues Passwort bestätigen<input type="password" id="accountNewPasswordConfirm" minlength="8" autocomplete="new-password"></label>
 </div>
                 {% if config.STEAM_WEB_API_KEY or steam_account %}{% include 'steam_settings.html' %}{% endif %}
                 <div class="steam-settings">
@@ -450,6 +449,19 @@
                 <button type="button" class="secondary-action account-logout-action" onclick="document.getElementById('logoutForm').requestSubmit()">↪ Abmelden</button>
                 <div class="danger-zone"><div><strong>Konto löschen</strong><small>Löscht dein Konto und deine gesamte Sammlung dauerhaft.</small></div><button type="button" class="danger-action" onclick="deleteOwnAccount()">Konto löschen</button></div>
 </section>
+                <section id="settings-security" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-security" hidden>
+                    {% include 'totp_settings.html' %}
+                    <form id="passwordChangeForm" class="security-box" method="post">
+                        <h3>Passwort ändern</h3>
+                        <label>Aktuelles Passwort<input type="password" name="current_password" required autocomplete="current-password"></label>
+                        <div class="settings-field-grid">
+                            <label>Neues Passwort<input type="password" name="new_password" required minlength="8" maxlength="4096" autocomplete="new-password"></label>
+                            <label>Neues Passwort bestätigen<input type="password" name="new_password_confirm" required minlength="8" maxlength="4096" autocomplete="new-password"></label>
+                        </div>
+                        <button type="submit" class="secondary-action">Passwort speichern</button>
+                        <p role="status" hidden></p>
+                    </form>
+                </section>
                 <section id="settings-info" class="settings-panel" role="tabpanel" aria-labelledby="settings-tab-info" tabindex="0" hidden>
                     <div class="settings-info-heading">
                         <img class="brand-mark" src="{{ url_for('static', filename='icons/app-icon-192.png') }}" width="48" height="48" alt="">

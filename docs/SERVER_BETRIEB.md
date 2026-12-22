@@ -80,6 +80,18 @@ Die Startmigration ergänzt `login_throttle` mit kurzlebigen, per HMAC abgeleite
 
 Erstelle den App-Container nach der Änderung der `.env` neu (`docker compose up -d --force-recreate games_collection`). Prüfe bei öffentlichem Betrieb über die HTTPS-Adresse mit `SESSION_COOKIE_SECURE=true` sowohl die Web- als auch die Android-Anmeldung. Die Drosselung greift nur bei Anmeldeversuchen und ändert den Registrierungsmodus nicht.
 
+## Zwei-Faktor-Anmeldung mit Authenticator-App
+
+Im Web steht die Funktion unter **Einstellungen → Sicherheit**, in der Android-App unter **Profil → Einstellungen → Sicherheit**. Admins finden sie auch in **Serververwaltung → Sicherheit**. Sie ist pro Konto freiwillig und gilt für beide Clients. Für die öffentliche Instanz HTTPS und `SESSION_COOKIE_SECURE=true` verwenden. Vor der Aktivierung den Server und alle verwendeten Android-Installationen auf einen Stand mit TOTP-Unterstützung bringen. Ältere Android-Builds zeigen für geschützte Konten einen Update-Hinweis.
+
+1. **Einrichten** wählen, das aktuelle Passwort bestätigen und den QR-Code mit der Authenticator-App scannen. Auf demselben Gerät kann der Einrichtungsschlüssel kopiert und manuell eingetragen werden.
+2. Einen gültigen sechsstelligen Code bestätigen. Danach die zehn Wiederherstellungscodes an einem sicheren Ort getrennt vom Handy aufbewahren. Die Liste wird einmal angezeigt.
+3. Nach der Passwortprüfung den aktuellen Authenticator-Code oder einen noch unbenutzten Wiederherstellungscode eingeben. Die Codeabfrage läuft nach fünf Minuten ab. Die bestehende Drosselung nutzt für Codeversuche eigene Zähler pro Konto und Quell-IP, die Web und Android gemeinsam verwenden.
+
+Zum Erneuern der Wiederherstellungscodes sind das aktuelle Passwort und ein gültiger Code erforderlich. Die bisherigen Codes verfallen. Beim Verlust des Geräts kann man sich mit einem Wiederherstellungscode anmelden. Innerhalb von fünf Minuten reicht dann das aktuelle Passwort, um TOTP zu deaktivieren und anschließend eine neue Authenticator-App einzurichten. Das funktioniert auch mit dem letzten Wiederherstellungscode. Aktivieren und Deaktivieren lassen die aktuelle Sitzung bestehen und widerrufen alle anderen bestehenden Sitzungen einschließlich dauerhafter Anmeldungen. Ein Admin-Passwort-Reset ändert den zweiten Faktor nicht.
+
+Beim Start erstellt der Server die zusätzlichen SQLite-Tabellen `account_security` und `totp_challenge` transaktional. Bestehende Konten und Sammlungen bleiben erhalten. Die Datenbank enthält verschlüsselte Einrichtungsschlüssel und Hashes der Wiederherstellungscodes. Der Schlüssel für die Verschlüsselung wird getrennt nach Zweck aus `SECRET_KEY` abgeleitet. Sichere deshalb die private Serverumgebung zusammen mit dem Datenbankstand. Vor einer geplanten Änderung von `SECRET_KEY` TOTP deaktivieren und nach der Umstellung erneut einrichten. Falls der bisherige Schlüssel unwiederbringlich verloren ist, bleibt der Weg über einen gültigen Wiederherstellungscode verfügbar. Die Serveruhr muss korrekt synchronisiert sein. Einen älteren Server mit demselben Bestand nicht parallel betreiben, da er die TOTP-Einstellung nicht durchsetzt.
+
 ## Admin-Passwort ändern oder zurücksetzen
 
 Unter **Serververwaltung → Sicherheit** gibst du das aktuelle Passwort und zweimal das neue ein. Dort kannst du auch deinen eigenen Benutzernamen ändern.

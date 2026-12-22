@@ -68,6 +68,24 @@ class NativeClientTest {
         }
     }
 
+    @Test fun totpChallengeRotatesCsrfAndCompletesLoginWithoutResendingThePassword() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(json("""{"api_version":1,"csrf_token":"initial","authenticated":false}"""))
+            server.enqueue(json("""{"error":"Code erforderlich","code":"totp_required","csrf_token":"challenge"}""")
+                .setResponseCode(403))
+            server.enqueue(json("""{"csrf_token":"complete","authenticated":true}"""))
+            val api = ApiClient.create(server.url("/").toString(), MemoryCookies())
+            assertThrows(TotpRequired::class.java) { runBlocking { api.login("Tester", "password", true) } }
+            assertTrue(api.loginTotp("123456").getBoolean("authenticated"))
+            assertEquals("/api/session", server.takeRequest().path)
+            assertEquals("initial", server.takeRequest().getHeader("X-CSRFToken"))
+            val second = server.takeRequest()
+            assertEquals("/api/session/totp", second.path)
+            assertEquals("challenge", second.getHeader("X-CSRFToken"))
+            assertEquals("""{"code":"123456"}""", second.body.readUtf8())
+        }
+    }
+
     @Test fun loginWaitMessageIsShownWithoutRetryingTheRequest() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(json("""{"api_version":1,"csrf_token":"login-token","authenticated":false}"""))

@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
 class ApiException(val status: Int, message: String) : IOException(message)
+internal class TotpRequired : IOException()
 
 class ServerCookies(private val base: HttpUrl, private val persistence: CookiePersistence) : CookieJar {
     private val entries = mutableListOf<Cookie>()
@@ -112,11 +113,28 @@ class ApiClient private constructor(
     }
     suspend fun login(username: String, password: String, remember: Boolean): JSONObject {
         if (csrf.isEmpty()) session()
-        val result = JSONObject(request("POST", "/api/session", JSONObject()
+        return acceptLogin(request("POST", "/api/session", JSONObject()
             .put("username", username).put("password", password).put("remember", remember)))
+    }
+    private fun acceptLogin(body: String): JSONObject {
+        val result = JSONObject(body)
         csrf = result.getString("csrf_token")
         readCapabilities(result.optJSONObject("capabilities"))
         return result
+    }
+    internal suspend fun loginTotp(code: String): JSONObject = acceptLogin(request("POST", "/api/session/totp",
+        JSONObject().put("code", code)))
+    internal suspend fun cancelTotpLogin() {
+        acceptLogin(request("DELETE", "/api/session/totp"))
+    }
+    internal suspend fun totpStatus(): JSONObject = JSONObject(request("GET", "/api/account/security"))
+    internal suspend fun changeTotp(payload: JSONObject): JSONObject =
+        JSONObject(request("POST", "/api/account/security/totp", payload)).also { result ->
+            result.text("csrf_token").takeIf { it.isNotEmpty() }?.let { csrf = it }
+        }
+    internal suspend fun changePassword(current: String, password: String, confirmation: String) {
+        request("PUT", "/api/account", JSONObject().put("current_password", current)
+            .put("new_password", password).put("new_password_confirm", confirmation))
     }
     suspend fun logout() {
         try { request("DELETE", "/api/session") } finally { clearSession() }
@@ -259,7 +277,12 @@ class ApiClient private constructor(
         if (response.code in 300..399) throw ApiException(response.code,
             "Der Server leitet die Anfrage um. Prüfe HTTPS und die vollständige Serveradresse.")
         if (response.code !in 200..299) {
-            val message = runCatching { JSONObject(body).getString("error") }.getOrNull()
+            val error = runCatching { JSONObject(body) }.getOrNull()
+            if (method == "POST" && path == "/api/session" && response.code == 403 && error?.optString("code") == "totp_required") {
+                csrf = error.getString("csrf_token")
+                throw TotpRequired()
+            }
+            val message = error?.text("error")?.takeIf { it.isNotEmpty() }
             throw ApiException(response.code, message ?: if (response.code == 404) "API nicht gefunden. Bitte aktualisiere den Games-Collection-Server." else "Der Server antwortet mit HTTP ${response.code}.")
         }
         if (response.contentType?.contains("application/json") != true) {

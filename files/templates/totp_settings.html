@@ -1,0 +1,46 @@
+<section id="totpSettings" class="security-box" data-enabled="{{ 'true' if current_user.security and current_user.security.secret else 'false' }}" data-recent-recovery="{{ 'true' if totp_recent_recovery else 'false' }}">
+    <div class="security-heading"><h3>Zwei-Faktor-Anmeldung</h3><span data-totp-status></span></div>
+    <div data-totp-view="status">
+        <p data-totp-description></p>
+        <div class="security-actions">
+            <button type="button" class="primary-action" data-totp-open="start">Einrichten</button>
+            <button type="button" class="secondary-action" data-totp-open="recover">Wiederherstellungscodes erneuern</button>
+            <button type="button" class="secondary-action" data-totp-open="disable">Deaktivieren</button>
+        </div>
+    </div>
+    <form method="post" data-totp-view="verify" hidden>
+        <p data-totp-instructions></p>
+        <label>Aktuelles Passwort<input type="password" name="password" required autocomplete="current-password"></label>
+        <label data-totp-verify-code hidden>Authenticator- oder Wiederherstellungscode<input name="code" maxlength="64" autocomplete="one-time-code" spellcheck="false"></label>
+        <div class="security-actions">
+            <button type="button" class="secondary-action" data-totp-back>Abbrechen</button>
+            <button type="submit" class="primary-action" data-totp-verify-label>Passwort bestätigen</button>
+        </div>
+    </form>
+    <form method="post" data-totp-view="setup" hidden>
+        <div class="security-enrollment">
+            <img data-totp-qr width="150" height="150" alt="QR-Code zum Einrichten der Authenticator-App">
+            <div>
+                <h4>Authenticator-App verbinden</h4>
+                <p>Scanne den QR-Code oder gib den Einrichtungsschlüssel in deiner App ein.</p>
+                <details><summary>Einrichtungsschlüssel anzeigen</summary><code data-totp-key></code></details>
+            </div>
+        </div>
+        <label>6-stelliger Code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+        <div class="security-actions">
+            <button type="button" class="secondary-action" data-totp-back>Abbrechen</button>
+            <button type="submit" class="primary-action">Code bestätigen und aktivieren</button>
+        </div>
+    </form>
+    <div data-totp-view="codes" hidden>
+        <h4>Wiederherstellungscodes sichern</h4>
+        <p>Bewahre die Codes getrennt vom Handy auf. Jeder Code funktioniert einmal. Diese Liste wird nur jetzt angezeigt.</p>
+        <pre data-totp-codes></pre>
+        <div class="security-actions">
+            <button type="button" class="secondary-action" data-totp-copy>Codes kopieren</button>
+            <button type="button" class="primary-action" data-totp-back>Fertig</button>
+        </div>
+    </div>
+    <p data-totp-feedback role="status" hidden></p>
+</section>
+<script type="module" src="{{ url_for('static', filename='js/security.js') }}"></script>

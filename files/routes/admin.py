@@ -17,7 +17,8 @@ from sqlalchemy.dialects.sqlite import insert
 from ..database import api_error, commit_changes, log_exception
 from ..extensions import db
 from ..imprint import imprint_settings, validate_imprint
-from ..models import Game, GameCopy, Imprint, PrivacyPolicy, RegistrationInvite, RegistrationPolicy, RegistrationRequest, User, Wish
+from ..models import (AccountSecurity, Game, GameCopy, Imprint, PrivacyPolicy, RegistrationInvite, RegistrationPolicy,
+                      RegistrationRequest, User, Wish)
 from ..privacy import MAX_PRIVACY_MARKDOWN, get_privacy_policy
 from ..registration import (DEFAULT_INVITE_DAYS, MAX_INVITE_DAYS, REGISTRATION_MODES, get_policy, mail_settings,
                             notify_registration_request, send_registration_mail, token_digest)
@@ -155,7 +156,7 @@ def decide_registration_request(pending_id, decision):
         return api_error('Diese Anfrage wurde bereits bearbeitet.', 404)
     if decision == 'approve':
         db.session.add(User(username=pending.username, username_key=pending.username_key,
-                            password=pending.password, is_admin=False))
+                            password=pending.password, is_admin=False, security=AccountSecurity(session_version=uuid4().hex)))
     return commit_changes('Der Benutzername ist bereits vergeben. Die Anfrage kann abgelehnt werden.') or {'status': decision}
 
 

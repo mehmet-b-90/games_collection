@@ -15,9 +15,31 @@ class User(UserMixin, db.Model):
     is_admin = db.Column(db.Boolean, nullable=False, default=False)
     ui_theme = db.Column(db.String(20), nullable=False, default='cinematic', server_default='cinematic')
     games = db.relationship('Game', backref='owner', cascade='all, delete-orphan', passive_deletes=True)
+    security = db.relationship('AccountSecurity', uselist=False, cascade='all, delete-orphan', passive_deletes=True)
+
+    def get_id(self):
+        version = self.security.session_version if self.security else None
+        return f'{self.id}:{version}' if version else str(self.id)
 
     def to_dict(self):
         return {'id': self.id, 'username': self.username, 'is_admin': self.is_admin}
+
+
+class AccountSecurity(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)
+    session_version = db.Column(db.String(32))
+    secret = db.Column(db.LargeBinary)
+    last_step = db.Column(db.Integer)
+    recovery_hashes = db.Column(db.JSON, nullable=False, default=list)
+    pending = db.Column(db.JSON)
+
+
+class TotpChallenge(db.Model):
+    id = db.Column(db.String(43), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    session_version = db.Column(db.String(32), nullable=False)
+    password_tag = db.Column(db.String(64), nullable=False)
+    expires_at = db.Column(db.Integer, nullable=False, index=True)
 
 
 class LoginThrottle(db.Model):

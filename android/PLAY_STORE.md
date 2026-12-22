@@ -22,9 +22,17 @@ Stand: **20.10.2026**. Der interne Test ist aktiv. Eine öffentliche Produktions
 
 Der Eintrag dokumentiert den ersten internen Test vom Oktober 2026. Die aktuelle direkte APK steht im oben verlinkten GitHub-Release.
 
+## Signiertes App-Bundle 0.60 – 20.12.2026
+
+Das aktuelle lokale App-Bundle aus Commit `e12442d` liegt unter `android/app/build/outputs/bundle/release/app-release.aab`. `bundletool` bestätigte Paket `de.gamescollection.viewer`, Version 0.60 und VersionCode 16. Die Signatur entspricht dem bisherigen Uploadzertifikat. Das R8-Mapping im Bundle ist bytegleich mit der lokalen `mapping.txt`. SHA-256 des AAB: `d1cb5bebf7f7d79273868fcdd7338320fc986bea63a5e8bfcc6879b3511f8865`. Der Betreiber-Screenshot zeigt Code 16 in der Vorschau des geschlossenen Releases. Ein Rollout wurde dabei nicht bestätigt.
+
+### Play-Warnung zu nativen Debugsymbolen
+
+Die Vorschau zeigt eine Warnung zu fehlenden nativen Debugsymbolen und keinen Fehler. Im lokalen Bundle mit dem dokumentierten Hash ist `libandroidx.graphics.path.so` der einzige native Bibliotheksname. Für alle vier Architekturen sind die Dateien bytegleich mit dem AAR von AndroidX Graphics Path 1.0.1. Die ELF-Prüfung fand die dynamische Symboltabelle, aber keine statische Symboltabelle, DWARF-Abschnitte oder Debug-Verweise. Das AAR enthält auch kein separates Symbolartefakt. Eine Gradle-Einstellung kann die vom Anbieter bereits entfernten Symbole nicht wiederherstellen. Das eingebettete R8-Mapping dient Java-/Kotlin-Stacktraces. Die Warnung betrifft die Diagnose nativer Abstürze. Laut Google kann der geschlossene Rollout mit Warnungen fortgesetzt werden. [Native Debugsymbole](https://developer.android.com/build/include-native-symbols) · [Rollout bei Warnungen](https://support.google.com/googleplay/android-developer/answer/9859348?hl=de)
+
 ## Signiertes App-Bundle 0.56 – 11.12.2026
 
-Die Datei für den nächsten Upload liegt unter `android/app/build/outputs/bundle/release/app-release.aab`. Sie enthält den Android-Arbeitsstand vom 11.12.2026 einschließlich der Änderungen an HTTPS-Zertifikaten, der PlayStation-Importvorschau und den Spieldaten-Beschriftungen. `bundletool validate` und die Signaturprüfung waren erfolgreich. Das Bundle meldet Paket `de.gamescollection.viewer`, Version **0.56**, VersionCode **15**, minSdk 26 und targetSdk 36. Das Uploadzertifikat stimmt mit dem bisherigen Zertifikat überein.
+Der Build 0.56 wurde im Standard-Ausgabepfad durch 0.60 ersetzt. Er enthielt den Android-Arbeitsstand vom 11.12.2026 einschließlich der Änderungen an HTTPS-Zertifikaten, der PlayStation-Importvorschau und den Spieldaten-Beschriftungen. `bundletool validate` und die Signaturprüfung waren erfolgreich. Das Bundle meldete Paket `de.gamescollection.viewer`, Version **0.56**, VersionCode **15**, minSdk 26 und targetSdk 36. Das Uploadzertifikat stimmte mit dem bisherigen Zertifikat überein.
 
 R8 hat den Release-Code im Full Mode optimiert und verschleiert. Die passende Zuordnungsdatei ist im Bundle eingebettet und liegt zusätzlich unter `android/app/build/outputs/mapping/release/mapping.txt`. Die Datei enthält 2.879.720 Byte unkomprimierten DEX-Code und ist insgesamt 4.335.401 Byte groß. Ihr SHA-256 lautet `7e0555e164c7817f226f702a869b3a28a9900ba0c708d0ef6aee8d586c2c8dd1`.
 

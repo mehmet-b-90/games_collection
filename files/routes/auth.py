@@ -12,10 +12,12 @@ from ..extensions import db
 from ..database import log_exception, request_id
 from ..imprint import imprint_enabled
 from ..login_throttle import authenticate, login_wait_message
-from ..models import Imprint, RegistrationRequest, User
+from ..models import AccountSecurity, Imprint, RegistrationRequest, User
 from ..privacy import get_privacy_policy, privacy_enabled
 from ..registration import (MAX_PENDING_REQUESTS, REGISTRATION_MODES, REQUESTS_PER_WINDOW, REQUEST_WINDOW,
                             find_valid_invite, get_policy, mail_settings, notify_registration_request)
+from ..two_factor import (LOGIN_EXPIRED, cancel_login_challenge, establish_session, finish_login_challenge,
+                          start_login_challenge)
 from ..validation import normalize_username
 
 auth_bp = Blueprint('auth', __name__)
@@ -26,8 +28,8 @@ render_privacy_markdown = create_markdown(escape=True)
 @auth_bp.context_processor
 def auth_page_options():
     return {
-        'privacy_enabled': request.endpoint == 'auth.login' and privacy_enabled(),
-        'imprint_enabled': request.endpoint in {'auth.login', 'auth.register'} and imprint_enabled(),
+        'privacy_enabled': request.endpoint in {'auth.login', 'auth.login_totp'} and privacy_enabled(),
+        'imprint_enabled': request.endpoint in {'auth.login', 'auth.login_totp', 'auth.register'} and imprint_enabled(),
     }
 
 
@@ -139,6 +141,7 @@ def register():
                     return page(invalid_invite, 403)
                 db.session.delete(invite)
             new_user = User(username=username, username_key=username_key, password=password_hash,
+                            security=AccountSecurity(session_version=uuid4().hex),
                             is_admin=path == 'open' and not db.session.scalar(db.select(db.select(User.id).exists())))
             db.session.add(new_user)
         db.session.commit()
@@ -183,20 +186,50 @@ def login():
         # Existing accounts may have passwords longer than the new write limit.
         if not 1 <= len(username) <= 150 or not password:
             return render_template('auth.html', action='login', error='Falscher Benutzername oder Passwort.')
+        cancel_login_challenge()
         user, wait = authenticate(username, password)
         if wait:
             return render_template('auth.html', action='login', username=username,
                                    error=login_wait_message(wait)), 429, {'Retry-After': str(wait)}
         if user is not None:
             steam_browser_ticket = session.get('steam_browser_ticket')
-            session.clear()
-            logout_user()
-            login_user(user, remember=bool(request.form.get('remember')))
-            if steam_browser_ticket and not user.is_admin:
-                return redirect(url_for('steam.account', ticket=steam_browser_ticket))
-            return redirect(url_for('main.admin_panel' if user.is_admin else 'main.index'))
+            remember = bool(request.form.get('remember'))
+            if user.security and user.security.secret:
+                start_login_challenge(user, remember, steam_browser_ticket)
+                return redirect(url_for('auth.login_totp'), code=303)
+            return _complete_login(user, remember, steam_browser_ticket)
         return render_template('auth.html', action='login', error='Falscher Benutzername oder Passwort.')
     return render_template('auth.html', action='login')
+
+
+def _complete_login(user, remember, steam_browser_ticket, identity=None, used_recovery=False):
+    establish_session(user, remember, identity, used_recovery)
+    if steam_browser_ticket and not user.is_admin:
+        return redirect(url_for('steam.account', ticket=steam_browser_ticket))
+    return redirect(url_for('main.admin_panel' if user.is_admin else 'main.index'))
+
+
+@auth_bp.route('/login/totp', methods=['GET', 'POST'])
+def login_totp():
+    if not session.get('totp_challenge'):
+        return redirect(url_for('auth.login'))
+    if request.method == 'GET':
+        return render_template('auth.html', action='totp')
+    if 'cancel' in request.form:
+        cancel_login_challenge()
+        return redirect(url_for('auth.login'), code=303)
+    code = request.form.get('code', '').strip()
+    if not 1 <= len(code) <= 64:
+        return render_template('auth.html', action='totp', error='Gib einen Authenticator- oder Wiederherstellungscode ein.'), 400
+    user, identity, wait, error = finish_login_challenge(code)
+    if wait:
+        return render_template('auth.html', action='totp', error=login_wait_message(wait)), 429, {'Retry-After': str(wait)}
+    if error == LOGIN_EXPIRED:
+        return render_template('auth.html', action='login', error=error), 410
+    if error:
+        return render_template('auth.html', action='totp', error=error), 403
+    return _complete_login(user, session.get('totp_remember', False), session.get('steam_browser_ticket'), identity,
+                           used_recovery=len(code) > 6)
 
 @auth_bp.route('/logout', methods=['POST'])
 @login_required

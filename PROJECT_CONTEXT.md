@@ -1,6 +1,32 @@
 # Games Collection – Projektkontext
 
+## Entwurf für eigenständigen Android-Betrieb – 22.12.2026
+
+Der Betreiber beauftragt einen eigenständigen Android-Modus neben dem bisherigen Serverbetrieb und möchte Plan und Mockup vor der Umsetzung sehen. Bei der Ersteinrichtung soll die App zwischen „Eigenständig“ und „Mit Server verbinden“ wählen lassen. Bestehende Serverinstallationen sollen ihre Einrichtung beim Update behalten.
+
+Der Entwurf sieht eine getrennte, dauerhaft auf dem Gerät gespeicherte Sammlung mit eigenen Covern, lokaler Wunschliste, Export und Wiederherstellung vor. Im Lokalmodus entfallen die servergebundenen Aktionen für Freunde, Synchronisierung, Kontoverwaltung, Steam und PlayStation. Die IGDB-Suche ist optional und verwendet eine eigene Client-ID und ein extern erzeugtes App Access Token. Der Zugang soll getrennt vom Serverzugang geschützt gespeichert werden und sich in den Einstellungen ersetzen lassen. Manuelles Erfassen bleibt offline möglich.
+
+Geprüft wurden der Android-Einstieg, die bestehende Offline-Ablage und der direkte IGDB-Suchpfad. Das klickbare Mockup wurde im Browser in beiden Designs bei 320 und 736 Pixel Breite auf beide Einrichtungswege geprüft. Die Android-Umsetzung folgt nach der Vorschau.
+
+## Lizenzoptionen MIT und AGPL geprüft – 21.12.2026
+
+Für den eigenen Code von Web, Server und Android ist MIT die Empfehlung bei möglichst einfacher Weitergabe. Wenn Änderungen an fremd betriebenen Servern deren Nutzern zugänglich sein sollen, erfüllt AGPL-3.0-only dieses Ziel. Die Prüfung des lokalen 0.60-Arbeitsbaums, der Paketmetadaten, der lokalen Android-Release-Artefakte und des lokalen Debian-basierten Serverimages ergab kein Hindernis in den geprüften Anwendungsbibliotheken. Beim Weitergeben des Images gelten insbesondere die Quellcodepflichten der Debian-Komponenten. In APK und AAB fehlt der Lizenztext von CommonMark. Die Betreiberentscheidung steht aus. Paketgenaue Prüfung der tatsächlich veröffentlichten Artefakte und Rechteprüfung für fremde Medien sind offen. [Lizenzprüfung](docs/LIZENZPRUEFUNG.md)
+
+## Zwei-Faktor-Anmeldung mit TOTP umgesetzt – 21.12.2026
+
+Nach Freigabe des Entwurfs enthält der Web-Einstellungsdialog den Reiter „Sicherheit“ zwischen „Konto“ und „Info“. Dort lassen sich das Passwort getrennt ändern und die kontoweite Zwei-Faktor-Anmeldung einrichten. Die Serververwaltung bietet TOTP im vorhandenen Reiter „Sicherheit“. Android bietet eine native Einrichtung im Profil und fragt den Code direkt nach der Passwortprüfung ab. Die optionale Einrichtung nutzt einen QR-Code oder kopierbaren Schlüssel und gibt nach Bestätigung zehn Wiederherstellungscodes einmalig aus. Für den Verlust der App erlaubt eine gerade per Wiederherstellungscode abgeschlossene Anmeldung innerhalb von fünf Minuten die Deaktivierung mit aktuellem Passwort. TOTP-Schlüssel sind verschlüsselt, Wiederherstellungscodes gehasht. Aktivierung und Deaktivierung widerrufen alle anderen serverseitigen Sitzungen einschließlich dauerhafter Anmeldungen.
+
+Die Änderung ist im lokalen Quellstand 0.60 / Android-Code 16 umgesetzt. 134 Backendtests, 70 Android-Release-JVM-Tests und Release-Lint bestanden. Firefox prüfte mit Gunicorn beide Webdesigns bei 320, 390 und 1.366 px. Es gibt eine signierte lokale Release-APK mit R8-Mapping. Offen bleiben die Bereitstellung auf dem VPS, Veröffentlichung und die Prüfung auf einem physischen Android-Gerät. [Serverprüfung](SERVER_REVIEW.md#zwei-faktor-anmeldung-mit-totp--21122026) · [Android-Prüfung](ANDROID_REVIEW.md#native-zwei-faktor-anmeldung--21122026) · [Serverbetrieb](docs/SERVER_BETRIEB.md#zwei-faktor-anmeldung-mit-authenticator-app)
+
+## Entwurf für Zwei-Faktor-Anmeldung mit TOTP – 21.12.2026
+
+Der Betreiber möchte eine optionale Zwei-Faktor-Anmeldung je Konto und vor der Umsetzung einen Plan mit Mockup sehen. Im Entwurf erhält der Web-Einstellungsdialog den Reiter „Sicherheit“ zwischen „Konto“ und „Info“. Dorthin wandern die Passwortänderung und die Verwaltung des zweiten Faktors. Der Benutzername und seine Bestätigung, Profilbild, Importe, Abmelden und Kontolöschung bleiben bei „Konto“. Das Mockup zeigt Einrichtung, Bestätigung und Wiederherstellung in Cinematic Dark und Editorial Shelf.
+
+Der anschließend freigegebene Entwurf umfasste kontoweite Aktivierung nach Passwortbestätigung und gültigem App-Code, einmalig sichtbare Wiederherstellungscodes, eine native Codeabfrage sowie Sicherheitseinstellungen für Android und Administratorkonten. Geprüft wurden der damalige Quellstand der Einstellungen und Anmeldewege sowie die Vorgaben für Codes und Wiederherstellung. [OWASP zu MFA](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html) · [NIST zu Authenticator-Codes](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/)
+
 ## README neu aufgebaut – 20.12.2026
+
+Übergabe abgeschlossen. Commit `e9015ce` mit README, zwölf Screenshots und zugehörigen Dokumentationsänderungen erfolgreich nach `origin/main` gepusht. `git ls-remote` bestätigt denselben vollständigen Commit wie der lokale HEAD. Die unabhängigen lokalen Android-/Play-Notizen und übrigen Kontextänderungen bleiben erhalten.
 
 Auf Betreiberauftrag die README vollständig neu gegliedert. Auf das Inhaltsverzeichnis folgen Vorstellung von Web/Server und Android, wesentliche Funktionen, schrittweise Selbsthosting-Anleitung für Docker und Podman, Administrator-Passwort-Reset und Screenshots. Die Anleitung erläutert die beiden Compose-Beispiele, `.env`, IGDB-Zugang, optionale Importe, Proxybetrieb und den persistenten Datenordner. Die ausführliche Betriebsanleitung bleibt verlinkt. Fachliche Rückverweise aus Android-README und Serverbetrieb wurden auf die neuen Ziele angepasst.
 
@@ -8,9 +34,13 @@ Zwölf unterschiedliche angehängte Screenshots wurden unverändert unter `docs/
 
 Geprüft: lokale Dateiziele und Sprungmarken der README, Rückverweise, Bash-Syntax der Befehlsblöcke, YAML-Struktur und Netzwerkverweise der vorhandenen Compose-Vorlagen. Alle zwölf Bilddateien sind lesbar und per SHA-256 identisch mit den bereitgestellten Originalen. `git diff --check` ohne Befunde. README von rund 1.834 auf 1.148 Wörter verkürzt. Keine erneute Laufzeitprüfung der Container oder des Passwort-Resets und keine GitHub-Renderingprüfung. Anschließend Commit und Push der README samt zwölf Screenshots und zugehörigen Dokumentationsverweisen beauftragt. Die unabhängigen Android-/Play-Prüfnotizen und übrigen lokalen Kontextänderungen bleiben außerhalb dieses Commits.
 
+## Play-Vorschau für Android 0.60
+
+Der Betreiber-Screenshot zeigt VersionCode 16 in der Vorschau des geschlossenen Tests mit einer Warnung zu nativen Debugsymbolen. Die lokale Prüfung verglich alle vier Bibliotheksdateien mit AndroidX Graphics Path 1.0.1 und bestätigte das eingebettete R8-Mapping. Die genaue Einordnung und der von Google dokumentierte Rollout-Status bei Warnungen stehen im [Play-Prüfprotokoll](android/PLAY_STORE.md#play-warnung-zu-nativen-debugsymbolen). Der Start des Rollouts ist offen.
+
 ## Quellcodeübergabe 0.60 – 20.12.2026
 
-Der Stand für GitHub `main` umfasst Server/Web und Android 0.60 (Android-Code 16), Genres und Themen mit einmaligem Bestandsnachimport, Spielvorschläge, DLCs je Exemplar, die Entfernung der Web-PWA und Android-Update-Hinweise. Vor dem Commit bestanden 129 Backendtests mit temporären Datenbanken sowie `git diff --check`. Die Android-Release-Artefakte werden aus dem festgeschriebenen Quellstand gebaut.
+GitHub `main` wurde auf Commit `e12442d` abgeglichen. Der Stand umfasst Server/Web und Android 0.60 (Android-Code 16), Genres und Themen mit einmaligem Bestandsnachimport, Spielvorschläge, DLCs je Exemplar, die Entfernung der Web-PWA und Android-Update-Hinweise. Vor dem Commit bestanden 129 Backendtests mit temporären Datenbanken sowie `git diff --check`. Aus dem gepushten Commit wurden die signierte APK und das signierte App-Bundle gebaut. 69 Android-Release-Tests bestanden und Release-Lint meldete keine Befunde. Versionsmetadaten, Signaturen, Update-Hinweise und das zum Bundle gehörende R8-Mapping wurden verifiziert. Die Geräteprüfung und Veröffentlichung stehen aus. [Android-Prüfung](ANDROID_REVIEW.md#android-release-aus-dem-github-stand-060--20122026) · [Play-Bundle](android/PLAY_STORE.md#signiertes-app-bundle-060--20122026)
 
 ## Android-Update-Hinweise – 20.12.2026
 
@@ -293,7 +323,7 @@ Geprüft: README-Inhalt vor und nach Entfernen des neuen Abschnitts identisch, b
 | Direkte Android-APK | [GitHub-Release v0.50](https://github.com/mehmet-b-90/games_collection/releases/tag/v0.50) seit 06.12.2026 veröffentlicht. Tag auf `6003b1e0138243a1fd34f674fd07b7b13bfd0417`. Der damals abgeglichene SHA-256 des Assets `games-collection-v0.50.apk` lautet `d1ba2a8d2b4257021a92f6322b5a594d384661292f406d9a0b2aeee1e9b40f4d`. |
 | Server-Image | GHCR `:latest` war für AMD64 und ARM64 auf Revision `6003b1e0138243a1fd34f674fd07b7b13bfd0417` veröffentlicht. Index-Digest `sha256:66b6216da2cd528a81e6d3aa4bbfb30035ed21cd28520a74dc2157c1cab0b3ff`. Ein numerischer GHCR-Tag `:0.50` wurde nicht gefunden. Der GitHub-Tag `v0.50` löst den nummerierten Workflow für `server-v*` nicht aus. |
 | Laufende Dienste | Lokaler Compose-Dienst aus dem Projektordner am 08.12.2026 als 0.51 auf Port 7000 mit `keep-id` und `:Z` verifiziert. Auf dem VPS waren beide persönlichen Importe laut Prüfung vom 06.12.2026 gesperrt. Registry-Abgleich und Bereitstellung auf einem laufenden Dienst sind getrennte Schritte. |
-| Google Play | Der interne Test 0.7 / Code 4 wurde im Oktober bestätigt. Der Betreiber-Screenshot vom 10.12.2026 zeigt ein von Play erfasstes Bundle 0.55 / Code 14. Das aktuelle signierte Bundle 0.56 / Code 15 wurde am 11.12.2026 lokal gebaut. Details und offene Store-Schritte in [Google Play](android/PLAY_STORE.md). |
+| Google Play | Der interne Test 0.7 / Code 4 wurde im Oktober bestätigt. Der Betreiber-Screenshot vom 10.12.2026 zeigt ein von Play erfasstes Bundle 0.55 / Code 14. Das aktuelle lokale Bundle ist 0.60 / Code 16. Details und offene Store-Schritte in [Google Play](android/PLAY_STORE.md). |
 
 Offen bleiben die Entscheidung zur Registrierung, die VPS-Konfiguration und persönliche Testimporte sowie die Geräteprüfung in beiden Android-Designs. Die datierten Abschnitte darunter dokumentieren den jeweiligen Arbeits- und Prüfstand. Für diesen Abgleich wurden GitHub-Release, Tag und Branch, GHCR-Manifest und Plattform-Revisionen, der lokale APK-Hash, Quell- und Konfigurationsdateien sowie geänderte Dokumentationslinks und der Diff geprüft. Die funktionalen Prüfergebnisse darunter stammen aus den jeweiligen Sitzungen.
 

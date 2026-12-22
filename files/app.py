@@ -44,10 +44,11 @@ def create_app():
     @login_manager.user_loader
     def load_user(user_id):
         try:
-            numeric_id = int(user_id)
-        except (ValueError, TypeError):
+            numeric_id = int(user_id.partition(':')[0])
+        except (AttributeError, ValueError, TypeError):
             return None
-        return db.session.get(User, numeric_id) if 0 < numeric_id <= 2**63 - 1 else None
+        user = db.session.get(User, numeric_id) if 0 < numeric_id <= 2**63 - 1 else None
+        return user if user is not None and user.get_id() == user_id else None
 
     @application.after_request
     def response_headers(response):
@@ -55,7 +56,7 @@ def create_app():
         if request.blueprint == 'steam' or request.endpoint in {'auth.register', 'auth.privacy', 'auth.imprint'}:
             response.headers['Referrer-Policy'] = 'no-referrer'
         if request.path.startswith('/api/') or response.status_code >= 400 or request.blueprint == 'steam' or request.endpoint in {
-            'main.index', 'main.admin_panel', 'auth.login', 'auth.register', 'auth.privacy', 'auth.imprint',
+            'main.index', 'main.admin_panel', 'auth.login', 'auth.login_totp', 'auth.register', 'auth.privacy', 'auth.imprint',
         }:
             response.headers['Cache-Control'] = 'no-store'
         return response

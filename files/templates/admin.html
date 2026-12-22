@@ -262,6 +262,7 @@
 
         <section data-admin-view="sicherheit" aria-labelledby="adminSecurityHeading" hidden>
             <div class="admin-heading"><h1 id="adminSecurityHeading">Sicherheit</h1></div>
+            {% include 'totp_settings.html' %}
             <section class="admin-card admin-security-card" aria-labelledby="adminOwnHeading">
                 <h2 id="adminOwnHeading">Eigene Zugangsdaten</h2>
                 <form id="adminOwnForm" method="post">

@@ -24,7 +24,7 @@ Entwickelt mit Unterstützung von OpenAI Codex.
 - **IGDB** · Spieldaten und Cover suchen, Genres, Themen und Spielzeit-Richtwerte ansehen, beliebte Titel entdecken und eine Wunschliste führen.
 - **Importe** · Steam- und PlayStation-Bibliotheken nach Vorschau importieren, Spielzeiten übernehmen und PlayStation-Trophäen in der eigenen Sammlung anzeigen und aktualisieren.
 - **Überblick** · Filtern, sortieren und Statistiken ansehen. Mit **Was soll ich spielen?** passende Vorschläge aus der eigenen Sammlung ziehen.
-- **Gemeinsam nutzen** · Eigene Benutzerkonten und Profilbilder, kontoweite Spielvorgaben und gegenseitiger Lesezugriff für bestätigte Freunde.
+- **Gemeinsam nutzen** · Eigene Benutzerkonten mit optionaler Zwei-Faktor-Anmeldung, Profilbilder, kontoweite Spielvorgaben und gegenseitiger Lesezugriff für bestätigte Freunde.
 - **Serververwaltung** · Benutzer, Registrierungswege, Datenschutz und Impressum verwalten sowie konsistente Datenbank-Backups herunterladen.
 
 ## Selbst hosten mit Docker oder Podman
@@ -119,6 +119,8 @@ Führe die Befehle im Verzeichnis mit `compose.yaml` und `.env` aus.
 **Updates** · Synchronisiere ausstehende Android-Änderungen und lade unter **Serververwaltung → Wartung** ein Datenbank-Backup herunter. Aktualisiere anschließend mit `compose pull` und `compose up -d` deiner Container-Engine. Verwende dieselbe `.env` und dasselbe Datenverzeichnis weiter. Nach Änderungen an `.env` erstelle den App-Container mit `docker compose up -d --force-recreate games_collection` beziehungsweise `podman compose up -d --force-recreate games_collection` neu. [Betrieb, Migrationen und Wiederherstellung](docs/SERVER_BETRIEB.md)
 
 ## Administrator-Passwort zurücksetzen
+
+Für ein optionales zweites Anmeldemerkmal verwende **Serververwaltung → Sicherheit** beziehungsweise bei regulären Konten **Einstellungen → Sicherheit**. Die Einstellung gilt im Web und in Android. [Authenticator-App einrichten und Wiederherstellungscodes sichern](docs/SERVER_BETRIEB.md#zwei-faktor-anmeldung-mit-authenticator-app)
 
 Bei vergessenem Passwort führe auf dem Server **einen** der folgenden Befehle im Compose-Verzeichnis aus. Der App-Container muss laufen.
 

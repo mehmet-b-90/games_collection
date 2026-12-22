@@ -29,6 +29,7 @@ data class ViewerState(
     val server: String = "", val username: String? = null, val busy: Boolean = false,
     val serverCertificate: String? = null,
     val administrationOnly: Boolean = false,
+    val totpRequired: Boolean = false, val supportsTotp: Boolean = false,
     val privacyEnabled: Boolean = false, val imprintEnabled: Boolean = false,
     val games: List<Game> = emptyList(), val platforms: List<String> = emptyList(),
     val theme: String = "cinematic", val postersPerRow: Int = 2, val showCoverStatus: Boolean = true,
@@ -57,6 +58,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
     internal val coverClient: ApiClient? get() = api?.takeIf {
         sessionVerified && state.connected && !state.administrationOnly
     }
+    internal val securityClient: ApiClient? get() = api?.takeIf { sessionVerified && state.connected && state.supportsTotp }
 
     private var owner: String? = null
     private var sessionVerified = false
@@ -173,7 +175,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
                         titleInsideCover = state.titleInsideCover)
                 }
                 val previous = api
-                state = state.copy(connected = false, genreMessage = null)
+                state = state.copy(connected = false, genreMessage = null, totpRequired = false)
                 api = null
                 api = withContext(Dispatchers.IO) {
                     if (changed) { previous?.clearSession(); persistence.write(emptyList()) }
@@ -223,6 +225,7 @@ class CollectionViewModel(application: Application, private val savedState: Save
         supportsFriendRequests = !administrationOnly && capabilities?.optBoolean("friendships") == true
         val defaults = GameDefaults.fromJson(user?.optJSONObject("game_defaults"))
         state = state.copy(connected = true, username = user?.text("username"), gameDefaults = defaults,
+            totpRequired = false, supportsTotp = capabilities?.optBoolean("totp") == true,
             administrationOnly = administrationOnly, privacyEnabled = session.optBoolean("privacy_enabled"),
             imprintEnabled = session.optBoolean("imprint_enabled"),
             supportsWishlist = !administrationOnly && capabilities?.optBoolean("wishlist") == true,
@@ -506,9 +509,26 @@ class CollectionViewModel(application: Application, private val savedState: Save
     }
 
     fun login(username: String, password: String, remember: Boolean) = action {
-        val result = withContext(Dispatchers.IO) { api!!.login(username.trim(), password, remember) }
-        applySession(result)
+        try {
+            applySession(withContext(Dispatchers.IO) { api!!.login(username.trim(), password, remember) })
+        } catch (_: TotpRequired) {
+            state = state.copy(totpRequired = true)
+            return@action
+        }
         if (!state.administrationOnly) synchronize()
+    }
+    internal fun loginTotp(code: String) = action {
+        try {
+            applySession(withContext(Dispatchers.IO) { api!!.loginTotp(code.trim()) })
+        } catch (error: ApiException) {
+            if (error.status == 410) state = state.copy(totpRequired = false)
+            throw error
+        }
+        if (!state.administrationOnly) synchronize()
+    }
+    internal fun cancelTotpLogin() = action {
+        try { withContext(Dispatchers.IO) { api!!.cancelTotpLogin() } }
+        finally { state = state.copy(totpRequired = false) }
     }
     fun refresh() = action { synchronize() }
 

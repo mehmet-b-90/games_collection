@@ -5,7 +5,7 @@ let latestThemeRequest = 0;
 let themeSaveQueue = Promise.resolve();
 
 export function openAccountModal(showProfile = false) {
-    ['accountCurrentPassword', 'accountNewPassword', 'accountNewPasswordConfirm'].forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('accountCurrentPassword').value = '';
     if (showProfile) document.getElementById('settings-tab-profile').click();
     bootstrap.Modal.getOrCreateInstance(document.getElementById('accountModal')).show();
 }
@@ -16,7 +16,7 @@ export function initializeSettingsTabs() {
     const hints = {
         appearance: 'Designauswahl wird direkt übernommen.',
         defaults: 'Vorgaben gelten für neue Spiele in Web und Android.',
-        profile: 'Aktuelles Passwort für Benutzernamen und Passwortänderungen erforderlich.'
+        profile: 'Aktuelles Passwort für Änderungen am Benutzernamen und zum Löschen erforderlich.'
     };
     function selectTab(tab) {
         const panelId = tab.getAttribute('aria-controls');
@@ -113,16 +113,13 @@ export function initializeCoverTitlePosition() {
 export async function saveAccount() {
     const username = document.getElementById('accountUsername').value.trim();
     const currentPassword = document.getElementById('accountCurrentPassword').value;
-    const newPassword = document.getElementById('accountNewPassword').value;
-    const confirmation = document.getElementById('accountNewPasswordConfirm').value;
     if (!currentPassword) return alert('Bitte gib dein aktuelles Passwort ein.');
-    if (newPassword !== confirmation) return alert('Die neuen Passwörter stimmen nicht überein.');
     const button = document.getElementById('accountSaveBtn');
     button.disabled = true;
     try {
         const response = await apiFetch('/api/account', {
             method: 'PUT', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({username, current_password: currentPassword, new_password: newPassword, new_password_confirm: confirmation})
+            body: JSON.stringify({username, current_password: currentPassword})
         });
         await responseJson(response, 'Die Kontoeinstellungen konnten nicht gespeichert werden.');
         location.reload();

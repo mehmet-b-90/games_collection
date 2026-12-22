@@ -419,7 +419,7 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
 
 /* Categorized account settings; tab changes preserve all form drafts. */
 .settings-dialog { max-width: 700px; }
-.settings-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.settings-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
 .settings-tabs button { min-width: 0; min-height: 44px; padding: 10px 4px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-muted); font-size: .85rem; font-weight: 700; }
 .settings-tabs button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 #accountModal [hidden] { display: none !important; }
@@ -549,8 +549,8 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
     .library-dialog .library-actions button { padding-inline: 10px; font-size: .84rem; }
 }
 @media (max-width: 575px) {
-    .settings-tabs { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.4fr) repeat(2, minmax(0, .7fr)); padding: 12px 10px; gap: 2px; }
-    .settings-tabs button { font-size: .75rem; font-weight: 600; padding-inline: 2px; overflow-wrap: anywhere; }
+    .settings-tabs { display: flex; flex-wrap: wrap; padding: 12px 10px; gap: 2px; }
+    .settings-tabs button { flex: 1 0 auto; font-size: .75rem; font-weight: 600; padding-inline: 2px; overflow-wrap: anywhere; }
     .settings-field-grid { grid-template-columns: 1fr; }
     .settings-footer .setting-status { flex-basis: 100%; }
     .settings-panel .default-platforms { grid-template-columns: 1fr; }
@@ -673,3 +673,21 @@ html[data-ui-theme="editorial"] .discovery-heading h1 { font-family: Georgia, se
     #gameModal .modal-content { touch-action: pan-y; }
     #gameModal .game-browse-arrow { display: none; }
 }
+
+.security-box { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.security-box :is(h3, h4, p, pre) { margin: 0; }
+.security-box h3 { font-size: 1rem; font-weight: 750; }
+.security-box h4 { font-size: .95rem; }
+.security-box p { color: var(--text-muted); }
+.security-heading, .security-actions, .security-enrollment { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.security-heading { justify-content: space-between; }
+.security-heading span { background: var(--surface-muted); border-radius: 24px; padding: 3px 10px; font-size: .8rem; }
+.security-box [data-totp-view]:not([hidden]) { display: grid; gap: 12px; }
+.security-box label { display: grid; gap: 5px; }
+.security-box label[hidden] { display: none; }
+.security-box button { justify-self: start; max-width: 100%; }
+.security-enrollment img { max-width: 100%; height: auto; }
+.security-enrollment div { flex: 1 1 180px; }
+.security-box :is(code, pre) { color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.security-box .security-error { color: var(--danger); }
+[data-admin-view="sicherheit"] .security-box { margin-bottom: 16px; background: var(--surface); }

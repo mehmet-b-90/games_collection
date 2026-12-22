@@ -26,6 +26,7 @@ def configure_app(app):
         raise RuntimeError('SECRET_KEY muss als Umgebungsvariable gesetzt sein.')
     path = database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
+    secure_cookie = os.environ.get('SESSION_COOKIE_SECURE', '').lower() in {'1', 'true', 'yes'}
     app.config.update(
         APP_VERSION=APP_VERSION,
         SECRET_KEY=secret_key,
@@ -35,7 +36,9 @@ def configure_app(app):
         MAX_CONTENT_LENGTH=64 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE='Lax',
-        SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '').lower() in {'1', 'true', 'yes'},
+        SESSION_COOKIE_SECURE=secure_cookie,
+        REMEMBER_COOKIE_SECURE=secure_cookie,
+        REMEMBER_COOKIE_SAMESITE='Lax',
         LOGIN_TRUSTED_PROXIES=tuple(
             ip_network(network.strip())
             for network in os.environ.get('LOGIN_TRUSTED_PROXIES', '').split(',') if network.strip()

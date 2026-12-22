@@ -28,6 +28,16 @@
             {% if notice %}
             <p class="alert alert-success py-2" role="status">{{ notice }}</p>
             <a class="btn btn-primary w-100" href="{{ url_for('auth.login') }}">Zur Anmeldung</a>
+            {% elif action == 'totp' %}
+            <form method="post" action="{{ url_for('auth.login_totp') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <h5>Zwei-Faktor-Anmeldung</h5>
+                <p>Gib den Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.</p>
+                <label class="form-label" for="authTotpCode">Code</label>
+                <input type="text" class="form-control text-bg-dark mb-3" id="authTotpCode" name="code" required maxlength="64" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" autofocus>
+                <button type="submit" class="btn btn-success w-100 mb-2">Anmelden</button>
+                <button type="submit" name="cancel" value="1" class="btn btn-outline-light w-100" formnovalidate>Zurück zur Anmeldung</button>
+            </form>
             {% else %}
             {% if action == 'register' and registration_path == 'approval' %}
             <p>Dein Konto wird nutzbar, sobald der Admin deine Anfrage freigibt.</p>

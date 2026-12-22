@@ -9,6 +9,8 @@ from threading import Barrier, Event
 from uuid import uuid4
 from unittest.mock import Mock, patch
 
+import pyotp
+
 
 TEST_DIRECTORY = tempfile.TemporaryDirectory()
 os.environ['SECRET_KEY'] = 'test-secret-key'
@@ -26,7 +28,7 @@ from PIL import Image
 from sqlalchemy import event
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
-from files.models import GameWriteReceipt, LoginThrottle
+from files.models import AccountSecurity, GameWriteReceipt, LoginThrottle
 from files.database import commit_changes as real_commit_changes
 from files.config import PLATFORMS  # noqa: E402
 
@@ -1540,6 +1542,155 @@ class GamesCollectionTestCase(unittest.TestCase):
         with patch('files.login_throttle.check_password_hash', side_effect=wrong_password), \
              patch('files.login_throttle.time', return_value=1000), ThreadPoolExecutor(max_workers=6) as pool:
             self.assertEqual(sorted(pool.map(attempt, range(6))), [401, 401, 401, 401, 429, 429])
+
+    def _security_request(self, client, action, **data):
+        token = client.get('/api/session').json['csrf_token']
+        return client.post('/api/account/security/totp', json={'action': action, **data},
+                           headers={'X-CSRFToken': token})
+
+    def _enable_totp(self, client):
+        started = self._security_request(client, 'start', password='password1')
+        self.assertEqual(started.status_code, 200, started.json)
+        self.assertEqual(started.headers['Cache-Control'], 'no-store')
+        self.assertTrue(started.json['qr_png'].startswith('iVBORw0KGgo'))
+        authenticator = pyotp.TOTP(started.json['secret'])
+        active = self._security_request(client, 'confirm', setup_id=started.json['setup_id'],
+                                        code=authenticator.at(1800000000))
+        self.assertEqual(active.status_code, 200, active.json)
+        self.assertTrue(client.get('/api/session').json['authenticated'])
+        codes = active.json['recovery_codes']
+        self.assertEqual(len(set(codes)), 10)
+        with app.app_context():
+            record = db.session.scalar(db.select(AccountSecurity))
+            self.assertNotIn(started.json['secret'].encode(), record.secret)
+            self.assertTrue(all(code not in record.recovery_hashes for code in codes))
+        return authenticator, codes
+
+    def _begin_native_login(self, client, remember=False):
+        token = client.get('/api/session').json['csrf_token']
+        return client.post('/api/session', json={'username': 'Admin', 'password': 'password1', 'remember': remember},
+                           headers={'X-CSRFToken': token})
+
+    def _finish_native_login(self, client, code):
+        token = client.get('/api/session').json['csrf_token']
+        return client.post('/api/session/totp', json={'code': code}, headers={'X-CSRFToken': token})
+
+    def test_totp_requires_both_factors_and_revokes_old_web_and_remembered_sessions(self):
+        app.config['WTF_CSRF_ENABLED'] = True
+        admin = self.admin_client()
+        previous = app.test_client()
+        self.assertEqual(self._begin_native_login(previous, remember=True).status_code, 200)
+        with patch('files.two_factor.time', return_value=1800000000) as clock:
+            otp, _ = self._enable_totp(admin)
+            self.assertFalse(previous.get('/api/session').json['authenticated'])
+            previous.delete_cookie('session')
+            self.assertFalse(previous.get('/api/session').json['authenticated'])
+
+            native = app.test_client()
+            challenge = self._begin_native_login(native, remember=True)
+            self.assertEqual(challenge.status_code, 403, challenge.json)
+            self.assertEqual(challenge.json['code'], 'totp_required')
+            self.assertIsNone(native.get_cookie('remember_token'))
+            self.assertEqual(native.get('/api/admin/overview').status_code, 401)
+            self.assertEqual(native.post('/api/session/totp', json={'code': otp.at(clock.return_value)}).status_code, 400)
+            self.assertEqual(self._finish_native_login(native, otp.at(clock.return_value)).status_code, 403)
+
+            clock.return_value += 30
+            native_code = otp.at(clock.return_value)
+            authenticated = native.post('/api/session/totp', json={'code': native_code},
+                                        headers={'X-CSRFToken': challenge.json['csrf_token']})
+            self.assertEqual(authenticated.status_code, 200, authenticated.json)
+            self.assertTrue(authenticated.json['authenticated'])
+            native.delete_cookie('session')
+            self.assertTrue(native.get('/api/session').json['authenticated'])
+
+            browser = app.test_client()
+            token = browser.get('/api/session').json['csrf_token']
+            initial = browser.post('/login', data={'username': 'Admin', 'password': 'password1', 'csrf_token': token})
+            self.assertEqual(initial.location, '/login/totp')
+            self.assertIn('Authenticator-App', browser.get(initial.location).get_data(as_text=True))
+            token = browser.get('/api/session').json['csrf_token']
+            self.assertEqual(browser.post(initial.location, data={'code': native_code, 'csrf_token': token}).status_code, 403)
+            clock.return_value += 30
+            self.assertEqual(browser.post(initial.location, data={'code': otp.at(clock.return_value), 'csrf_token': token}).location,
+                             '/admin')
+
+    def test_totp_recovery_codes_are_single_use_rotatable_and_can_restore_access(self):
+        admin = self.admin_client()
+        with patch('files.two_factor.time', return_value=1800000000) as clock:
+            otp, initial_codes = self._enable_totp(admin)
+            clock.return_value += 30
+            rotation = self._security_request(admin, 'recover', password='password1', code=otp.at(clock.return_value))
+            self.assertEqual(rotation.status_code, 200, rotation.json)
+            rotated = rotation.json['recovery_codes']
+            self.assertFalse(set(initial_codes) & set(rotated))
+
+            first, second = app.test_client(), app.test_client()
+            for client in (first, second):
+                self.assertEqual(self._begin_native_login(client).status_code, 403)
+            self.assertEqual(self._finish_native_login(first, initial_codes[0]).status_code, 403)
+            self.assertEqual(self._finish_native_login(first, rotated[0].lower().replace('-', '')).status_code, 200)
+            self.assertEqual(self._finish_native_login(second, rotated[0]).status_code, 403)
+            self.assertEqual(self._security_request(admin, 'disable', password='password1', code='').status_code, 403)
+            self.assertTrue(first.get('/api/account/security').json['recent_recovery'])
+            disabled = self._security_request(first, 'disable', password='password1', code='')
+            self.assertEqual(disabled.status_code, 200, disabled.json)
+            self.assertFalse(admin.get('/api/session').json['authenticated'])
+            self.assertFalse(first.get('/api/account/security').json['enabled'])
+            self.assertEqual(self._finish_native_login(second, rotated[1]).status_code, 410)
+            self.assertEqual(self._begin_native_login(second).status_code, 200)
+
+    def test_totp_challenge_expires_and_code_attempt_limits_are_shared(self):
+        with patch('files.two_factor.time', return_value=1800000000) as clock:
+            otp, _ = self._enable_totp(self.admin_client())
+            client = app.test_client()
+            self.assertEqual(self._begin_native_login(client).status_code, 403)
+            for _ in range(4):
+                self.assertEqual(self._finish_native_login(client, 'ungueltig').status_code, 403)
+            token = self.client.get('/api/session').json['csrf_token']
+            browser = self.client.post('/login', data={'username': 'Admin', 'password': 'password1', 'csrf_token': token})
+            self.assertEqual(browser.location, '/login/totp')
+            token = self.client.get('/api/session').json['csrf_token']
+            limited = self.client.post('/login/totp', data={'csrf_token': token, 'code': 'ungueltig'})
+            self.assertEqual(limited.status_code, 429)
+            self.assertEqual(limited.headers['Retry-After'], '5')
+            self.assertEqual(self._finish_native_login(client, otp.at(clock.return_value + 30)).status_code, 429)
+            clock.return_value += 301
+            self.assertEqual(self._finish_native_login(client, otp.at(clock.return_value)).status_code, 410)
+
+    def test_simultaneous_recovery_requests_can_consume_a_code_only_once(self):
+        with patch('files.two_factor.time', return_value=1800000000):
+            _, codes = self._enable_totp(self.admin_client())
+            browsers = [app.test_client(), app.test_client()]
+            for browser in browsers:
+                self.assertEqual(self._begin_native_login(browser).status_code, 403)
+            ready = Barrier(2, timeout=5)
+
+            def use_code(browser):
+                ready.wait()
+                return self._finish_native_login(browser, codes[0]).status_code
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                self.assertEqual(sorted(pool.map(use_code, browsers)), [200, 403])
+
+    def test_totp_tables_are_added_to_an_existing_database(self):
+        from files.migrations import migrate_game_copies
+        from files.models import TotpChallenge
+
+        with app.app_context():
+            migrate_game_copies()
+        self.register()
+        self.assertEqual(self.add_game().status_code, 201)
+        saved = self.client.get('/api/games').json
+        with app.app_context():
+            TotpChallenge.__table__.drop(db.engine)
+            AccountSecurity.__table__.drop(db.engine)
+            migrate_game_copies()
+            migrate_game_copies()
+        self.assertEqual(self.client.get('/api/account/security').status_code, 401)
+        self.client.post('/login', data={'username': 'Tester', 'password': 'password1'})
+        self.assertFalse(self.client.get('/api/account/security').json['enabled'])
+        self.assertEqual(self.client.get('/api/games').json, saved)
 
     def test_native_session_login_logout_and_csrf_rotation(self):
         self.register()

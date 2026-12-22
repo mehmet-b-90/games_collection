@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from ..two_factor import recent_recovery
 from flask_wtf.csrf import generate_csrf
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -58,7 +59,7 @@ def index():
         profile_avatar=avatar_for(current_user.id),
         avatar_presets=avatar_presets(),
         steam_account=db.session.get(SteamAccount, current_user.id),
-        open_steam_settings=request.args.get('steam') == '1',
+        open_steam_settings=request.args.get('steam') == '1', totp_recent_recovery=recent_recovery(),
         playstation_configured=playstation_configured,
         offer_playstation=playstation_configured and secure_connection(),
     )
@@ -72,4 +73,4 @@ def admin_panel():
                                offer_admin_login=True), 403
     return render_template('admin.html', default_invite_days=DEFAULT_INVITE_DAYS,
                            max_invite_days=MAX_INVITE_DAYS, max_privacy_markdown=MAX_PRIVACY_MARKDOWN,
-                           imprint_fields=IMPRINT_FIELDS)
+                           imprint_fields=IMPRINT_FIELDS, totp_recent_recovery=recent_recovery())

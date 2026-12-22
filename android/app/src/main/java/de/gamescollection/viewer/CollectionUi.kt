@@ -142,6 +142,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
             var queueOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var friendsOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var settingsOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
+            var securityOpen by remember(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var avatarOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var steamOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
             var playStationOpen by rememberSaveable(state.server, state.username, state.administrationOnly) { mutableStateOf(false) }
@@ -178,9 +179,9 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
             if (serverSetup || state.server.isEmpty()) {
                 ServerScreen(state, model::connect, onConnected = { serverSetup = false })
             } else if (state.username == null) {
-                LoginScreen(state, model::login, { model.connect() }, { serverDialog = true })
+                LoginScreen(state, model::login, model::loginTotp, model::cancelTotpLogin, { model.connect() }, { serverDialog = true })
             } else if (state.administrationOnly) {
-                AdministrationScreen(state, { serverDialog = true }, model::logout)
+                AdministrationScreen(state, { serverDialog = true }, { securityOpen = true }, model::logout)
             } else {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -273,7 +274,8 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
             if (settingsOpen && state.username != null) SettingsDialog(
                 state, model::setTheme, model::setPostersPerRow, model::setShowCoverStatus,
                 model::setTitleInsideCover, model::saveGameDefaults,
-                { serverDialog = true }, { steamOpen = true }, { playStationOpen = true }, { settingsOpen = false })
+                { serverDialog = true }, { steamOpen = true }, { playStationOpen = true }, { securityOpen = true }, { settingsOpen = false })
+            if (securityOpen && state.username != null) SecurityDialog(model.securityClient) { securityOpen = false }
             if (settingsOpen && steamOpen && state.username != null && state.steamImportOffered == true) {
                 SteamDialog(model) { steamOpen = false }
             }
@@ -332,7 +334,7 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun AdministrationScreen(state: ViewerState, changeServer: () -> Unit, logout: () -> Unit) {
+@Composable private fun AdministrationScreen(state: ViewerState, changeServer: () -> Unit, openSecurity: () -> Unit, logout: () -> Unit) {
     val context = LocalContext.current
     Scaffold(contentWindowInsets = WindowInsets.safeDrawing, topBar = {
         TopAppBar(title = { Text("Games Collection") },
@@ -349,6 +351,10 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
                 Text("Verwaltung im Browser öffnen")
             }
             OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                if (state.supportsTotp) {
+                    ProfileAction("Sicherheit", Icons.Default.Lock, !state.busy, onClick = openSecurity)
+                    HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
+                }
                 ProfileAction("Server wechseln", Icons.Default.Settings, !state.busy, onClick = changeServer)
                 HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
                 ProfileAction("Abmelden", Icons.AutoMirrored.Filled.ExitToApp, !state.busy, emphasize = true, onClick = logout)
@@ -508,7 +514,8 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
     }
 }
 
-@Composable private fun LoginScreen(state: ViewerState, login: (String, String, Boolean) -> Unit, retry: () -> Unit, changeServer: () -> Unit) {
+@Composable private fun LoginScreen(state: ViewerState, login: (String, String, Boolean) -> Unit,
+    submitCode: (String) -> Unit, cancelCode: () -> Unit, retry: () -> Unit, changeServer: () -> Unit) {
     val context = LocalContext.current
     var username by rememberSaveable { mutableStateOf("") }
     // Password is deliberately not saveable or persisted.
@@ -518,9 +525,18 @@ private val WindowInsets.Companion.systemBarsAndCutout: WindowInsets
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BrandIcon(52.dp)
-            Text("Willkommen zurück", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(if (state.totpRequired) "Zwei-Faktor-Anmeldung" else "Willkommen zurück",
+                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             Text(state.server.toUri().authority.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (state.connected) {
+            if (state.connected && state.totpRequired) {
+                var code by remember { mutableStateOf("") }
+                Text("Gib den Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.")
+                FormTextField(code, { code = it.take(64) }, label = "Code", singleLine = true,
+                    enabled = !state.busy, modifier = Modifier.fillMaxWidth())
+                Button(onClick = { submitCode(code); code = "" }, modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.busy && code.isNotBlank()) { Text("Anmelden") }
+                TextButton(onClick = cancelCode, enabled = !state.busy) { Text("Zurück zur Anmeldung") }
+            } else if (state.connected) {
                 FormTextField(username, { username = it }, label = "Benutzername", singleLine = true,
                     enabled = !state.busy, modifier = Modifier.fillMaxWidth())
                 FormTextField(password, { password = it }, label = "Passwort", singleLine = true,
@@ -786,7 +802,7 @@ private fun statusIcon(status: String): ImageVector = when (status) {
 @Composable private fun SettingsDialog(state: ViewerState, setTheme: (String) -> Unit,
     setPostersPerRow: (Int) -> Unit, setShowCoverStatus: (Boolean) -> Unit, setTitleInsideCover: (Boolean) -> Unit,
     saveDefaults: (GameDefaults) -> Unit,
-    server: () -> Unit, steam: () -> Unit, playStation: () -> Unit, close: () -> Unit) {
+    server: () -> Unit, steam: () -> Unit, playStation: () -> Unit, security: () -> Unit, close: () -> Unit) {
     var infoOpen by rememberSaveable { mutableStateOf(false) }
     FullScreenDialog("Einstellungen", true, close) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -847,6 +863,8 @@ private fun statusIcon(status: String): ImageVector = when (status) {
             }
             ImportSettingsCard("PlayStation", playStationHint, !state.busy, playStation)
             OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                ProfileAction("Sicherheit", Icons.Default.Lock, !state.busy, onClick = security)
+                HorizontalDivider(Modifier.padding(start = 52.dp, end = 16.dp))
                 ProfileAction("Info", Icons.Default.Info, true, onClick = { infoOpen = true })
             }
         }

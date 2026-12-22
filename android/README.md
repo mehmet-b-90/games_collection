@@ -145,6 +145,7 @@ Noch nicht gespeicherte Editorentwürfe verwenden weiterhin Android-Saved-State.
 
 ## Funktionsweise und Sicherheit
 
+- Unter **Profil → Einstellungen → Sicherheit** kannst du das Passwort ändern und die kontoweite Zwei-Faktor-Anmeldung mit einer Authenticator-App einrichten. Bei der Anmeldung akzeptiert die native Codeabfrage einen Authenticator- oder einen unbenutzten Wiederherstellungscode. Vor Aktivierung alle Geräte auf einen TOTP-fähigen App-Stand bringen. [Einrichtung und Wiederherstellung](../docs/SERVER_BETRIEB.md#zwei-faktor-anmeldung-mit-authenticator-app)
 - Die App benötigt Android 8.0 oder neuer.
 - Der Docker-Container bleibt der Server. Android speichert Sammlung und Warteschlange gemeinsam in einer atomar ersetzten JSON-Datei pro Server/Konto im privaten App-Verzeichnis; Zugangsdaten gehören nicht in diese Dateien.
 - Twitch-Client-Secret und Flask-`SECRET_KEY` bleiben ausschließlich auf dem Server. Nur Client-ID und befristetes IGDB-Zugriffstoken werden zur Laufzeit verschlüsselt auf dem Gerät gespeichert; sie sind nicht in die APK eingebaut.

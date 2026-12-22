@@ -1,5 +1,14 @@
 # Android-Prüfprotokoll
 
+## Native Zwei-Faktor-Anmeldung – 21.12.2026
+
+Android zeigt die Codeabfrage nach der Serverantwort `totp_required`. Der API-Client übernimmt den für die zweite Stufe ausgegebenen CSRF-Token. Die Anfrage der zweiten Stufe enthält nur den Code. Die native Einstellung unter Profil → Einstellungen → Sicherheit zeigt QR-Code, kopierbaren Schlüssel und die einmalig angezeigten Wiederherstellungscodes. Schlüssel, App-Codes und Wiederherstellungscodes werden im Dialog nur im Arbeitsspeicher gehalten. Kopierte Inhalte markiert Android als sensibel.
+
+`testReleaseUnitTest lintRelease assembleRelease` mit JDK 17 bestand. 70 Release-JVM-Tests liefen erfolgreich, darunter der neue Transporttest für die Codeabfrage und die CSRF-Rotation. Release-Lint meldete keine Befunde. `apksigner` bestätigte die v2-Signatur, `aapt` Paket `de.gamescollection.viewer`, Version 0.60 und Code 16. Lokale [APK](android/app/build/outputs/apk/release/Games-Collection-0.60-release.apk) und [R8-Mapping](android/app/build/outputs/mapping/release/mapping.txt). Die Bereitstellung und Geräteprüfung stehen aus.
+## Android-Release aus dem GitHub-Stand 0.60 – 20.12.2026
+
+Für Commit `e12442d` war `./gradlew --offline --no-daemon testReleaseUnitTest lintRelease assembleRelease bundleRelease` erfolgreich. 69 Release-JVM-Tests bestanden und Lint meldete keine Befunde. APK und App-Bundle führen `de.gamescollection.viewer`, 0.60 und VersionCode 16. Beide enthalten die unveränderten Update-Hinweise. APK-v2-Signatur und Bundle-Signatur stimmen mit dem erwarteten lokalen Release- und Uploadzertifikat überein. Das eingebettete R8-Mapping des Bundles ist bytegleich mit `android/app/build/outputs/mapping/release/mapping.txt`. Eine erneute Geräteprüfung steht aus.
+
 ## Android-Update-Hinweise – 20.12.2026
 
 Der Startdialog verwendet die Versionsnummer aus dem Build und lädt die dazu passende Markdown-Datei aus den APK-Assets. Androids Installationszeitpunkte unterscheiden die Neuinstallation vom Update einer älteren App, auch wenn dort noch keine Versionsbestätigung gespeichert wurde. Die App speichert das Schließen lokal. CommonMark wertet das Markdown aus, Compose stellt es in den Farben des aktiven Designs dar.
