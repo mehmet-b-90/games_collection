@@ -22,9 +22,13 @@ Stand: **20.10.2026**. Der interne Test ist aktiv. Eine öffentliche Produktions
 
 Der Eintrag dokumentiert den ersten internen Test vom Oktober 2026. Die aktuelle direkte APK steht im oben verlinkten GitHub-Release.
 
+## Signiertes App-Bundle 0.70 – 22.12.2026
+
+Das aktuelle lokale `android/app/build/outputs/bundle/release/app-release.aab` stammt aus dem Arbeitsbaum auf `android/serverless`. `bundletool` validierte Paket `de.gamescollection.viewer`, Version 0.70 und VersionCode 17. Signatur und Uploadzertifikat wurden geprüft. Das eingebettete R8-Mapping stimmt mit `android/app/build/outputs/mapping/release/mapping.txt` überein. SHA-256 des AAB: `d4b7b6b2041840abf43b4e6e7257386c8f940544f5941196f51b18294d40aab3`. Der Upload steht aus.
+
 ## Signiertes App-Bundle 0.60 – 20.12.2026
 
-Das aktuelle lokale App-Bundle aus Commit `e12442d` liegt unter `android/app/build/outputs/bundle/release/app-release.aab`. `bundletool` bestätigte Paket `de.gamescollection.viewer`, Version 0.60 und VersionCode 16. Die Signatur entspricht dem bisherigen Uploadzertifikat. Das R8-Mapping im Bundle ist bytegleich mit der lokalen `mapping.txt`. SHA-256 des AAB: `d1cb5bebf7f7d79273868fcdd7338320fc986bea63a5e8bfcc6879b3511f8865`. Der Betreiber-Screenshot zeigt Code 16 in der Vorschau des geschlossenen Releases. Ein Rollout wurde dabei nicht bestätigt.
+Der Build 0.70 hat das App-Bundle aus Commit `e12442d` im Standard-Ausgabepfad ersetzt. `bundletool` bestätigte für dieses frühere Bundle Paket `de.gamescollection.viewer`, Version 0.60 und VersionCode 16. Die Signatur entsprach dem bisherigen Uploadzertifikat und das R8-Mapping war eingebettet. SHA-256 des früheren AAB: `d1cb5bebf7f7d79273868fcdd7338320fc986bea63a5e8bfcc6879b3511f8865`. Der Betreiber-Screenshot zeigt Code 16 in der Vorschau des geschlossenen Releases. Ein Rollout wurde dabei nicht bestätigt.
 
 ### Play-Warnung zu nativen Debugsymbolen
 

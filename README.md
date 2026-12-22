@@ -12,9 +12,11 @@
 
 <img src="design/brand/github-icon-512.png" width="96" height="96" alt="Games Collection">
 
-Games Collection bringt deine Videospiele an einem Ort zusammen. Du betreibst den Server selbst und nutzt deine Sammlung im Browser oder mit der nativen Android-App. Beide greifen auf dasselbe Konto zu und bieten die Designs **Cinematic Dark** und **Editorial Shelf**. Android hält deine Sammlung auch offline bereit und synchronisiert vorgemerkte Änderungen später mit dem Server.
+Games Collection bringt deine Videospiele an einem Ort zusammen. Du nutzt deine Sammlung auf einem selbst gehosteten Server im Browser und mit der nativen Android-App oder eigenständig direkt auf deinem Android-Gerät. Web und Android bieten die Designs **Cinematic Dark** und **Editorial Shelf**.
 
-Die Android-App benötigt Android 8.0 oder neuer. Lade die APK aus den [GitHub-Releases](https://github.com/mehmet-b-90/games_collection/releases) herunter und melde dich mit der erreichbaren Serveradresse und deinem Konto an. Weitere Hinweise stehen in der [Android-Anleitung](android/README.md).
+Der Server speichert die Daten in einer **SQLite-Datenbank**. Die Datei `database.db` liegt im persistenten Datenverzeichnis.
+
+Die native Android-App benötigt Android 8.0 oder neuer und bietet zwei Betriebsarten. Mit **„Eigenständig“** verwaltest du Spiele, Exemplare, eigene Cover und deine Wunschliste direkt auf dem Gerät. Deine Sammlung kannst du als Datei sichern und wiederherstellen. Für die optionale IGDB-Suche hinterlegst du eine eigene Client-ID und ein App Access Token. Mit **„Mit Server verbinden“** nutzt du dein Serverkonto und synchronisierst deine Sammlung zwischen Web und Android. Lade die APK aus den [GitHub-Releases](https://github.com/mehmet-b-90/games_collection/releases) herunter. Weitere Hinweise stehen in der [Android-Anleitung](android/README.md).
 
 Entwickelt mit Unterstützung von OpenAI Codex.
 

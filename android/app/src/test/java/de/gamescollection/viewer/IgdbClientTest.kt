@@ -31,6 +31,49 @@ class IgdbClientTest {
         } finally { server.shutdown() }
     }
 
+    @Test fun localSetupVerifiesAppTokenClientPairAndIgdbAccess() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"client_id":"testclient","expires_in":3600}"""))
+            server.enqueue(MockResponse().setBody("[]"))
+            val igdb = IgdbClient(server.url("/games").toString(), server.url("/validate").toString())
+            val credentials = igdb.validateLocal("testclient", "test-token")
+            assertEquals(LOCAL_OWNER, credentials.owner)
+            assertTrue(credentials.valid())
+            assertEquals("OAuth test-token", server.takeRequest().getHeader("Authorization"))
+            val igdbRequest = server.takeRequest()
+            assertEquals("Bearer test-token", igdbRequest.getHeader("Authorization"))
+            assertEquals("testclient", igdbRequest.getHeader("Client-ID"))
+            assertNull(igdbRequest.getHeader("Cookie"))
+            server.enqueue(MockResponse().setBody("""{"client_id":"anotherclient","expires_in":3600}"""))
+            try { igdb.validateLocal("testclient", "test-token"); fail("Expected client mismatch") }
+            catch (error: IllegalStateException) { assertTrue(error.message.orEmpty().contains("Client-ID")) }
+            server.enqueue(MockResponse().setBody("""{"client_id":"testclient","login":"player","user_id":"2","expires_in":3600}"""))
+            try { igdb.validateLocal("testclient", "test-token"); fail("Expected App Access Token only") }
+            catch (error: IllegalStateException) { assertTrue(error.message.orEmpty().contains("App Access Token")) }
+            server.enqueue(MockResponse().setResponseCode(401))
+            try { igdb.validateLocal("testclient", "expired-token"); fail("Expected expiry") }
+            catch (error: IgdbException) { assertTrue(error.expired) }
+            assertEquals(5, server.requestCount)
+        }
+    }
+
+    @Test fun releaseOptionsUseDayPrecisionAndKeepPlatformAndRegion() {
+        val releases = IgdbClient.releaseOptions(JSONObject("""{
+          "platforms":[{"id":6,"name":"PC"},{"id":7,"name":"Konsole"}],
+          "release_dates":[
+            {"platform":{"id":6,"name":"PC"},"release_region":{"region":"Europe"},
+             "status":{"name":"Full Release"},"date_format":{"format":"YYYYMMDD"},"date":1704067200},
+            {"platform":{"id":6,"name":"PC"},"release_region":{"region":"Europe"},
+             "status":{"name":"Alpha"},"date_format":{"format":"YYYYMMDD"},"date":1672531200},
+            {"platform":{"id":6,"name":"PC"},"release_region":{"region":"Worldwide"},
+             "date_format":{"format":"YYYYMM"},"date":1704067200,"y":2024,"m":1}
+          ]
+        }"""))
+        assertEquals("2024-01-01", releases.single { it.region == "Europe" }.day.toString())
+        assertNull(releases.single { it.region == "Worldwide" }.day)
+        assertEquals("Konsole · Termin offen", releases.single { it.platform == 7 }.description)
+    }
+
     @Test fun tokenIsBoundToOwnerAndUsesActualLifetime() {
         val credentials = IgdbCredentials.fromServer("https://server/|1", JSONObject()
             .put("client_id", "client").put("access_token", "test-token").put("expires_in", 3600), 1000)

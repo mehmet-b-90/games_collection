@@ -1,5 +1,21 @@
 # Android-Prüfprotokoll
 
+## Würfel für Spielvorschläge – 22.12.2026
+
+Die Sammlungsleiste zeigt im eigenständigen Modus und im Servermodus den Würfel direkt links neben der Lupe. Die Schaltfläche „Was soll ich spielen?“ verwendet denselben Dialogzustand wie der frühere Textbutton. Die Beschriftung der Schaltfläche steht für TalkBack zur Verfügung. Beim engen Layout kürzt die obere Leiste Titel und Begrüßung einzeilig.
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline --no-daemon` war erfolgreich. Alle 76 JVM-Tests bestanden und Release-Lint meldete 0 Befunde. `aapt` und `apksigner` bestätigen Paket `de.gamescollection.viewer`, Version 0.70, VersionCode 17 und v2-Signatur der [lokalen APK](android/app/build/outputs/apk/release/Games-Collection-0.70-release.apk). Würfelpfad und zugänglicher Name sind im kompilierten Code enthalten. Das passende [R8-Mapping](android/app/build/outputs/mapping/release/mapping.txt) liegt bei. ADB meldete kein angeschlossenes Gerät. Die Sichtprüfung auf einem Gerät steht aus.
+
+## Android 0.70 – 22.12.2026
+
+`testReleaseUnitTest lintRelease assembleRelease bundleRelease --offline --no-daemon` war auf `android/serverless` erfolgreich. 76 JVM-Tests bestanden und Release-Lint meldete keine Befunde. APK und App-Bundle tragen Version 0.70 und VersionCode 17. Der APK-Code enthält „Android-Version 0.70“. Die Signaturen entsprechen dem erwarteten lokalen Zertifikat. Das R8-Mapping im Bundle ist bytegleich mit der lokalen `mapping.txt`. ADB meldete kein angeschlossenes Gerät. Die Sichtprüfung steht aus.
+
+## Eigenständiger Android-Modus – 22.12.2026
+
+Der Lokalmodus schreibt direkt in einen eigenen atomar gespeicherten Sammlungsbestand. Spiele behalten stabile IDs, Exemplare, Spielzeiten, eigene Cover und gespeicherte IGDB-Daten. Die Wunschliste speichert den gewählten Termin je Plattform und Region und meldet neu erschienene Titel nach erneuter IGDB-Bestätigung. Import über die Android-Dateiauswahl prüft das versionierte Backup vor dem Ersetzen der Sammlung. Die bestehende Server-Warteschlange nutzt weiterhin ihre ursprüngliche Ablage und ihr unverändertes Netzwerkprotokoll.
+
+`./gradlew testReleaseUnitTest lintRelease assembleRelease --offline` mit JDK 17 war erfolgreich. Alle 76 Release-JVM-Tests bestanden. Die sechs neuen Tests prüfen die lokale Speicherung ohne Warteschlange, Exemplare und eigene Cover, den Backup-Rundlauf mit Wunschliste, ungültige Importdaten, die Token-Prüfung mit simulierten Twitch-/IGDB-Antworten sowie die Auswertung taggenauer Termine. Release-Lint meldete keine Befunde. `apksigner` bestätigte die v2-Signatur. `aapt` bestätigte `de.gamescollection.viewer`, 0.60 und VersionCode 16. Lokale [APK](android/app/build/outputs/apk/release/Games-Collection-0.60-release.apk) und [R8-Mapping](android/app/build/outputs/mapping/release/mapping.txt). ADB fand kein Gerät. Native Sichtprüfung, Geräte-Update und Live-Test mit einem persönlichen Token stehen aus.
+
 ## Native Zwei-Faktor-Anmeldung – 21.12.2026
 
 Android zeigt die Codeabfrage nach der Serverantwort `totp_required`. Der API-Client übernimmt den für die zweite Stufe ausgegebenen CSRF-Token. Die Anfrage der zweiten Stufe enthält nur den Code. Die native Einstellung unter Profil → Einstellungen → Sicherheit zeigt QR-Code, kopierbaren Schlüssel und die einmalig angezeigten Wiederherstellungscodes. Schlüssel, App-Codes und Wiederherstellungscodes werden im Dialog nur im Arbeitsspeicher gehalten. Kopierte Inhalte markiert Android als sensibel.

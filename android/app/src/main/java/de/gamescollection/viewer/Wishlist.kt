@@ -30,44 +30,74 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
+import java.time.LocalDate
 
-data class WishRelease(val platform: Int, val region: String, val description: String) {
+data class WishRelease(val platform: Int, val region: String, val description: String, val day: LocalDate? = null) {
+    internal fun localJson() = JSONObject().put("platform", platform).put("region", region)
+        .put("description", description).put("day", day?.toString() ?: JSONObject.NULL)
+
     companion object {
+        internal val OPEN = WishRelease(0, "", "Termin offen")
+        internal fun fromLocalJson(json: JSONObject) = WishRelease(json.getInt("platform"), json.getString("region"),
+            json.getString("description"), json.text("day").takeIf(String::isNotBlank)?.let(LocalDate::parse))
+
         fun parse(json: JSONObject) = WishRelease(json.getInt("platform"), json.getString("region"),
             listOf(json.text("name"), json.text("region"), json.text("label")).filter(String::isNotBlank).joinToString(" · "))
     }
 }
 data class WishEntry(val game: Game, val release: WishRelease, val notifyRelease: Boolean, val stale: Boolean, val released: Boolean)
 
-internal class Wishlist(private val client: ApiClient?, private val scope: CoroutineScope) {
-    var entries by mutableStateOf<List<WishEntry>>(emptyList())
+internal class Wishlist(private val client: ApiClient?, private val scope: CoroutineScope,
+    private val local: CollectionViewModel? = null) {
+    private var serverEntries by mutableStateOf<List<WishEntry>>(emptyList())
+    val entries: List<WishEntry> get() = local?.localWishEntries ?: serverEntries
     var choices by mutableStateOf<Pair<Game, List<WishRelease>>?>(null)
     var error by mutableStateOf<String?>(null)
-    var busy by mutableStateOf(false)
+    private var serverBusy by mutableStateOf(false)
+    val busy: Boolean get() = local?.state?.busy ?: serverBusy
     private val mutex = Mutex()
 
     private fun run(work: suspend (ApiClient) -> Unit) {
         scope.launch {
             mutex.withLock {
-                busy = true
+                serverBusy = true
                 try { work(requireNotNull(client) { "Bitte verbinde dich mit dem Server." }); error = null }
                 catch (e: CancellationException) { throw e }
                 catch (e: Exception) { error = e.localizedMessage ?: "Wunschliste nicht erreichbar." }
-                finally { busy = false }
+                finally { serverBusy = false }
             }
         }
     }
-    fun refresh() = run { entries = it.wishes() }
-    fun choose(game: Game) = run { choices = game to it.wishOptions(requireNotNull(game.igdbId)) }
-    fun save(game: Game, option: WishRelease) = run {
-        it.saveWish(requireNotNull(game.igdbId), option)
-        choices = null
-        entries = it.wishes()
+    fun refresh() {
+        if (local != null) local.refreshLocalWishes()
+        else run { serverEntries = it.wishes() }
     }
-    fun remove(game: Game) = run { it.removeWish(requireNotNull(game.igdbId)); entries = it.wishes() }
-    fun seen(items: List<WishEntry>) = run {
-        for (entry in items) it.seenWish(requireNotNull(entry.game.igdbId))
-        entries = entries.map { entry -> if (entry in items) entry.copy(notifyRelease = false) else entry }
+
+    fun choose(game: Game) {
+        if (local != null) local.chooseLocalWish(game) { choices = game to it }
+        else run { choices = game to it.wishOptions(requireNotNull(game.igdbId)) }
+    }
+
+    fun save(game: Game, option: WishRelease) {
+        if (local != null) local.saveLocalWish(game, option) { choices = null }
+        else run {
+            it.saveWish(requireNotNull(game.igdbId), option)
+            choices = null
+            serverEntries = it.wishes()
+        }
+    }
+
+    fun remove(game: Game) {
+        if (local != null) local.removeLocalWish(game)
+        else run { it.removeWish(requireNotNull(game.igdbId)); serverEntries = it.wishes() }
+    }
+
+    fun seen(items: List<WishEntry>) {
+        if (local != null) local.markLocalWishesSeen(items)
+        else run {
+            for (entry in items) it.seenWish(requireNotNull(entry.game.igdbId))
+            serverEntries = serverEntries.map { entry -> if (entry in items) entry.copy(notifyRelease = false) else entry }
+        }
     }
 }
 
